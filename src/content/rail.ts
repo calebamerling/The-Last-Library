@@ -22,10 +22,10 @@ export const POWERS: Power[] = [
   { id: 'understudy_library', title: 'The Understudy Library', hue: '#5b2c57', rule: 'A smaller library next door has two places of its own. Every 12 minutes it burns for you, and the better the stories you lend it, the more ash it sends round.', tale: 'It knows all your lines. It’s only waiting for you to sneeze.' },
   { id: 'fireproof', title: 'The Fireproof Shelf', hue: '#59636e', rule: 'Six books survive every fire, along with a quarter of its ash. They’re on the shelf before you’ve written a word.', tale: 'The fire went round it, the way you’d go round a sleeping dog.' },
   { id: 'slow_burn', title: 'The Slow Burn', hue: '#c8652c', rule: 'The library is always a little on fire. Each book pays over half its ash the moment it’s finished, and all of it again at the burning.', tale: 'You get used to the smell. Then you miss it.' },
-  { id: 'phoenix', title: 'The Phoenix Book', hue: '#d2952b', rule: 'Choose one story to go into every fire. It comes out a little stronger each time, and it never stops.', tale: 'It’s been burned so often that it’s started to look forward to it.' },
+  { id: 'phoenix', title: 'The Phoenix Book', hue: '#d2952b', rule: 'Choose one story to go into every fire. It comes out stronger each time, and it never stops.', tale: 'It’s been burned so often that it’s started to look forward to it.' },
   { id: 'self_writing', title: 'Books That Write Books', hue: '#3c6b46', rule: 'Every finished book helps, so everyone works 5% faster for each. They write small books of their own, too, which add ash the longer the library stands.', tale: 'You left two of them alone on a shelf. Now there’s a pamphlet.' },
   { id: 'cat', title: 'The Cat', hue: '#4b4038', rule: 'It falls asleep on a different place on your shelf in every library. Whatever’s underneath is nearly twice as strong, and the cat has opinions of its own.', tale: 'You didn’t choose it. It has made that very clear.' },
-  { id: 'runaways', title: 'Runaway Characters', hue: '#8a3a55', rule: 'Every eight books, somebody climbs out of one and asks for a job. Up to four stay, through every fire, each with a knack from their story.', tale: 'They say the ending didn’t suit them.' },
+  { id: 'runaways', title: 'Runaway Characters', hue: '#8a3a55', rule: 'Every six books, somebody climbs out of one and asks for a job. Up to four stay, through every fire, each with a knack from their story.', tale: 'They say the ending didn’t suit them.' },
   { id: 'blank', title: 'The Blank Book', hue: '#b9a67e', rule: 'It copies any story on your shelf, so that story’s rule works twice. It doesn’t take up a place.', tale: 'It read over the others’ shoulders until it had one by heart.' },
 ];
 export const POWER: Record<string, Power> = Object.fromEntries(POWERS.map(p => [p.id, p]));
@@ -38,7 +38,7 @@ export const DUOS: Duo[] = [
   { id: 'cast', of: ['understudy_library', 'runaways'], title: 'A Full Cast', rule: 'The library next door sends a quarter more ash for every runaway.' },
   { id: 'copybird', of: ['blank', 'phoenix'], title: 'Two Birds', rule: 'The phoenix gets half as much again from every life it has lived.' },
   { id: 'asbestos', of: ['fireproof', 'twin_fire'], title: 'Practice', rule: 'Ten books survive every fire instead of six.' },
-  { id: 'chase', of: ['cat', 'runaways'], title: 'The Chase', rule: 'There’s room for a fifth runaway, who is fast.' },
+  { id: 'chase', of: ['cat', 'runaways'], title: 'The Chase', rule: 'There’s room for a fifth runaway.' },
   { id: 'loaf', of: ['cat', 'blank'], title: 'If It Fits', rule: 'The cat sits on the copy as well, wherever it is.' },
   { id: 'kindling', of: ['slow_burn', 'self_writing'], title: 'Small Kindling', rule: 'Finished books make everyone 8% faster each, instead of 5%.' },
   { id: 'carbon', of: ['two_desks', 'fireproof'], title: 'The Carbon Copy', rule: 'The second desk’s book survives the fire, exactly as far along as it was.' },
@@ -58,12 +58,12 @@ export const RUNAWAYS: Record<string, string> = {
   polite_curse: 'The curse, holding its hat', hungry_atlas: 'An explorer with bite marks', silence: 'Nobody says who', understudy: 'The understudy’s understudy', tide_table: 'A lighthouse keeper, dripping', inheritance: 'An aunt you didn’t know about', umbrella: 'The Deputy Minister for Drizzle', rehearsal: 'The stage manager, counting down', mirror: 'You, but left-handed', last_proof: 'A proofreader, wincing',
 };
 export const KNACK: Record<BuildingId, { rule: string; pieces: Piece[] }> = {
-  school: { rule: 'Quills and typesetters work 60% faster.', pieces: [{ kind: 'who', who: 'quill', factor: 1.6 }, { kind: 'who', who: 'typesetter', factor: 1.6 }] },
-  mill: { rule: 'Scribes work 80% faster.', pieces: [{ kind: 'who', who: 'scribe', factor: 1.8 }] },
-  bindery: { rule: 'Binders work 80% faster.', pieces: [{ kind: 'who', who: 'binder', factor: 1.8 }] },
+  school: { rule: 'Quills and typesetters work twice as fast.', pieces: [{ kind: 'who', who: 'quill', factor: 2 }, { kind: 'who', who: 'typesetter', factor: 2 }] },
+  mill: { rule: 'Scribes work twice as fast.', pieces: [{ kind: 'who', who: 'scribe', factor: 2 }] },
+  bindery: { rule: 'Binders work twice as fast.', pieces: [{ kind: 'who', who: 'binder', factor: 2 }] },
   chandler: { rule: 'The candle burns brighter, adding 80% to its stage.', pieces: [{ kind: 'bright', gain: 0.8 }] },
-  station: { rule: 'Every book is worth 30% more ash.', pieces: [{ kind: 'ash', gain: 0.3 }] },
-  inn: { rule: 'Everyone works 60% faster while you’re away.', pieces: [{ kind: 'awayBoost', gain: 0.6, here: 1 }] },
+  station: { rule: 'Every book is worth 40% more ash.', pieces: [{ kind: 'ash', gain: 0.4 }] },
+  inn: { rule: 'Everyone works 80% faster while you’re away.', pieces: [{ kind: 'awayBoost', gain: 0.8, here: 1 }] },
 };
 /** News from the towns you left, in order. Each place has its own small story. */
 export const POST: Record<string, string[]> = {

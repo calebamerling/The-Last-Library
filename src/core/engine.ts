@@ -319,13 +319,15 @@ export function awayWork(s: GameState, seconds: number, emit: Emit = quiet) {
   while (left > 0 && staffed(s, 'fire') && staffed(s, 'shelves') && s.phase === 'writing') {
     left = advance(s, left, emit, true);
     if (left <= 0) return;
-    let ash = ZERO;
-    const from = left, paid = s.town.total;
-    left = advance(s, left, e => { if (e.type === 'autoburn') ash = e.ash; emit(e); }, true);
+    let ash = ZERO, next = ZERO;
+    const from = left, paid = s.town.total, had = s.shelves.totalAsh, rose = s.rail.rises[s.rail.phoenix] ?? 0;
+    left = advance(s, left, e => { if (e.type === 'autoburn') ash = e.ash; if (e.type === 'nextdoor') next = next.plus(e.ash); emit(e); }, true);
     if (left <= 0) return;
     const length = from - left, times = Math.floor(Math.min(left, batch - length) / length);
     if (times < 1) continue;
+    if (ash.gt(0)) ash = s.shelves.totalAsh.minus(had).minus(next).max(ash); // with the Slow Burn, books pay as they go as well
     const more = ash.times(times), sh = s.shelves;
+    if (has(s, 'phoenix') && s.rail.phoenix) { s.rail.rises[s.rail.phoenix] = (s.rail.rises[s.rail.phoenix] ?? 0) + times * ((s.rail.rises[s.rail.phoenix] ?? 0) - rose); touch(s); }
     sh.ash = sh.ash.plus(more); sh.eraAsh = sh.eraAsh.plus(more); sh.totalAsh = sh.totalAsh.plus(more); sh.burns += times;
     deliver(s, (s.town.total - paid) * times);
     s.stats.totalTime += times * length; left -= times * length;

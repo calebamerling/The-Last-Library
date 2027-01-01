@@ -8,9 +8,12 @@ import { OIL_MAX, affordable, canClose, canHire, canHireKind, canMoveCandle, hel
 import { nextUp, nudge, secondsToBook, SIZES } from '../core/goals';
 import { fmt, fmtTime } from '../core/num';
 import { MAX_EDITION, bindShare, rulesOf, specialOf, strengthIn, storyStrength } from '../core/rules';
-import { bindingOpen, burnNeed, canBurn, canBuy, keepNeed, keepable, ownedIds, shelved } from '../core/shelves';
+import { bindingOpen, burnNeed, canBurn, canBuy, fireAsh, keepNeed, keepable, ownedIds, shelved } from '../core/shelves';
 import { titleSection } from './door';
+import { place } from '../core/rail';
+import { skyline } from './railart';
 import { townNews } from './town';
+import { carried, catNap, deskNews } from './train';
 import { READERS } from '../content/readers';
 import { forgetOmen, shelvesLater } from './rooms';
 import { HELPERS } from '../core/state';
@@ -19,7 +22,7 @@ import { STAGE_ART, cover } from './art';
 import { ICON } from './icons';
 import { esc } from './morph';
 
-export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; plot: number | null; test: boolean; speed: number }
+export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; plot: number | null; seating: string | null; test: boolean; speed: number }
 const STAGE_NAME: Record<Stage, string> = { letters: 'Letters', words: 'Words', pages: 'Pages', books: 'Books' };
 const LIGHT_TIP: Record<Stage, string> = {
   letters: 'Your presses count for ten', words: 'Vocabulary grows while it burns here', pages: 'Books grow thicker and leave more ash', books: 'Books are finished sooner',
@@ -54,27 +57,30 @@ export function bulkBar(s: GameState, v: View): string {
 }
 export function extras(s: GameState): string {
   const r = rulesOf(s), d = s.desk, out: string[] = [];
-  if (townNews(s)) out.push('<button class="chip act hot" data-act="go:town">The town has unfolded</button>');
-  if (d.vocab > 0.5) out.push(`<span class="chip">Vocabulary ×${r.blind ? '▒▒' : ((1 + d.vocab) ** 0.35).toFixed(2)}</span>`);
-  if (r.manual) out.push(`<button class="chip act" data-act="close" ${canClose(s) ? '' : 'aria-disabled="true"'}>Close the book: ${fmt(worth(s))} ash at ${fmt(thickness(s), 1)}× length</button>`);
-  if (r.lamp) out.push(`<button class="chip act ${d.lampOn ? 'hot' : ''}" data-act="lamp" ${s.shelves.oil > 0 ? '' : 'aria-disabled="true"'}>${d.lampOn ? 'Put the lamp out' : 'Light the lamp'}: ${fmtTime(s.shelves.oil)} of oil${s.shelves.oil >= OIL_MAX ? ', full' : ''}</button>`);
-  if (r.sprintFor) { const left = r.sprintFor + d.sprintExtra - d.clock; out.push(`<span class="chip ${left > 0 ? 'hot' : ''}">${left > 0 ? `The rush lasts ${fmtTime(left)}` : 'The rush is over'}</span>`); }
-  if (r.still) out.push(`<span class="chip ${d.still >= r.stillDelay ? 'hot' : ''}">${d.still >= r.stillDelay ? 'Keeping still. They’re faster.' : `Still in ${Math.ceil(r.stillDelay - d.still)}s`}</span>`);
-  if (r.recruit && d.kinds) out.push(`<span class="chip">Next recruit: ${d.recruitCount} of ${recruitNeed(s)} presses</span>`);
+  if (townNews(s)) out.push('<button data-k="town" class="chip act hot" data-act="go:town">The town has unfolded</button>');
+  out.push(...deskNews(s));
+  if (d.vocab > 0.5) out.push(`<span data-k="vocab" class="chip">Vocabulary ×${r.blind ? '▒▒' : ((1 + d.vocab) ** 0.35).toFixed(2)}</span>`);
+  if (r.manual) out.push(`<button data-k="close" class="chip act" data-act="close" ${canClose(s) ? '' : 'aria-disabled="true"'}>Close the book: ${fmt(worth(s))} ash at ${fmt(thickness(s), 1)}× length</button>`);
+  if (r.lamp) out.push(`<button data-k="lamp" class="chip act ${d.lampOn ? 'hot' : ''}" data-act="lamp" ${s.shelves.oil > 0 ? '' : 'aria-disabled="true"'}>${d.lampOn ? 'Put the lamp out' : 'Light the lamp'}: ${fmtTime(s.shelves.oil)} of oil${s.shelves.oil >= OIL_MAX ? ', full' : ''}</button>`);
+  if (r.sprintFor) { const left = r.sprintFor + d.sprintExtra - d.clock; out.push(`<span data-k="rush" class="chip ${left > 0 ? 'hot' : ''}">${left > 0 ? `The rush lasts ${fmtTime(left)}` : 'The rush is over'}</span>`); }
+  if (r.still) out.push(`<span data-k="still" class="chip ${d.still >= r.stillDelay ? 'hot' : ''}">${d.still >= r.stillDelay ? 'Keeping still. They’re faster.' : `Still in ${Math.ceil(r.stillDelay - d.still)}s`}</span>`);
+  if (r.recruit && d.kinds) out.push(`<span data-k="recruit" class="chip">Next recruit: ${d.recruitCount} of ${recruitNeed(s)} presses</span>`);
   return out.join('');
 }
 export function burnBar(s: GameState): string {
   if (!s.stats.reveal.burn) return '';
   const need = burnNeed(s), ok = canBurn(s), ash = s.desk.ash.floor();
   const keep = s.shelves.burns ? keepNeed(s) : need, fresh = keepable(s).some(k => k.fresh);
-  const note = !ok ? `${s.desk.books} of ${need} ${need === 1 ? 'book' : 'books'}` : `${fmt(ash)} ash${fresh && s.desk.books < keep ? `. ${keep} books would save a story` : ''}`;
+  const note = !ok && s.desk.books < need ? `${s.desk.books} of ${need} ${need === 1 ? 'book' : 'books'}` : `${fmt(ash)} ash${fresh && s.desk.books < keep ? `. ${keep} books would save a story` : ''}`;
   return `<button class="burn" data-act="burn" ${ok ? '' : 'aria-disabled="true"'}>${ICON.flame}<span><b>Burn the library</b><small>${note}</small></span></button>`;
 }
+/** What you can see out of the window, over the top of the shelf. */
+const outlook = (s: GameState) => { const p = place(s).id; return p === 'street' ? '' : `<div class="outlook" data-k="${p}" aria-hidden="true">${skyline(p, false)}${skyline(p, true)}</div>`; };
 export function spines(s: GameState): string {
   const n = s.desk.books, show = Math.min(n, 26);
-  if (!n) return '';
+  if (!n) return outlook(s);
   const hue = ['#8a2f20', '#a26a25', '#2f5f4e', '#6b3a60', '#33598a', '#70682c', '#a84e2e', '#454a78'];
-  return `<div class="spines" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${hue[(i * 5) % 8]}"></i>`; }).join('')}</div>`;
+  return `${outlook(s)}<div class="spines" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${hue[(i * 5) % 8]}"></i>`; }).join('')}</div>`;
 }
 export function nextPanel(s: GameState, v: View): string {
   if (!s.stats.reveal.next) return '';
@@ -89,7 +95,7 @@ export function shelvesTab(s: GameState, v: View): string {
   const slots = sh.slots.map((x, i) => {
     const sp = x && specialOf(x);
     if (!x) return `<button class="slot empty" data-k="s${i}" data-act="slot:${i}" ${free && v.picked ? '' : 'aria-disabled="true"'}><span>${free ? (v.picked ? 'Put it here' : 'Choose a story below') : 'Empty until the next fire'}</span></button>`;
-    return `<div class="slot ${x.b ? 'bound' : ''} ${sp ? 'special' : ''}" data-k="s${i}"><div class="stand">${[x.a, x.b].filter(Boolean).map(id => cover(id!, sh.owned[id!]?.edition ?? 1)).join('')}</div>
+    return `<div class="slot ${x.b ? 'bound' : ''} ${sp ? 'special' : ''}" data-k="s${i}">${catNap(s, i)}<div class="stand">${[x.a, x.b].filter(Boolean).map(id => cover(id!, sh.owned[id!]?.edition ?? 1)).join('')}</div>
       ${sp ? `<h4>${esc(sp.title)}</h4>` : x.b ? '<h4>Bound together</h4>' : ''}
       ${[x.a, x.b].filter(Boolean).map(id => ENDING[id!] ? `<p data-k="${id}"><b>${esc(ENDING[id!].title)}</b><span>${esc(ENDING[id!].rule(strengthIn(s, x, id!)))}</span>${free ? ` <button class="link" data-act="take:${id}">Take down</button>` : ''}</p>` : `<p>A book this version can’t read yet.</p>`).join('')}
       ${sp ? `<p class="extra">${esc(sp.rule)}</p>` : x.b ? `<p class="extra">Ordinary binding: ${bindShare(s) < 1 ? `each rule at ${Math.round(bindShare(s) * 100)}%` : 'each rule at full strength'}.</p>` : ''}
@@ -111,6 +117,7 @@ export function shelvesTab(s: GameState, v: View): string {
   return `${free ? `<div class="begin"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">Begin a new library</button></div>` : ''}
   <section><h3>The shelf</h3><p class="sub">${free ? 'Changes stay until the next fire.' : 'These rules hold until you burn this library.'}${bind ? ' Two stories can be bound into one place. Some belong together.' : ''}</p><div class="slots">${slots}</div></section>
   ${titleSection(s)}
+  ${carried(s, v)}
   <section><h3>Stories you saved</h3><div class="cards">${own.map(card).join('')}</div>${lost ? `<h3>Stories without endings</h3><ul class="lost">${lost}</ul>` : ''}</section>
   ${ashTree(s)}
   ${found.length ? `<section><h3>Special pairs</h3><div class="cards">${found.map(p => `<article class="card pairc" data-k="${p.id}"><div class="stand">${p.of.map(i => cover(i, sh.owned[i]?.edition ?? 1)).join('')}</div><header><h4>${esc(p.title)}</h4></header><p class="sub">${p.of.map(i => esc(ENDING[i].title)).join(' + ')}</p><p>${esc(p.rule)}</p><blockquote>${esc(PAIR[p.id].tale)}</blockquote></article>`).join('')}</div></section>` : ''}
@@ -129,10 +136,10 @@ function ashTree(s: GameState): string {
 }
 
 // ---------- the fire's question ----------
-export function burnDialog(s: GameState, choice: string | null): string {
+export function burnDialog(s: GameState, choice: string | null, half = false): string {
   const opts = keepable(s), any = opts.some(o => o.ok), fresh = opts.some(o => o.fresh);
-  return `<h2>${any ? 'You can carry one story out' : 'Let it burn?'}</h2>
+  return `<h2>${half ? 'Burn half of it?' : any ? 'You can carry one story out' : 'Let it burn?'}</h2>
   <p class="sub">${any ? (fresh ? 'Its ending becomes a rule in every library you put it in. The others will wait in the Scorched Pile.' : 'Nothing new this time, so one you own can gain an edition and grow stronger.') : fresh ? `This library is too small to save a story whole (${keepNeed(s)} books needed). New endings will wait in the Scorched Pile.` : 'Nothing to carry out this time. You will still have the ash.'}</p>
   <div class="cards">${opts.filter(o => o.ok || (o.fresh && !any)).map(o => { const e = ENDING[o.id], st = STORIES[o.id]; return `<button class="card keep" data-k="${o.id}" data-act="keep:${o.id}" ${o.ok ? '' : 'aria-disabled="true"'} aria-pressed="${choice === o.id}">${cover(o.id, o.edition)}<h4>${esc(e.title)}</h4>${o.fresh ? `<blockquote>. . . ${esc(st.end)}</blockquote>` : stars(o.edition)}<p>${esc(e.rule(storyStrength(s, o.id, o.edition)))}</p></button>`; }).join('')}</div>
-  <div class="acts"><button class="link" data-act="cancel">Not yet</button><button class="big fire-go" data-act="ignite" ${any && !choice ? 'aria-disabled="true"' : ''}>Burn it all for ${fmt(s.desk.ash.floor())} ash</button></div>`;
+  <div class="acts"><button class="link" data-act="cancel">Not yet</button><button class="big fire-go" data-act="${half ? 'halfgo' : 'ignite'}" ${any && !choice ? 'aria-disabled="true"' : ''}>${half ? 'Burn half, for' : 'Burn it all, for'} ${fmt(fireAsh(s).floor())} ash</button></div>`;
 }

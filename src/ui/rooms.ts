@@ -22,7 +22,7 @@ export function omen(title: string, sub: string, signs: Sign[], button = ''): st
 export function forgetOmen(s: GameState): string {
   const ok = forgetReady(s);
   if (s.author.ended) return '';
-  return omen(ok ? 'The library is ready to forget' : s.characters.forgets ? 'Forget again' : 'Something is stirring under the ash', 'It wakes when any three of these are true.', forgetSigns(s),
+  return omen(ok ? 'The library is ready to forget' : s.characters.forgets ? 'Forget again' : 'Something is stirring under the ash', s.rail.trips ? 'It wakes when any four of these are true. The longer it waits, the less it asks for.' : 'It wakes when any three of these are true.', forgetSigns(s),
     ok ? `<button class="big wake" data-act="forgetask">Forget, for ${memoryGain(s)} memories</button>` : '');
 }
 function tree(s: GameState, title: string, money: Num, unit: string, sub: string, branches: typeof MEMORY_BRANCHES, nodes: LaterNode[]): string {
@@ -63,7 +63,7 @@ export function charactersTab(s: GameState, v: View): string {
   <section><h3>People</h3><div class="cards">${people}</div></section>
   ${tree(s, 'Memories', c.memories, 'memories', 'What’s left when the library forgets. Spend them here, or on teaching people.', MEMORY_BRANCHES, MEMORY_TREE)}
   ${forgetOmen(s)}
-  ${s.author.ended || (c.forgets < 2 && !s.wing.unwrites) ? '' : omen(unwriteReady(s) ? 'A door has appeared' : s.wing.unwrites ? 'Unwrite again' : 'There is a door that wasn’t here before', 'It opens when any three of these are true.', unwriteSigns(s), unwriteReady(s) ? `<button class="big wake" data-act="unwriteask">Unwrite, for ${whisperGain(s)} whispers</button>` : '')}`;
+  ${s.author.ended || (c.forgets < 2 && !s.wing.unwrites) ? '' : omen(unwriteReady(s) ? 'A door has appeared' : s.wing.unwrites ? 'Unwrite again' : 'There is a door that wasn’t here before', s.rail.trips ? 'It opens when all three of these are true.' : 'It opens when any three of these are true.', unwriteSigns(s), unwriteReady(s) ? `<button class="big wake" data-act="unwriteask">Unwrite, for ${whisperGain(s)} whispers</button>` : '')}`;
 }
 export function forgetDialog(s: GameState, pick: string | null): string {
   const o = offers(s);

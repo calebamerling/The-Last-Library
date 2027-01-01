@@ -29,7 +29,7 @@ export const helpfulBooks = (s: GameState) => (has(s, 'self_writing') ? 1 + (duo
 export const smallBooks = (s: GameState) => (has(s, 'self_writing') && s.desk.books ? 0.35 * Math.log2(1 + s.desk.clock / 180) : 0);
 // The Phoenix Book
 export const rises = (s: GameState, id: string) => s.rail.rises[id] ?? 0;
-export const phoenixStrength = (s: GameState, id: string) => (has(s, 'phoenix') && s.rail.phoenix === id ? 1 + 0.25 * (duo(s, 'copybird') ? 1.5 : 1) * Math.log2(1 + rises(s, id)) : 1);
+export const phoenixStrength = (s: GameState, id: string) => (has(s, 'phoenix') && s.rail.phoenix === id ? 1 + 0.45 * (duo(s, 'copybird') ? 1.5 : 1) * Math.log2(1 + rises(s, id)) : 1);
 export function phoenixBurns(s: GameState, books: number, times = 1) {
   const id = s.rail.phoenix;
   if (has(s, 'phoenix') && id && s.shelves.owned[id] && books >= 5) { s.rail.rises[id] = rises(s, id) + times * (duo(s, 'ashes') ? 2 : 1); touch(s); }
@@ -52,7 +52,7 @@ export function tempt(s: GameState): boolean {
   return true;
 }
 // Runaway Characters
-export const RUN_EVERY = 8;
+export const RUN_EVERY = 6;
 export const runawayRoom = (s: GameState) => (duo(s, 'chase') ? 5 : 4);
 export function bookLetsOut(s: GameState, story: string, emit: Emit) {
   if (!has(s, 'runaways') || ++s.rail.run < RUN_EVERY) return;
@@ -85,7 +85,7 @@ export const nextDoorWait = (s: GameState) => (duo(s, 'matinee') ? 480 : 720);
 /** What it sends each time, as a share of your best fire since the last Forget. A story on your own shelf can't be in two places. */
 export function nextDoorShare(s: GameState): number {
   const up = onShelf(s), [a, b] = s.rail.next.map(id => (id && s.shelves.owned[id] && !up.includes(id) ? id : '')), ed = (id: string) => (id ? s.shelves.owned[id].edition : 0);
-  return (0.05 + 0.03 * (ed(a) + ed(b))) * (a && b && specialOf({ a, b }) ? 1.5 : 1) * (duo(s, 'cast') ? 1 + 0.25 * s.rail.runaways.length : 1);
+  return (0.2 + 0.09 * (ed(a) + ed(b))) * (a && b && specialOf({ a, b }) ? 1.5 : 1) * (duo(s, 'cast') ? 1 + 0.25 * s.rail.runaways.length : 1);
 }
 export function powersTick(s: GameState, emit: Emit) {
   if (!has(s, 'understudy_library')) return;

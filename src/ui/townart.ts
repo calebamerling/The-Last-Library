@@ -4,11 +4,11 @@ import { CLOTH, EMBLEM } from './art';
 
 const order = Object.keys(EMBLEM);
 const memo = new Map<string, string>();
-const once = (k: string, f: () => string) => { let v = memo.get(k); if (!v) { if (memo.size > 400) memo.clear(); memo.set(k, v = f()); } return v; };
-const seed = (t: string) => { let h = 7; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 2 ** 32); };
+export const once = (k: string, f: () => string) => { let v = memo.get(k); if (!v) { if (memo.size > 400) memo.clear(); memo.set(k, v = f()); } return v; };
+export const seed = (t: string) => { let h = 7; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 2 ** 32); };
 
 /** A row of windows. The first `lit` of them have somebody in. */
-class Lights {
+export class Lights {
   private n = 0; constructor(private lit: number) {}
   win(x: number, y: number, w = 13, h = 18, arch = true) {
     const on = this.n++ < this.lit, d = arch ? `M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}Z` : `M${x} ${y}h${w}v${h}h${-w}Z`;
@@ -16,9 +16,9 @@ class Lights {
   }
   row(x0: number, x1: number, y: number, n: number, w = 13, h = 18, arch = true) { let o = ''; for (let i = 0; i < n; i++) o += this.win(x0 + ((x1 - x0 - w) * (n === 1 ? 0.5 : i / (n - 1))), y, w, h, arch); return o; }
 }
-const wall = (x: number, y: number, w: number, h: number, fill: string) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/><rect x="${x}" y="${y}" width="${w * 0.3}" height="${h}" fill="#0000003a"/><path class="edge" d="M${x + w - 0.7} ${y}v${h}"/>`;
-const bricks = (x: number, y: number, w: number, h: number, id: string) => { const r = seed(id); let d = ''; for (let i = 0; i < (w * h) / 420; i++) d += `M${(x + 4 + r() * (w - 16)).toFixed(0)} ${(y + 5 + r() * (h - 10)).toFixed(0)}h${(5 + r() * 5).toFixed(0)}`; return `<path class="brick" d="${d}"/>`; };
-const roof = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/><path class="edge" d="${d}" fill="none"/>`;
+export const wall = (x: number, y: number, w: number, h: number, fill: string) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/><rect x="${x}" y="${y}" width="${w * 0.3}" height="${h}" fill="#0000003a"/><path class="edge" d="M${x + w - 0.7} ${y}v${h}"/>`;
+export const bricks = (x: number, y: number, w: number, h: number, id: string) => { const r = seed(id); let d = ''; for (let i = 0; i < (w * h) / 420; i++) d += `M${(x + 4 + r() * (w - 16)).toFixed(0)} ${(y + 5 + r() * (h - 10)).toFixed(0)}h${(5 + r() * 5).toFixed(0)}`; return `<path class="brick" d="${d}"/>`; };
+export const roof = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/><path class="edge" d="${d}" fill="none"/>`;
 const door = (x: number, w = 22, h = 34, fill = '#3a1a10') => `<path d="M${x} 230v${-h + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V230Z" fill="${fill}"/><path class="glowline" d="M${x + 1} 230v${-h + w / 2}a${w / 2 - 1} ${w / 2 - 1} 0 0 1 ${w - 2} 0V230"/><circle cx="${x + w - 5}" cy="${230 - h * 0.42}" r="1.600" fill="#ffd98a"/>`;
 const smoke = (x: number, y: number) => `<g class="smoke"><circle cx="${x}" cy="${y}" r="5"/><circle cx="${x}" cy="${y}" r="7"/><circle cx="${x}" cy="${y}" r="6"/></g>`;
 const flame = (x: number, y: number, k = 1) => `<g class="wick" style="transform-origin:${x}px ${y}px"><path transform="translate(${x} ${y}) scale(${k})" fill="#ff9f3e" d="M0 -26c2 9 10 13 10 20a10 10 0 0 1-20 0c0-7 8-11 10-20Z"/><path transform="translate(${x} ${y}) scale(${k})" fill="#fff0b8" d="M0 -12c1 4 5 6 5 10a5 5 0 0 1-10 0c0-4 4-6 5-10Z"/></g>`;

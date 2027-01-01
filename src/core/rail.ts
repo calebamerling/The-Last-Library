@@ -44,7 +44,7 @@ export function depart(s: GameState, pick: string | null, emit: Emit = () => {})
   if (open.length && !(pick && open.includes(pick))) return false;
   r.cards.push({ place: placeAt(r.trips).id, plots: [...t.plots], levels: { ...t.levels }, stories: shelved(s).filter(id => ENDING[id]), title: [...s.charred.title], post: 0 });
   if (pick && open.length) r.powers.push(pick);
-  r.trips++; r.offer = []; r.eraUnwrites = 0; r.helpedAt = s.readers.helped; r.libraryAt = s.author.library; r.runaways = []; r.run = 0; r.postAt = s.stats.totalTime + POST_GAP; r.nextAt = 0;
+  r.trips++; r.offer = []; r.eraUnwrites = 0; r.helpedAt = s.readers.helped; r.libraryAt = s.author.library; r.runaways = []; r.run = 0; r.since = s.stats.totalTime; r.postAt = s.stats.totalTime + POST_GAP; r.nextAt = 0;
   clearWing(s);
   t.plots = Array(PLOTS).fill(null); t.levels = {}; t.seen = 0; t.light = buildCost(s);
   touch(s); fitSlots(s); checkClues(s, emit);

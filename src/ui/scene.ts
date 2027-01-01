@@ -76,10 +76,29 @@ function cobbles(c: C2, w: number, h: number, r: () => number) {
   c.fillStyle = '#0d0b14'; c.fillRect(0, 0, w, h);
   for (let y = 0, j = 0; y < h + 20; y += 21, j++) for (let x = j % 2 ? -18 : 0; x < w; x += 37) { const v = 30 + r() * 26; c.fillStyle = `rgb(${v + 8},${v},${v + 12})`; c.beginPath(); c.ellipse(x + 18, y + 10, 16.5 + r() * 1.5, 8.6 + r(), r() * 0.14 - 0.07, 0, 7); c.fill(); c.fillStyle = '#fff1'; c.beginPath(); c.ellipse(x + 16, y + 7, 10, 3, 0, 0, 7); c.fill(); }
 }
-function paintRoom(room: string, w: number, h: number): HTMLCanvasElement {
+/** Your library is built out of wherever it is: planks and rope, stone, or branches. */
+const GROUND: Record<string, { cloth: string[]; wood: [string, string] }> = {
+  harbour: { cloth: ['#1f4a5e', '#2c6a78', '#8a5a25', '#b9a67e', '#27405c', '#7c2f22', '#3d7a72', '#4a5a66'], wood: ['#5d6a6c', '#6d7a78'] },
+  hill: { cloth: ['#4a3a6a', '#64395a', '#7c2f22', '#3b4a78', '#8a6a35', '#5a4a80', '#2f3f5a', '#8a4a5a'], wood: ['#5a5470', '#6a6484'] },
+  woods: { cloth: ['#2f5a3c', '#4a6a2a', '#7a5226', '#8a7a30', '#245046', '#94452c', '#5a6a3a', '#3a5a2c'], wood: ['#5d4a22', '#6c5a2c'] },
+};
+function dress(c: C2, place: string, w: number, h: number, r: () => number) {
+  const big = w > 700 ? 1 : 0.62;
+  if (place === 'harbour') {
+    c.lineCap = 'round'; for (let k = 0; k < Math.ceil(w / 420); k++) { const x = k * 420 - 20, y = 64 + r() * 30; c.strokeStyle = '#b89a66'; c.lineWidth = 5 * big; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 210, y + 110 * big, x + 420, y); c.stroke(); for (let i = 1; i < 6; i++) { const t = i / 6, fx = x + 420 * t, fy = y + 220 * big * t * (1 - t); c.fillStyle = i % 2 ? '#a8402a' : '#e8dcc0'; c.beginPath(); c.ellipse(fx, fy + 12 * big, 9 * big, 13 * big, 0, 0, 7); c.fill(); } }
+    const g = c.createLinearGradient(0, h * 0.72, 0, h); g.addColorStop(0, '#1d5a7000'); g.addColorStop(1, '#2b88a0aa'); c.fillStyle = g; c.fillRect(0, h * 0.72, w, h * 0.28);
+    c.strokeStyle = '#bff0f055'; c.lineWidth = 2; for (let i = 0; i < w / 16; i++) { const x = r() * w, y = h * (0.76 + r() * 0.24); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 16, y - 7, x + 32, y); c.stroke(); }
+  } else if (place === 'hill') {
+    c.strokeStyle = '#8a84a855'; c.lineWidth = 2; const W = w < 700 ? w * 0.94 : 430; // stone arches in front of the shelves
+    for (let x = (w % W) / 2 - W / 2; x < w; x += W) { c.fillStyle = '#4a4660'; c.beginPath(); c.moveTo(x - 20, h); c.lineTo(x - 20, 0); c.lineTo(x + W + 20, 0); c.lineTo(x + W + 20, h); c.lineTo(x + W - 16, h); c.lineTo(x + W - 16, 190); c.quadraticCurveTo(x + W - 16, 60, x + W / 2, 34); c.quadraticCurveTo(x + 16, 60, x + 16, 190); c.lineTo(x + 16, h); c.closePath(); c.fill(); c.stroke(); for (let y = 30; y < h; y += 34) { c.fillStyle = `rgba(0,0,0,${0.1 + r() * 0.2})`; c.fillRect(x - 16, y, 32, 3); } }
+  } else if (place === 'woods') {
+    for (let k = 0; k < 2 + w / 380; k++) { let x = (k % 2 ? w : 0) + (r() - 0.5) * 60, y = h * r() * 0.8, a = k % 2 ? Math.PI + 0.3 : -0.3; c.strokeStyle = '#4a3420'; c.lineCap = 'round'; for (let i = 0; i < 16; i++) { const L = 26 * big; c.lineWidth = (17 - i) * big; c.beginPath(); c.moveTo(x, y); x += Math.cos(a) * L; y += Math.sin(a) * L; a += (r() - 0.5) * 0.7; c.lineTo(x, y); c.stroke(); for (let j = 0; j < 4; j++) { c.fillStyle = ['#3f7a4a', '#5a8f3f', '#2d5f43', '#86a244'][Math.floor(r() * 4)]; c.beginPath(); c.ellipse(x + (r() - 0.5) * 54 * big, y + (r() - 0.5) * 54 * big, 12 * big, 5.5 * big, r() * 6, 0, 7); c.fill(); } } }
+  }
+}
+function paintRoom(room: string, place: string, w: number, h: number): HTMLCanvasElement {
   const v = document.createElement('canvas'); v.width = w; v.height = h; const c = v.getContext('2d')!, r = mix(room.length * 97 + 11);
   if (room === 'characters') wallpaper(c, w, h, r); else if (room === 'wing') crypt(c, w, h, r); else if (room === 'author') sky(c, w, h, r); else if (room === 'town') cobbles(c, w, h, r);
-  else { cases(c, w, h, r, room === 'shelves' ? CLOTH.slice(2) : CLOTH, room === 'shelves' ? '#6a4526' : '#5a3a20'); if (room === 'desk') moon(c, w, h, r); }
+  else { const g = GROUND[place]; cases(c, w, h, r, g ? g.cloth : room === 'shelves' ? CLOTH.slice(2) : CLOTH, g ? g.wood[room === 'shelves' ? 1 : 0] : room === 'shelves' ? '#6a4526' : '#5a3a20'); if (room === 'desk') moon(c, w, h, r); if (g) dress(c, place, w, h, r); }
   return v;
 }
 
@@ -87,18 +106,18 @@ function paintRoom(room: string, w: number, h: number): HTMLCanvasElement {
 interface Mote { x: number; y: number; z: number; a: number; ch: string }
 export class Scene {
   private box = document.createElement('div'); private dim = document.createElement('canvas'); private lit = document.createElement('canvas'); private air = document.createElement('canvas');
-  private room = ''; private w = 0; private h = 0; private motes: Mote[] = []; private last = 0; private ash = false; calm = false;
+  private room = ''; private place = ''; private w = 0; private h = 0; private motes: Mote[] = []; private last = 0; private ash = false; calm = false;
   private at = { x: 0.3, y: 0.3 };
   constructor() {
     this.box.id = 'scene'; this.box.setAttribute('aria-hidden', 'true'); this.dim.className = 'dim'; this.lit.className = 'lit'; this.air.className = 'air'; this.box.append(this.dim, this.lit, this.air); document.body.prepend(this.box);
     let t = 0; window.addEventListener('resize', () => { if (innerWidth === this.w && Math.abs(innerHeight - this.h) < 160) return; /* only a phone's address bar */ clearTimeout(t); t = window.setTimeout(() => this.paint(), 150); });
     for (let i = 0; i < 46; i++) this.motes.push({ x: Math.random(), y: Math.random(), z: 0.3 + Math.random(), a: Math.random() * 7, ch: 'whisperhush'[i % 11] });
   }
-  set(room: string, ash: boolean) { this.ash = ash; if (room !== this.room) { const first = !this.room; this.room = room; this.paint(); if (!first) { this.box.classList.remove('swap'); void this.box.offsetWidth; this.box.classList.add('swap'); } } }
+  set(room: string, ash: boolean, place = 'street') { this.ash = ash; if (room !== this.room || place !== this.place) { const first = !this.room; this.room = room; this.place = place; this.paint(); if (!first) { this.box.classList.remove('swap'); void this.box.offsetWidth; this.box.classList.add('swap'); } } }
   /** Where the light is, in window pixels. */
   light(x: number, y: number) { const a = x / innerWidth, b = y / innerHeight; if (Math.abs(a - this.at.x) + Math.abs(b - this.at.y) < 0.004) return; this.at = { x: a, y: b }; this.lit.style.setProperty('--lx', `${(a * 100).toFixed(1)}%`); this.lit.style.setProperty('--ly', `${(b * 100).toFixed(1)}%`); }
   private paint() {
-    const w = this.w = innerWidth, h = this.h = Math.max(innerHeight, 400), art = paintRoom(this.room, w, h);
+    const w = this.w = innerWidth, h = this.h = Math.max(innerHeight, 400), art = paintRoom(this.room, this.place, w, h);
     for (const v of [this.dim, this.lit, this.air]) { v.width = w; v.height = h; }
     const d = this.dim.getContext('2d')!, l = this.lit.getContext('2d')!; d.drawImage(art, 0, 0); l.drawImage(art, 0, 0);
     d.globalCompositeOperation = 'multiply'; d.fillStyle = this.room === 'wing' ? '#4a3a66' : this.room === 'author' ? '#8a80a0' : '#3a3a4c'; d.fillRect(0, 0, w, h);

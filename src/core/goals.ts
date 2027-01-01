@@ -11,7 +11,7 @@ import { MEMORY_TREE, WING_TREE, type LaterNode } from '../content/latertrees';
 import { PERSON } from '../content/people';
 import { SETS } from '../content/sets';
 import { levelCost, sceneNeed, scenesSeen } from './people';
-import { authorCost, beatenCount, decreeTarget, deepCost, forgetReady, forgetSigns, hasLater, lastReady, lastSigns, unwriteReady, unwriteSigns, type Sign } from './resets';
+import { authorCost, beatenCount, decreeTarget, deepCost, forgetNeed, forgetReady, forgetSigns, hasLater, lastReady, lastSigns, unwriteReady, unwriteSigns, type Sign } from './resets';
 import { ownedWords } from './charred';
 import { canLend, isTitle } from './readers';
 import { TRUE_TITLES, WORDS } from '../content/words';
@@ -84,8 +84,8 @@ export function goals(s: GameState): Goal[] {
   // ---- long term
   if (sh.burns === 0) add('long', 'fire', 'The shelf looks dry', 'Something happens when it is full', (d.books + bookFill(s)) / 5);
   else if (!s.author.ended) {
-    const g = forgetSigns(s).map(x => clamp(x.have / x.need)).sort((a, b) => b - a).slice(0, 3);
-    add('long', 'forget', forgetReady(s) ? 'The library is ready to forget' : 'Something is stirring under the ash', forgetReady(s) ? 'Somebody is ready to walk out of it' : `${forgetSigns(s).filter(x => x.have >= x.need).length} of 3 signs`, (g[0] + g[1] + g[2]) / 3, 'shelves');
+    const g = forgetSigns(s).map(x => clamp(x.have / x.need)).sort((a, b) => b - a).slice(0, forgetNeed(s));
+    add('long', 'forget', forgetReady(s) ? 'The library is ready to forget' : 'Something is stirring under the ash', forgetReady(s) ? 'Somebody is ready to walk out of it' : `${forgetSigns(s).filter(x => x.have >= x.need).length} of ${forgetNeed(s)} signs`, g.reduce((a, b) => a + b, 0) / forgetNeed(s), 'shelves');
   }
   laterGoals(s, add);
   return out;

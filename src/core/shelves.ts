@@ -24,10 +24,10 @@ export const canBurn = (s: GameState) => s.phase === 'writing' && s.desk.books >
 /** Books a library needs before an ending can gain its next edition. */
 export function editionNeed(s: GameState, id: string): number {
   const e = s.shelves.owned[id]?.edition ?? 0;
-  return Math.max(1, 6 + e * 4 - (s.shelves.tree.e4 ? 2 : 0));
+  return s.desk.kept + Math.max(1, 6 + e * 4 - (s.shelves.tree.e4 ? 2 : 0));
 }
 /** Books a library needs before a new story can be carried out whole. Smaller fires send it to the Scorched Pile. */
-export const keepNeed = (s: GameState) => Math.min(18, B.booksToBurn + Math.floor(ownedIds(s).length * B.keepStep));
+export const keepNeed = (s: GameState) => s.desk.kept + Math.min(18, B.booksToBurn + Math.floor(ownedIds(s).length * B.keepStep)); // books that came through the last fire don't count twice
 export interface Keepable { id: string; fresh: boolean; edition: number; ok: boolean; need: number }
 /** What this fire could leave you with. New endings first; editions only when there is nothing new. */
 export function keepable(s: GameState): Keepable[] {

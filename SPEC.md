@@ -304,7 +304,18 @@ Small changes made while building, and why.
 - Six buildings on eight plots: School (letters, words), Paper Mill (pages), Bindery (books), Chandler's (the candle), Fire Station (ash) and Inn (time away). Ten levels each, and they get bigger at 4 and 7.
 - Neighbours help or hinder each other. The story in the first place on the shelf puts a house behind the first plot, and so on, and each story helps one kind of building. So a new shelf makes a new best street.
 - Buildings move only between fires. At a fire the story houses fold flat; when the next library opens they pop up again. The weather follows the kind of story there's most of.
-- Code: `core/town.ts`, `content/town.ts`, `ui/town.ts`, `ui/townart.ts`. The town makes the climb about a quarter faster; the night train (next) gives the time back.
+- Code: `core/town.ts`, `content/town.ts`, `ui/town.ts`, `ui/townart.ts`. The town makes the climb about a quarter faster; the night train gives the time back.
+
+### The Night Train (added later)
+- The reset above Unwrite. After the first Unwrite a platform appears at the far left end of the street, with four lamps. The first needs an Unwrite in this town; the others need any three of: building levels, readers helped here, cursed books beaten, editions held.
+- Boarding: choose 1 of 3 powers, for good. Ash, memories, whispers, what they bought, runaways and the town stay behind. Stories, editions, pairs, charred words, people, notes, beaten curses and powers travel.
+- Places cycle: Lantern Street, the Harbour (a tide: two minutes in every six, everyone is 75% faster), the Hill (books after the eighth are worth 8% more ash each), the Woods (2% faster a minute, up to double). Each has its own look, library and favoured plots.
+- Ten powers: Two Desks, Twin Fire, The Understudy Library, The Fireproof Shelf, The Slow Burn, The Phoenix Book, Books That Write Books, The Cat, Runaway Characters, The Blank Book. Eleven pairs of them do something extra together.
+- Old towns become postcards, and about once an hour of game time one of them writes, with lamplight and a little ash.
+- The Last Page now needs three trips. The train keeps running afterwards (four libraries by decree instead of an Unwrite).
+- From the first trip, Forget needs four signs instead of three, each town's climb starts low and gets steeper, and the longer a town waits the less Forget asks for, so nobody gets stuck.
+- Simulated: about ten days a town for a casual player. The ending is at day 30 to 34 (active: about day 12), and powers are still arriving at day 60.
+- Code: `core/rail.ts`, `core/powers.ts`, `content/rail.ts`, `ui/train.ts`, `ui/railart.ts`.
 
 Simulated month (several random seeds; `npm run sim` repeats it):
 

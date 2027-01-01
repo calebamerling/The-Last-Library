@@ -24,11 +24,12 @@ const short = (n: number) => (n >= 1e15 ? n.toExponential(0).replace('+', '') : 
 // ---------- forget ----------
 export function forgetSigns(s: GameState): Sign[] {
   const f = s.characters.eraForgets, sh = s.shelves, u = s.wing.unwrites;
-  const t = s.rail.trips, F = t ? B.tripBase + B.tripClimb * f + (t - 1) * B.tripMore : Math.max(f, s.characters.forgets - u); // each Unwrite makes the climb one step shorter, and every new town starts low
+  const t = s.rail.trips, days = t ? Math.max(0, s.stats.totalTime - s.rail.since) / 86400 : 0, easier = 0.5 ** days; // in later towns, a long wait makes the next one easier, so nobody's ever stuck
+  const F = t ? Math.max(B.tripBase / 2, B.tripBase + B.tripClimb * f + Math.min(5, t - 1) * B.tripMore - B.tripEase * days) : Math.max(f, s.characters.forgets - u); // each Unwrite makes the climb one step shorter, and every new town starts low
   const pairs = PAIRS.filter(p => p.of.every(id => openEndings(s).some(e => e.id === id))).length;
   const was = s.characters.last; // you also have to beat your last run
-  const ash = Math.max(6e4 * B.forgetAsh ** F, was.ash.toNumber() * B.beatAsh), many = Math.max(Math.round(14 + B.forgetBooks * F), was.books + B.beatBooks), deep = Math.max(Math.round(1 + B.forgetEmbers * F), was.deep + B.beatDeep);
-  const eds = Object.values(sh.owned).reduce((n, o) => n + o.edition, 0), want = Math.min(150, 14 + B.editions * F), found = Math.min(pairs, 7 + 3 * F);
+  const ash = Math.max(6e4 * B.forgetAsh ** F, was.ash.toNumber() * B.beatAsh * easier), many = Math.max(Math.round(14 + B.forgetBooks * F), Math.round((was.books + B.beatBooks) * easier)), deep = Math.max(Math.round(1 + B.forgetEmbers * F), Math.round((was.deep + B.beatDeep) * easier));
+  const eds = Object.values(sh.owned).reduce((n, o) => n + o.edition, 0), want = Math.min(150, Math.round(14 + B.editions * F)), found = Math.min(pairs, Math.round(7 + 3 * F));
   return [
     f + u === 0 ? { text: 'Own 10 endings', have: Object.keys(sh.owned).length, need: 10 } : { text: `Hold ${want} editions in all`, have: eds, need: want },
     { text: `Find ${found} special pairs`, have: Object.keys(sh.pairs).length, need: found },
@@ -64,7 +65,7 @@ export function forget(s: GameState, pick: string | null, emit: Emit = quiet): n
   const gain = memoryGain(s);
   c.memories = c.memories.plus(gain); c.eraMemories = c.eraMemories.plus(gain);
   c.last = { ash: s.shelves.eraAsh.min(1e250), books: s.shelves.eraBooks, deep: s.shelves.deep };
-  c.forgets++; c.eraForgets++;
+  c.forgets++; c.eraForgets++; s.rail.since = s.stats.totalTime;
   for (const id of [pick, c.tree.c3 ? open.find(o => o !== pick) ?? null : null]) if (id) c.met[id] = { level: 1, work: 0, scene: 0, tenure: 0 };
   clearShelves(s, keptNodes(s));
   s.stats.reveal.characters = true;

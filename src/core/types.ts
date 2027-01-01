@@ -134,7 +134,7 @@ export interface Town { light: number; total: number; plots: (string | null)[]; 
 /** A town you left, kept exactly as it stood. `post` counts the letters it has sent. */
 export interface Postcard { place: string; plots: (string | null)[]; levels: Record<string, number>; stories: string[]; title: string[]; post: number }
 export interface Rail {
-  trips: number; powers: string[]; offer: string[]; cards: Postcard[]; eraUnwrites: number; helpedAt: number; libraryAt: number; postAt: number;
+  trips: number; powers: string[]; offer: string[]; cards: Postcard[]; eraUnwrites: number; helpedAt: number; libraryAt: number; postAt: number; since: number; // when this town last forgot, or when you got here
   phoenix: string; rises: Record<string, number>; blank: string; next: string[]; nextAt: number;
   cat: { slot: number; mood: number; tempted: boolean }; runaways: string[]; run: number;
 }
