@@ -28,7 +28,7 @@ export function canHireKind(s: GameState, id: HelperId): boolean {
 export const helperShown = (s: GameState, id: HelperId) => !!s.stats.reveal[id];
 export function cheapest(s: GameState): Num {
   let best: Num | null = null;
-  for (const id of HELPER_IDS) if (helperShown(s, id) && canHireKind(s, id)) { const p = price(s, id); if (!best || p.lt(best)) best = p; }
+  for (const id of HELPER_IDS) if (helperShown(s, id) && canHireKind(s, id) && rulesOf(s).who[id]) { const p = price(s, id); if (!best || p.lt(best)) best = p; }
   return best ?? N(4);
 }
 
@@ -41,7 +41,7 @@ export function generalBonus(s: GameState, r: Rules): number {
   let g = (1 + d.vocab) ** B.vocabPower;
   if (t.k3) g *= 2;
   if (t.k5) g *= 3;
-  g *= 1.5 ** s.shelves.deep * r.all * (s.stats.away ? r.away : r.here);
+  g *= B.deepSpeed ** s.shelves.deep * r.all * (s.stats.away ? r.away : r.here);
   const c = s.characters, w = s.wing;
   if (c.forgets) {
     const own = Object.keys(s.shelves.owned).length, people = r.noStaff ? 0 : Object.keys(c.jobs).length;
@@ -130,8 +130,8 @@ export function thickness(s: GameState): number {
 }
 export function worth(s: GameState): Num {
   const b = s.desk.book, r = rulesOf(s), t = s.shelves.tree, k = thickness(s);
-  let w = N(B.worthGrowth).pow(b.index).times(B.baseWorth * k ** B.thickPower);
-  if (r.manual) w = w.times(1 + r.manual * Math.log2(k));
+  let w = N(B.worthGrowth).pow(b.index).times(B.baseWorth * Math.min(k, 10) ** B.thickPower * Math.max(1, k / 10) ** B.thickLate);
+  if (r.manual) w = w.times(1 + r.manual * Math.log2(Math.min(k, 1024)));
   if (b.fires) w = w.times(1 + r.bookSurvives * b.fires);
   if (t.e1) w = w.times(1.5);
   if (t.e5) w = w.times(2);
@@ -140,7 +140,7 @@ export function worth(s: GameState): Num {
   return w;
 }
 /** What each big reset leaves behind for good, and what each banked ember adds. */
-export const resetAsh = (s: GameState) => 1.7 ** s.characters.forgets * 4 ** s.wing.unwrites * 1.3 ** s.shelves.deep;
+export const resetAsh = (s: GameState) => B.forgetKeeps ** s.characters.forgets * B.unwriteKeeps ** s.wing.unwrites * B.deepAsh ** s.shelves.deep;
 export const tierOpen = (s: GameState, tier?: number) => !tier || (tier === 2 ? s.characters.forgets > 0 : s.wing.unwrites > 0);
 export const openEndings = (s: GameState) => ENDINGS.filter(e => tierOpen(s, e.tier));
 export function pickStory(s: GameState): string {
@@ -163,9 +163,9 @@ function finishBook(s: GameState, emit: Emit) {
   const spill = r.manual ? ZERO : b.done.minus(bookTarget(s)).max(0);
   d.ash = d.ash.plus(w);
   d.books++; s.stats.booksEver++;
-  s.stats.longestBook = Math.max(s.stats.longestBook, k); s.shelves.eraLongest = Math.max(s.shelves.eraLongest, k);
+  s.stats.longestBook = Math.max(s.stats.longestBook, k); s.shelves.eraBooks = Math.max(s.shelves.eraBooks, d.books); s.shelves.eraLongest = Math.min(1e300, Math.max(s.shelves.eraLongest, k));
   if (k >= 5000) earn(s, 'hungry_atlas', emit);
-  if (d.books >= 8 && !d.hired.quill && !d.helpers.quill) earn(s, 'letter_never_sent', emit);
+  if (d.books >= 8 && !d.hired.quill) earn(s, 'letter_never_sent', emit);
   if (d.books >= 5 && Object.keys(s.characters.jobs).length >= 3) earn(s, 'borrowed_name', emit);
   if (d.books >= 10 && s.wing.open.length) earn(s, 'polite_curse', emit);
   if (d.books >= 15 && !d.presses) earn(s, 'silence', emit);
@@ -177,7 +177,8 @@ function finishBook(s: GameState, emit: Emit) {
   if (STAGES.every(st => b.lit[st])) earn(s, 'restless_light', emit);
   if (k >= 3.8) earn(s, 'would_not_close', emit);
   if (d.placed && d.candleMoves === 0 && d.books - d.placedAtBook >= 3) earn(s, 'faithful_moth', emit);
-  if (d.books >= 3 && d.kinds === 1) earn(s, 'staff_of_one', emit);
+  const kinds = HELPER_IDS.filter(h => d.hired[h] > 0).length; // only what you hire counts, or free helpers would make this impossible later
+  if (d.books >= 3 && (kinds === 1 || (!kinds && d.kinds === 1))) earn(s, 'staff_of_one', emit);
   if (r.sprintExtends && d.clock < r.sprintFor + d.sprintExtra) d.sprintExtra += r.sprintExtends;
   emit({ type: 'book', story: b.story, worth: w, index: b.index });
   // A book carried through a fire doesn't count towards this library's depth.
@@ -257,7 +258,10 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopA
       until(Math.max(1e-6, gap.div(net).toNumber()));
     }
     d.letters = d.letters.plus(q.letters.times(dt));
-    if (r.rot) { const f = Math.exp(-r.rot * dt); d.words = d.words.times(f).plus(q.words.times((1 - f) / r.rot)); }
+    if (r.rot) { // never below the price of the next hire, or nobody could ever be hired
+      const f = Math.exp(-r.rot * dt), safe = cheapest(s).times(1.05).min(d.words.plus(q.words.times(dt)));
+      d.words = d.words.times(f).plus(q.words.times((1 - f) / r.rot)).max(safe);
+    }
     else d.words = d.words.plus(q.words.times(dt));
     d.totalWords = d.totalWords.plus(q.words.times(dt));
     d.pages = d.pages.plus(q.pages.times(dt));

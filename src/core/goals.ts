@@ -1,11 +1,17 @@
-import { ENDING, ENDINGS } from '../content/endings';
+import { ENDING } from '../content/endings';
 import { PAIRS } from '../content/pairs';
 import { BRANCHES, TREE } from '../content/tree';
-import { bookFill, bookTarget, canHireKind, helperShown, nextMilestone, price, rates, canClose, thickness } from './engine';
+import { bookFill, openEndings, tierOpen, bookTarget, canHireKind, helperShown, nextMilestone, price, rates, canClose, thickness } from './engine';
 import { fmt } from './num';
 import { rulesOf } from './rules';
 import { bindingOpen, branchDone, burnNeed, canBurn, editionNeed, keepNeed, ownedIds } from './shelves';
-import { forgetReady, forgetSigns } from './resets';
+import { CURSES } from '../content/curses';
+import { AUTHOR_TREE } from '../content/author';
+import { MEMORY_TREE, WING_TREE, type LaterNode } from '../content/latertrees';
+import { PERSON } from '../content/people';
+import { SETS } from '../content/sets';
+import { levelCost, sceneNeed, scenesSeen } from './people';
+import { authorCost, beatenCount, decreeTarget, deepCost, forgetReady, forgetSigns, hasLater, lastReady, lastSigns, unwriteReady, unwriteSigns, type Sign } from './resets';
 import { HELPERS } from './state';
 import { HELPER_IDS, type GameState } from './types';
 
@@ -35,7 +41,8 @@ export function goals(s: GameState): Goal[] {
   const waiting = [...new Set([...sh.pile, ...d.found])].filter(id => !sh.owned[id]);
   if (sh.burns === 0) add('today', 'first-burn', 'Fill the first shelf', `${Math.min(d.books, burnNeed(s))} of ${burnNeed(s)} books`, (d.books + bookFill(s)) / burnNeed(s));
   else if (waiting.length) add('today', 'save-ending', `Save “${ENDING[waiting[0]]?.title}”`, `Burn a library of ${keepNeed(s)} books`, (d.books + bookFill(s)) / keepNeed(s), d.books >= keepNeed(s) ? 'burn' : 'desk');
-  const unearned = ENDINGS.filter(e => !sh.owned[e.id] && !waiting.includes(e.id) && (s.story.seen[e.id] ?? 0) > 0).sort((a, b) => (s.story.seen[b.id] ?? 0) - (s.story.seen[a.id] ?? 0));
+  const pool = openEndings(s);
+  const unearned = pool.filter(e => !sh.owned[e.id] && !waiting.includes(e.id) && (s.story.seen[e.id] ?? 0) > 0).sort((a, b) => (s.story.seen[b.id] ?? 0) - (s.story.seen[a.id] ?? 0));
   if (sh.burns > 0 && unearned[0]) { const e = unearned[0]; add('today', `ending-${e.id}`, `Find how “${e.title}” ends`, (s.story.seen[e.id] ?? 0) >= 3 ? e.hint : 'Read it on the page for a clue', endingProgress(s, e.id), 'shelves'); }
   const node = TREE.filter(n => !sh.tree[n.id] && (!n.needs || sh.tree[n.needs])).sort((a, b) => a.cost - b.cost)[0];
   if (sh.burns > 0 && node) add('today', `node-${node.id}`, `Learn “${node.title}”`, `${fmt(sh.ash.plus(d.ash))} of ${fmt(node.cost)} ash, counting this library`, sh.ash.plus(d.ash).div(node.cost).min(1).toNumber(), 'shelves');
@@ -45,16 +52,59 @@ export function goals(s: GameState): Goal[] {
   // ---- this week
   if (sh.burns > 0) for (const b of BRANCHES) { const n = branchDone(s, b.id); if (n < 5) add('week', `branch-${b.id}`, `Finish the ${b.title} branch`, `${n} of 5`, n / 5, 'shelves'); }
   const own = ownedIds(s).filter(id => ENDING[id]).length;
-  if (own < ENDINGS.length) add('week', 'all-endings', sh.burns ? 'Collect every ending' : 'Find out how the first story ends', sh.burns ? `${own} of ${ENDINGS.length}` : 'It is missing its last lines', sh.burns ? own / ENDINGS.length : d.books / 5, sh.burns ? 'shelves' : 'desk');
-  if (bindingOpen(s)) { const n = Object.keys(sh.pairs).length, to = [3, 7, PAIRS.length].find(t => t > n); if (to) add('week', `pairs-${to}`, `Discover ${to} special pairs`, `${n} so far`, n / to, 'shelves'); }
+  if (own < pool.length) add('week', 'all-endings', sh.burns ? 'Collect every ending' : 'Find out how the first story ends', sh.burns ? `${own} of ${pool.length}` : 'It is missing its last lines', sh.burns ? own / pool.length : d.books / 5, sh.burns ? 'shelves' : 'desk');
+  if (bindingOpen(s)) { const n = Object.keys(sh.pairs).length, to = [3, 7, 11, 16, 22, 30].filter(t => t <= PAIRS.filter(p => p.of.every(i => tierOpen(s, ENDING[i].tier))).length).find(t => t > n); if (to) add('week', `pairs-${to}`, `Discover ${to} special pairs`, `${n} so far`, n / to, 'shelves'); }
 
   // ---- long term
   if (sh.burns === 0) add('long', 'fire', 'The shelf looks dry', 'Something happens when it is full', (d.books + bookFill(s)) / 5);
-  else {
+  else if (!s.author.ended) {
     const g = forgetSigns(s).map(x => clamp(x.have / x.need)).sort((a, b) => b - a).slice(0, 3);
-    add('long', 'forget', forgetReady(s) ? 'The library is ready to forget' : 'Something is stirring under the ash', forgetReady(s) ? 'Its next chapter is being written' : `${forgetSigns(s).filter(x => x.have >= x.need).length} of 3 signs`, (g[0] + g[1] + g[2]) / 3, 'shelves');
+    add('long', 'forget', forgetReady(s) ? 'The library is ready to forget' : 'Something is stirring under the ash', forgetReady(s) ? 'Somebody is ready to walk out of it' : `${forgetSigns(s).filter(x => x.have >= x.need).length} of 3 signs`, (g[0] + g[1] + g[2]) / 3, 'shelves');
   }
+  laterGoals(s, add);
   return out;
+}
+type Add = (size: Size, id: string, title: string, detail: string, progress: number, tab?: string) => void;
+const best3 = (g: Sign[]) => g.map(x => clamp(x.have / x.need)).sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0) / 3;
+const count3 = (g: Sign[]) => `${Math.min(3, g.filter(x => x.have >= x.need).length)} of 3 signs`;
+function laterGoals(s: GameState, add: Add) {
+  const c = s.characters, w = s.wing, a = s.author, d = s.desk, sh = s.shelves;
+  const next = (list: LaterNode[]) => list.filter(n => !hasLater(s, n.id) && (!n.needs || hasLater(s, n.needs))).sort((x, y) => x.cost - y.cost)[0];
+  if (!c.forgets) return;
+  add('today', `deep-${sh.deep}`, 'Bank the embers', `${fmt(sh.ash.plus(d.ash))} of ${fmt(deepCost(s))} ash, counting this library`, sh.ash.plus(d.ash).div(deepCost(s)).min(1).toNumber(), 'shelves');
+  const seats = Object.values(c.jobs), empty = Object.keys(c.met).find(id => !seats.includes(id));
+  if (empty && seats.length < 2) add('minutes', 'seat', `Find a job for ${PERSON[empty]?.name}`, 'They’re standing in the hall', 0.98, 'characters');
+  for (const id of seats) {
+    const m = c.met[id], p = PERSON[id];
+    if (!m || !p || m.scene >= 4) continue;
+    const n = sceneNeed(m.scene), hours = m.work / 3600 / n.hours;
+    if (m.level >= n.level) add(m.scene > 1 ? 'week' : 'today', `scene-${id}-${m.scene}`, `Hear more from ${p.name}`, 'They talk while they work', hours, 'characters');
+    else add('today', `level-${id}-${m.level}`, `Teach ${p.name}`, `${fmt(c.memories)} of ${levelCost(m.level)} memories`, c.memories.div(levelCost(m.level)).min(1).toNumber(), 'characters');
+  }
+  const mn = next(MEMORY_TREE);
+  if (mn) add(mn.cost > 15 ? 'week' : 'today', `memory-${mn.id}`, `Remember “${mn.title}”`, `${fmt(c.memories)} of ${mn.cost} memories`, c.memories.div(mn.cost).min(1).toNumber(), 'characters');
+  for (const x of SETS) { const n = x.of.filter(i => (sh.owned[i]?.edition ?? 0) >= 2).length; if (n && n < x.of.length) add('week', `set-${x.id}`, `Complete the set “${x.title}”`, x.reward, n / x.of.length, 'shelves'); }
+  const told = Object.values(c.met).filter(m => m.scene >= 4).length, met = Object.keys(c.met).length;
+  if (met && scenesSeen(s) < 40) add('long', 'told', 'Hear everyone’s story to the end', `${told} of 10`, scenesSeen(s) / 40, 'characters');
+  if (!a.ended && (c.forgets > 1 || w.unwrites)) add('long', 'unwrite', unwriteReady(s) ? 'A door has appeared' : 'There’s a door that wasn’t here before', count3(unwriteSigns(s)), best3(unwriteSigns(s)), 'characters');
+  if (w.unwrites) {
+    const open = CURSES.find(x => w.open.includes(x.id) && !w.beaten[x.id]);
+    if (open) add('today', `curse-${open.id}`, `Beat “${open.title}”`, `${d.books} of ${open.goal} books`, (d.books + bookFill(s)) / open.goal, d.books >= open.goal ? 'burn' : 'desk');
+    const n = beatenCount(s), to = [1, 3, 5, 8, 10].find(t => t > n);
+    if (to) add('week', `curses-${to}`, to === 1 ? 'Beat a cursed book' : `Beat ${to} cursed books`, `${n} so far`, n / to, 'wing');
+    const wn = next(WING_TREE);
+    if (wn) add('week', `whisper-${wn.id}`, `Listen for “${wn.title}”`, `${fmt(w.whispers)} of ${wn.cost} whispers`, w.whispers.div(wn.cost).min(1).toNumber(), 'wing');
+    if (!a.ended) add('long', 'last', lastReady(s) ? 'There is one page left' : 'The last page', count3(lastSigns(s)), best3(lastSigns(s)), 'wing');
+  }
+  if (a.ended) {
+    const t = decreeTarget(s);
+    add('today', `library-${a.library}`, `Write library ${a.library}`, `${d.books} of ${t} books`, (d.books + bookFill(s)) / t, d.books >= t ? 'burn' : 'desk');
+    const up = AUTHOR_TREE.filter(n => !n.max || (a.tree[n.id] ?? 0) < n.max).sort((x, y) => authorCost(s, x.id) - authorCost(s, y.id))[0];
+    add('today', `author-${up.id}-${a.tree[up.id] ?? 0}`, `Claim “${up.title}”`, `${fmt(a.authority)} of ${fmt(authorCost(s, up.id))} Authority`, a.authority.div(authorCost(s, up.id)).min(1).toNumber(), 'author');
+    const five = Math.floor(a.library / 5) * 5 + 5, far = a.library < 25 ? 25 : Math.floor(a.library / 50) * 50 + 50;
+    add('week', `to-${five}`, `Reach library ${five}`, a.library < 16 ? 'New words on the way' : '', a.library / five, 'author');
+    add('long', `to-${far}`, `Reach library ${far}`, '', a.library / far, 'author');
+  }
 }
 /** Rough progress for endings that can be counted. */
 export function endingProgress(s: GameState, id: string): number {
@@ -67,7 +117,7 @@ export function endingProgress(s: GameState, id: string): number {
     case 'dark_chapter': return b.litFor ? 0 : bookFill(s);
     case 'unfinished': return bookFill(s) / 0.9;
     case 'would_not_close': return (b.thick - 1) / 2.8;
-    case 'staff_of_one': return d.kinds <= 1 ? d.books / 3 : 0;
+    case 'staff_of_one': return HELPER_IDS.filter(h => d.hired[h] > 0).length <= 1 ? d.books / 3 : 0;
     case 'miser': return d.words.div(price(s, HELPER_IDS.find(h => helperShown(s, h)) ?? 'quill')).div(10).min(1).toNumber();
     default: return 0;
   }

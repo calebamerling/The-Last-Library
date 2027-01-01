@@ -11,3 +11,4 @@ export const SETS: StorySet[] = [
   { id: 'names', title: 'Somebody Else', of: ['borrowed_name', 'understudy', 'inheritance', 'umbrella'], reward: 'Each person at work makes everyone a tenth faster.', prize: [{ kind: 'staffBoost', gain: 0.1 }] },
   { id: 'paper', title: 'Paper Creatures', of: ['polite_curse', 'hungry_atlas', 'mirror', 'last_proof'], reward: 'Every story on the shelf is a tenth stronger.', prize: [{ kind: 'amplify', gain: 0.1 }] },
 ];
+export const SET: Record<string, StorySet> = Object.fromEntries(SETS.map(x => [x.id, x]));

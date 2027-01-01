@@ -105,13 +105,14 @@ export interface Shelves {
   oil: number;
   deep: number;       // levels of the endless ash upgrade, from the first Forget
   eraAsh: Num;        // ash since the last Forget
-  eraLongest: number;
+  eraLongest: number; eraBooks: number;
   streak: number; lastBurn: Num;
 }
 export interface Met { level: number; work: number; scene: number; tenure: number }
 export interface Characters {
   forgets: number; eraForgets: number; memories: Num; eraMemories: Num;
   tree: Record<string, boolean>; met: Record<string, Met>; jobs: Record<string, string>;
+  last: { ash: Num; books: number; deep: number }; // what the last Forget of this Unwrite was worth
   plan: Stage[]; fireAt: number; nextHire: number; nextLight: number;
 }
 export interface Wing { unwrites: number; whispers: Num; tree: Record<string, boolean>; open: string[]; beaten: Record<string, boolean> }

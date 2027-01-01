@@ -1,8 +1,9 @@
-// Writes sample saves for the test panel, taken from a real simulated game.
+// Writes sample saves for the test panel: what a casual player has on a given morning.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { exportCode } from '../core/save';
 import { clone } from './bot';
 import { simulate } from './month';
+import { exportCode } from '../core/save';
+const { snaps, state } = simulate('casual', 'sensible', 31, 7, clone);
 mkdirSync('public/jumps', { recursive: true });
-const r = simulate('casual', 'sensible', 4, 7, clone);
-for (const [k, s] of Object.entries(r.snaps)) writeFileSync(`public/jumps/${k}.txt`, exportCode(s));
+for (const d of [2, 4, 10, 20, 27]) writeFileSync(`public/jumps/day${d}.txt`, exportCode(snaps[`day${d}`]));
+writeFileSync('public/jumps/day30.txt', exportCode(state));

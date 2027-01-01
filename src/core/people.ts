@@ -6,7 +6,7 @@ import { burn, beginLibrary, canBurn } from './shelves';
 import { HELPERS } from './state';
 import { HELPER_IDS, type GameState, type HelperId } from './types';
 
-const SCENE_HOURS = [2, 9, 22, 42], SCENE_LEVEL = [1, 2, 3, 5];
+const SCENE_HOURS = [2, 14, 40, 85], SCENE_LEVEL = [1, 2, 3, 5];
 export const sceneNeed = (scene: number) => ({ hours: SCENE_HOURS[scene], level: SCENE_LEVEL[scene] });
 export const staffed = (s: GameState, job: Job) => !!s.characters.jobs[job] && !rulesOf(s).noStaff;
 export const levelCost = (lv: number) => Math.ceil(2 * 1.6 ** (lv - 1));
@@ -31,10 +31,14 @@ function habit(s: GameState, id: string, job: Job): number {
   }
 }
 const ORDER = JOBS.map(j => j.id);
-const beside = (job: Job): Job[] => { const i = ORDER.indexOf(job); return [ORDER[i - 1], ORDER[i + 1]].filter(Boolean); };
-export function feelingsAt(s: GameState, job: Job) {
-  const me = s.characters.jobs[job];
-  return beside(job).flatMap(j => { const o = s.characters.jobs[j]; return o ? FEELINGS.filter(f => f.of.includes(me) && f.of.includes(o)) : []; });
+const BESIDE = Object.fromEntries(ORDER.map((j, i) => [j, [ORDER[i - 1], ORDER[i + 1]].filter(Boolean)])) as Record<Job, Job[]>;
+const beside = (job: Job) => BESIDE[job];
+const felt: Record<string, typeof FEELINGS> = {};
+for (const f of FEELINGS) { const [a, b] = f.of; (felt[`${a} ${b}`] ??= []).push(f); (felt[`${b} ${a}`] ??= []).push(f); }
+export function feelingsAt(s: GameState, job: Job): typeof FEELINGS {
+  const jobs = s.characters.jobs, me = jobs[job], out: typeof FEELINGS = [];
+  if (me) for (const j of BESIDE[job]) { const f = jobs[j] && felt[`${me} ${jobs[j]}`]; if (f) out.push(...f); }
+  return out;
 }
 /** 1 is an ordinary day's work from a level 1 person. 0 means nobody is there. */
 export function skill(s: GameState, job: Job): number {
@@ -105,7 +109,7 @@ const AUTO_MINIMUM = 120;
 export function autoBurn(s: GameState, emit: Emit): 'stopped' | 'burned' | void {
   if (s.phase !== 'writing') return 'stopped';
   const c = s.characters;
-  if (!staffed(s, 'fire') || !staffed(s, 'shelves') || !canBurn(s)) return;
+  if (!staffed(s, 'fire') || !staffed(s, 'shelves') || !canBurn(s) || !c.fireAt) return;
   const early = c.jobs.fire === 'wick' && c.met.wick.scene < 4 ? 2 : 0;
   if (s.desk.clock < AUTO_MINIMUM || s.desk.books < Math.max(1, c.fireAt - early)) return;
   const res = burn(s, null, emit, true);

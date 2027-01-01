@@ -7,7 +7,11 @@ export const ZERO = N(0);
 
 const SMALL = ['', 'K', 'M', 'B', 'T'];
 /** 950, 12.3K, 4.56M ... then 1.23e18. */
+let hidden = false;
+/** The Unopened Book hides every number on screen. */
+export const hideNumbers = (on: boolean) => { hidden = on; };
 export function fmt(v: number | Num, places = 0): string {
+  if (hidden) return '▒▒';
   const d = isNum(v) ? v : N(v);
   if (d.lt(0)) return '-' + fmt(d.neg(), places);
   if (d.lt(1000)) {

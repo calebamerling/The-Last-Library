@@ -1,5 +1,5 @@
-import { goAway } from '../core/engine';
-import { forgetReady, forgetSigns } from '../core/resets';
+import { goAway, openEndings } from '../core/engine';
+import { forgetReady, forgetSigns, lastSigns, unwriteSigns } from '../core/resets';
 import { newGame } from '../core/state';
 import type { GameState } from '../core/types';
 import { Bot, type Skill } from './bot';
@@ -40,5 +40,5 @@ export function simulate(player: Player, skill: Skill, days: number, seed = 7, s
 export function summary(r: Report): string {
   const s = r.state, c = (re: RegExp) => r.entries.filter(e => re.test(e.what)).length;
   const when = (re: RegExp) => r.entries.filter(e => re.test(e.what)).map(e => e.day.toFixed(1)).join(' ') || '-';
-  return `FORGET ${when(/^FORGET/)} | UNWRITE ${when(/^UNWRITE/)} | LAST ${when(/^LAST/)} | scenes ${c(/^scene/)} curses ${c(/^curse/)} sets ${c(/^set /)} clues ${s.story.clues.length} decrees ${c(/^decree/)}\n    first burn ${r.firstBurn?.toFixed(1)}m | forget day ${r.forgetDay?.toFixed(1) ?? '-'} | burns ${s.shelves.burns} | endings ${Object.keys(s.shelves.owned).length} | pairs ${Object.keys(s.shelves.pairs).length} | nodes ${c(/^node/)} | ash ${s.shelves.totalAsh} | dead stretches ${r.gaps.length} | empty days ${r.emptyDays.join(',') || 'none'}\n    signs: ${forgetSigns(s).map(g => `${Math.floor(g.have)}/${g.need}`).join('  ')}`;
+  return `FORGET ${when(/^FORGET/)} | UNWRITE ${when(/^UNWRITE/)} | LAST ${when(/^LAST/)} | scenes ${c(/^scene/)} curses ${c(/^curse/)} sets ${c(/^set /)} clues ${s.story.clues.length} decrees ${c(/^decree/)}\n    first burn ${r.firstBurn?.toFixed(1)}m | forget day ${r.forgetDay?.toFixed(1) ?? '-'} | burns ${s.shelves.burns} | endings ${Object.keys(s.shelves.owned).length} | pairs ${Object.keys(s.shelves.pairs).length} | nodes ${c(/^node/)} | ash ${s.shelves.totalAsh} | dead stretches ${r.gaps.length} | empty days ${r.emptyDays.join(',') || 'none'}\n    unwrite ${unwriteSigns(s).map(g => `${Math.floor(g.have)}/${g.need}`).join('  ')} | last ${lastSigns(s).map(g => `${Math.floor(g.have)}/${g.need}`).join('  ')} | levels ${Object.values(s.characters.met).map(m => `${m.level}.${m.scene}`).join(' ')} | want ${openEndings(s).filter(e => !s.shelves.owned[e.id]).map(e => e.id).join(' ')}\n    signs: ${forgetSigns(s).map(g => `${Math.floor(g.have)}/${g.need}`).join('  ')}`;
 }

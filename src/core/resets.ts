@@ -1,7 +1,6 @@
 // Forget, Unwrite, the Last Page, and the Author's libraries.
 import { AUTHOR_TREE, CLAUSE, CLAUSES } from '../content/author';
-import { CURSE } from '../content/curses';
-import { ENDING } from '../content/endings';
+import { CURSES } from '../content/curses';
 import { LATER, type LaterNode } from '../content/latertrees';
 import { PAIRS } from '../content/pairs';
 import { SETS } from '../content/sets';
@@ -11,38 +10,41 @@ import { N, type Num } from './num';
 import { offers, scenesSeen } from './people';
 import { setDone, touch } from './rules';
 import { branchDone, buyNode, canBuy, checkClues, fitSlots } from './shelves';
-import { newDesk } from './state';
+import { BALANCE as B, newDesk } from './state';
 import type { GameState } from './types';
 
 const quiet: Emit = () => {};
 export interface Sign { text: string; have: number; need: number }
 const met = (g: Sign[]) => g.filter(x => x.have >= x.need).length;
-const num = (n: Num, cap: number) => n.min(cap).toNumber();
+/** Capped at the goal, exactly: converting back from big numbers can land a hair under it and never count as done. */
+const num = (n: Num, cap: number) => (n.gte(N(cap).times(1 - 1e-9)) ? cap : n.toNumber());
 const short = (n: number) => (n >= 1e15 ? n.toExponential(0).replace('+', '') : n.toLocaleString('en'));
 
 // ---------- forget ----------
 export function forgetSigns(s: GameState): Sign[] {
   const f = s.characters.eraForgets, sh = s.shelves, u = s.wing.unwrites;
-  const pool = openEndings(s).length, pairs = PAIRS.filter(p => p.of.every(id => openEndings(s).some(e => e.id === id))).length;
-  const ash = 6e4 * 9 ** f * 8 ** u, long = 500 * 5 ** f * 3 ** u;
-  const own = Math.min(pool, 10 + 2 * s.characters.forgets), found = Math.min(pairs, 7 + 2 * s.characters.forgets);
+  const F = Math.max(f, s.characters.forgets - u); // each Unwrite makes the climb one step shorter
+  const pairs = PAIRS.filter(p => p.of.every(id => openEndings(s).some(e => e.id === id))).length;
+  const was = s.characters.last; // you also have to beat your last run
+  const ash = Math.max(6e4 * B.forgetAsh ** F, was.ash.toNumber() * B.beatAsh), many = Math.max(Math.round(14 + B.forgetBooks * F), was.books + B.beatBooks), deep = Math.max(Math.round(1 + B.forgetEmbers * F), was.deep + B.beatDeep);
+  const eds = Object.values(sh.owned).reduce((n, o) => n + o.edition, 0), want = Math.min(150, 14 + B.editions * F), found = Math.min(pairs, 7 + 3 * F);
   return [
-    { text: `Own ${own} endings`, have: Object.keys(sh.owned).length, need: own },
+    f + u === 0 ? { text: 'Own 10 endings', have: Object.keys(sh.owned).length, need: 10 } : { text: `Hold ${want} editions in all`, have: eds, need: want },
     { text: `Find ${found} special pairs`, have: Object.keys(sh.pairs).length, need: found },
     { text: `Gather ${short(ash)} ash`, have: num(sh.eraAsh, ash), need: ash },
     f + u === 0 ? { text: 'Finish one branch of the ash tree', have: Math.max(branchDone(s, 'kindling'), branchDone(s, 'spines'), branchDone(s, 'embers')), need: 5 }
-      : { text: `Bank the embers ${3 * f + 3 * u + 2} times`, have: sh.deep, need: 3 * f + 3 * u + 2 },
-    { text: `Write a book ${short(long)} times its usual length`, have: Math.floor(sh.eraLongest), need: long },
+      : { text: `Bank the embers ${deep} times`, have: sh.deep, need: deep },
+    f + u === 0 ? { text: 'Write a book 500 times its usual length', have: Math.floor(sh.eraLongest), need: 500 } : { text: `Finish ${many} books in one library`, have: sh.eraBooks, need: many },
   ];
 }
-export const forgetReady = (s: GameState) => met(forgetSigns(s)) >= 3;
+export const forgetReady = (s: GameState) => !s.author.ended && met(forgetSigns(s)) >= 3;
 export function memoryGain(s: GameState): number {
   const e = Math.max(0, s.shelves.eraAsh.div(6e4).max(1).log10());
   return Math.max(3, Math.floor((4 + Object.keys(s.shelves.owned).length / 5 + 3.2 * e ** 1.25) * (s.wing.tree.v4 ? 2 : 1)));
 }
 function clearShelves(s: GameState, keep: string[]) {
   const sh = s.shelves;
-  sh.ash = N(0); sh.eraAsh = N(0); sh.eraLongest = 0; sh.deep = 0; sh.oil = 0; sh.bestBurn = N(0); sh.streak = 0; sh.lastBurn = N(0);
+  sh.ash = N(0); sh.eraAsh = N(0); sh.eraLongest = 0; sh.eraBooks = 0; sh.deep = 0; sh.oil = 0; sh.bestBurn = N(0); sh.streak = 0; sh.lastBurn = N(0);
   for (const id of s.desk.found) if (!sh.owned[id] && !sh.pile.includes(id)) sh.pile.push(id);
   for (const n of TREE) delete sh.tree[n.id];
   for (const id of keep) sh.tree[id] = true;
@@ -58,6 +60,7 @@ export function forget(s: GameState, pick: string | null, emit: Emit = quiet): n
   if (open.length && !(pick && open.includes(pick))) return null;
   const gain = memoryGain(s);
   c.memories = c.memories.plus(gain); c.eraMemories = c.eraMemories.plus(gain);
+  c.last = { ash: s.shelves.eraAsh.min(1e250), books: s.shelves.eraBooks, deep: s.shelves.deep };
   c.forgets++; c.eraForgets++;
   for (const id of [pick, c.tree.c3 ? open.find(o => o !== pick) ?? null : null]) if (id) c.met[id] = { level: 1, work: 0, scene: 0, tenure: 0 };
   clearShelves(s, keptNodes(s));
@@ -66,7 +69,7 @@ export function forget(s: GameState, pick: string | null, emit: Emit = quiet): n
   return gain;
 }
 /** Endless ash upgrade, so there is always something worth buying. */
-export const deepCost = (s: GameState) => N(2.2).pow(s.shelves.deep).times(20000);
+export const deepCost = (s: GameState) => N(B.deepGrowth).pow(s.shelves.deep).times(20000);
 export const deepOpen = (s: GameState) => s.characters.forgets > 0;
 export function buyDeep(s: GameState): boolean {
   if (!deepOpen(s) || s.shelves.ash.lt(deepCost(s))) return false;
@@ -101,16 +104,16 @@ export function buyLater(s: GameState, id: string): boolean {
 export const setsDone = (s: GameState) => SETS.filter(x => setDone(s, x.of)).length;
 export function unwriteSigns(s: GameState): Sign[] {
   const u = s.wing.unwrites, c = s.characters;
-  const scenes = Math.min(36, 7 + 8 * u), mem = Math.round(60 * 2.2 ** u), ends = Math.min(openEndings(s).length, 17 + 4 * u), sets = Math.min(7, 2 + 2 * u), f = 4 + u;
+  const scenes = Math.min(38, 10 + 13 * u), mem = Math.round(70 * 2.2 ** u), eds = Object.values(s.shelves.owned).reduce((n, o) => n + o.edition, 0), ends = Math.min(150, 35 + 45 * u), sets = Math.min(8, 3 + 3 * u), f = 4 + u;
   return [
     { text: `Forget ${f} times`, have: c.eraForgets, need: f },
     { text: `See ${scenes} moments in your people’s stories`, have: scenesSeen(s), need: scenes },
     { text: `Gather ${mem} memories`, have: num(c.eraMemories, mem), need: mem },
-    { text: `Own ${ends} endings`, have: Object.keys(s.shelves.owned).length, need: ends },
+    { text: `Hold ${ends} editions in all`, have: eds, need: ends },
     { text: `Complete ${sets} story sets`, have: setsDone(s), need: sets },
   ];
 }
-export const unwriteReady = (s: GameState) => s.characters.forgets > 0 && met(unwriteSigns(s)) >= 3;
+export const unwriteReady = (s: GameState) => !s.author.ended && s.characters.forgets > 0 && met(unwriteSigns(s)) >= 3;
 export const whisperGain = (s: GameState) => Math.max(3, Math.floor((s.characters.eraMemories.toNumber() / 12) ** 0.95));
 export function unwrite(s: GameState, emit: Emit = quiet): number | null {
   if (!unwriteReady(s) || s.author.ended) return null;
@@ -123,18 +126,20 @@ export function unwrite(s: GameState, emit: Emit = quiet): number | null {
 }
 function clearCharacters(s: GameState) {
   const c = s.characters, w = s.wing, keep = { ...(w.tree.v1 ? pickBranch(c.tree, 'm') : {}), ...(w.tree.v3 ? pickBranch(c.tree, 'r') : {}) };
-  c.memories = N(0); c.eraMemories = N(0); c.eraForgets = 0; c.tree = keep;
+  c.memories = N(0); c.eraMemories = N(0); c.eraForgets = 0; c.tree = keep; c.last = { ash: N(0), books: 0, deep: 0 };
   for (const m of Object.values(c.met)) m.level = w.tree.v2 ? Math.max(1, Math.floor(m.level / 2)) : 1;
   for (const j of ['lights', 'fire', 'shelves'] as const) if (!c.tree[{ lights: 'm1', fire: 'm2', shelves: 'm3' }[j]]) delete c.jobs[j];
   clearShelves(s, keptNodes(s));
 }
 const pickBranch = (t: Record<string, boolean>, b: string) => Object.fromEntries(Object.entries(t).filter(([k]) => k[0] === b));
 // ---------- cursed books ----------
+/** The three worst books come loose at the second Unwrite. */
+export const cursesOpen = (s: GameState) => CURSES.filter(c => s.wing.unwrites > 1 || s.wing.beaten[c.id] || !['hourglass', 'primer', 'unopened'].includes(c.id));
 export const lecterns = (s: GameState) => (s.wing.tree.w3 ? 3 : s.wing.tree.w2 ? 2 : 1);
 export function toggleCurse(s: GameState, id: string): boolean {
   const w = s.wing;
   touch(s);
-  if (s.phase !== 'shelving' || !w.unwrites || !CURSE[id]) return false;
+  if (s.phase !== 'shelving' || !w.unwrites || !cursesOpen(s).some(c => c.id === id)) return false;
   if (w.open.includes(id)) w.open = w.open.filter(x => x !== id);
   else if (w.open.length < lecterns(s)) w.open = [...w.open, id];
   else return false;
@@ -145,10 +150,10 @@ export const beatenCount = (s: GameState) => Object.keys(s.wing.beaten).length;
 export function lastSigns(s: GameState): Sign[] {
   return [
     { text: 'Unwrite 3 times', have: s.wing.unwrites, need: 3 },
-    { text: 'Beat 8 cursed books', have: beatenCount(s), need: 8 },
-    { text: 'See 34 moments in your people’s stories', have: scenesSeen(s), need: 34 },
-    { text: 'Own 28 endings', have: Object.keys(s.shelves.owned).filter(id => ENDING[id]).length, need: 28 },
-    { text: 'Find 14 scraps', have: s.story.clues.length, need: 14 },
+    { text: 'Beat all ten cursed books', have: beatenCount(s), need: 10 },
+    { text: 'Hear nine people’s stories to the end', have: Object.values(s.characters.met).filter(m => m.scene >= 4).length, need: 9 },
+    { text: 'Bring every story to its fifth edition', have: Object.values(s.shelves.owned).filter(o => o.edition >= 5).length, need: 30 },
+    { text: 'Find 15 scraps', have: s.story.clues.length, need: 15 },
   ];
 }
 export const lastReady = (s: GameState) => s.wing.unwrites > 0 && !s.author.ended && met(lastSigns(s)) >= 3;
@@ -198,6 +203,10 @@ export function judgeDecree(s: GameState, books: number, emit: Emit) {
   if (!a.ended || books < decreeTarget(s)) return;
   const gain = authorityFor(s);
   a.authority = a.authority.plus(gain); a.library++; a.best = Math.max(a.best, a.library);
+  const last = offers(s)[0]; // anyone you never met comes to see who’s writing
+  if (last) s.characters.met[last] = { level: 1, work: 0, scene: 0, tenure: 0 };
+  // Once the story is over, libraries are the only source of everything else too.
+  s.characters.memories = s.characters.memories.plus(6 + 2 * a.library); s.wing.whispers = s.wing.whispers.plus(1 + Math.floor(a.library / 3));
   emit({ type: 'decree', library: a.library - 1, authority: gain });
 }
 export const authorCost = (s: GameState, id: string) => { const n = AUTHOR_TREE.find(x => x.id === id)!; return Math.ceil(n.cost * n.growth ** (s.author.tree[id] ?? 0)); };

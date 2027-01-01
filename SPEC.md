@@ -273,3 +273,25 @@ In this stage, Forget appears only as a hint. Endings 11 and 12 are expected aft
 | Days 10-30 run thin | Content counts above are minimums; the simulator lists empty days |
 | The reader gets tired | Stories stay short, can be skipped, and are kept for later |
 | The month takes too long to test | Test panel for speed, real save for feel |
+
+## As built
+Small changes made while building, and why.
+
+- **Saving a story needs a library of a certain size,** growing from 5 books to at most 18 as you own more. Without it, one-minute libraries were the fastest way to play. Smaller fires send endings to the Scorched Pile.
+- **Books grow faster in length from the twelfth on,** which keeps power from running away.
+- **Each Forget also asks you to beat your last one.** It evens out lucky shelves.
+- **Cursed books stay open until you light a fire yourself,** so the Fire job doesn't close them. The three worst arrive at the second Unwrite.
+- **A cursed or decreed library can always be burned after five minutes,** and opens with a little money if you couldn't otherwise start.
+- **New: "Bank the embers",** an ash upgrade with no end, from the first Forget.
+
+Simulated month (several random seeds; `npm run sim` repeats it):
+
+| | Casual | Active |
+|---|---|---|
+| First Burn | 14-24 min | 21-26 min |
+| First Forget | day 2.3-4.5 | day 1.3-1.5 |
+| First Unwrite | day 12-16 (careless: 30) | day 4-6 |
+| Last Page | day 27-32 (careless: after 36) | day 8-12 |
+| Quiet stretches over 10 min | none | 0-1 |
+
+**Known gaps.** Active players finish earlier than the day 12-15 target. The best of 220 random shelves makes more ash than a typical one by about 2 times on day 4, 25 on day 10, 80 on day 20 and 16 on day 27, so a great find can be worth more than the 10 times planned. `npx vite-node src/sim/combos.ts day10` repeats the check.

@@ -3,13 +3,19 @@ import '@fontsource/im-fell-english/400-italic.css';
 import '@fontsource/alegreya-sans/400.css';
 import '@fontsource/alegreya-sans/700.css';
 import './style.css';
+import { CURSE } from '../content/curses';
+import { AFTER, LAST_PAGE } from '../content/lastpage';
+import { PERSON, type Job } from '../content/people';
+import { SET } from '../content/sets';
 import { CLUES } from '../content/clues';
 import { ENDING } from '../content/endings';
 import { PAIR } from '../content/pairs';
 import { STORIES } from '../content/stories';
 import { advance, affordable, closeBook, goAway, hire, moveCandle, press, toggleLamp, type AwayReport } from '../core/engine';
 import { beginLibrary, burn, buyNode, canBurn, keepable, placeEnding, refundTree, takeEnding } from '../core/shelves';
-import { fmt, fmtTime } from '../core/num';
+import { fmt, fmtTime, hideNumbers } from '../core/num';
+import { assign, train } from '../core/people';
+import { buyAuthor, buyDeep, buyLater, decreeProblem, endStory, forget, lastReady, toggleClause, toggleCurse, unwrite } from '../core/resets';
 import { SaveError, SaveFile, exportCode, importCode } from '../core/save';
 import { rulesOf } from '../core/rules';
 import { newGame } from '../core/state';
@@ -18,12 +24,13 @@ import { burnPage } from './fire';
 import { ICON } from './icons';
 import { esc, paint } from './morph';
 import { PageView } from './page';
+import { authorTab, charactersTab, forgetDialog, unwriteDialog, wingTab } from './rooms';
 import { scratch, thump } from './sound';
 import { bulkBar, burnBar, burnDialog, extras, nextPanel, rows, shelvesTab, spines, type View } from './views';
 
 const q = new URLSearchParams(location.search), test = q.has('test');
 const file = new SaveFile(localStorage, test ? 'last-library-test' : 'last-library');
-const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, test, speed: 1 };
+const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, person: null, test, speed: 1 };
 let s: GameState = newGame(Date.now()), busy = false, asleep = false, choice: string | null = null;
 
 // ---------- frame ----------
@@ -55,12 +62,16 @@ function onEvent(e: GameEvent) {
   if (e.type === 'ending') toast(ENDING[e.id].title, `The ending came: ${STORIES[e.id].end}`, 'ending');
   if (e.type === 'pair') toast(PAIR[e.id].title, `These two belong together. ${PAIR[e.id].rule}`, 'pair');
   if (e.type === 'clue') toast('A scrap that wouldn’t burn', CLUES.find(c => c.id === e.id)!.title, 'clue');
+  if (e.type === 'scene') { const p = PERSON[e.id]; toast(p.name, p.scenes[e.scene - 1], 'scene'); }
+  if (e.type === 'curse') toast(`${CURSE[e.id].title}, beaten`, CURSE[e.id].reward, 'curse');
+  if (e.type === 'set') toast(`${SET[e.id].title}, complete`, SET[e.id].reward, 'pair');
+  if (e.type === 'decree') toast(`Library ${e.library} is written`, `${fmt(e.authority)} Authority.`, 'pair');
   if (e.type === 'book' && s.settings.sound && document.visibilityState === 'visible') thump();
 }
 function letterFromAway(a: AwayReport) {
   const lines = a.banked ? ['The library was still ash, so nobody could start. They will make up the time as soon as you begin.']
     : [a.books ? `${fmt(a.books)} ${a.books === 1 ? 'book was' : 'books were'} finished and ${fmt(a.words)} words written.` : `${fmt(a.words)} words were written.`,
-      ...(a.ash.gte(1) ? [`There are ${fmt(a.ash)} more ash in it, if it came to that.`] : []), ...(a.oil > 1 ? [`The lamp gained ${fmtTime(a.oil)} of oil.`] : []),
+      ...(a.ash.gte(1) ? [a.burnt ? `Your people burned libraries while you were gone, for ${fmt(a.ash)} ash in all.` : `There are ${fmt(a.ash)} more ash in it, if it came to that.`] : []), ...(a.oil > 1 ? [`The lamp gained ${fmtTime(a.oil)} of oil.`] : []),
       ...a.endings.map(e => `“${ENDING[e].title}” found its ending.`)];
   show(`<h2>While you were away</h2><p class="sub">${fmtTime(a.real)}</p>${lines.map(l => `<p>${esc(l)}</p>`).join('')}<div class="acts"><button class="big" data-act="cancel">Back to the desk</button></div>`, 'note');
 }
@@ -72,18 +83,22 @@ dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 let lastTab = '';
 function draw() {
   const R = s.stats.reveal;
-  const tabs = [['desk', 'Desk'], ...(R.shelves ? [['shelves', 'Shelves']] : [])];
+  const tabs = [['desk', 'Desk'], ...(R.shelves ? [['shelves', 'Shelves']] : []), ...(R.characters ? [['characters', 'Characters']] : []), ...(R.wing ? [['wing', 'Forbidden Wing']] : []), ...(R.author ? [['author', 'The Author']] : [])];
   paint($('tabs'), tabs.length > 1 ? tabs.map(([id, n]) => `<button data-k="${id}" data-act="go:${id}" ${view.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('') : '');
+  const blind = s.phase === 'writing' && rulesOf(s).blind;
+  hideNumbers(blind); document.body.classList.toggle('blind', blind);
+  document.body.dataset.room = view.tab;
   const desk = view.tab === 'desk';
-  if (lastTab !== view.tab) { lastTab = view.tab; $('desk').hidden = !desk; $('room').hidden = desk; window.scrollTo(0, 0); }
+  if (lastTab !== view.tab) { lastTab = view.tab; $('desk').hidden = !desk; $('room').hidden = desk; window.scrollTo(0, 0); $('tabs').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }
   document.body.classList.toggle('opening', !R.quill);
   document.body.classList.toggle('dark', !s.desk.candle && !!R.candle && !s.desk.wander);
   if (desk) {
     paint($('rows'), rows(s, view)); paint($('chips'), extras(s)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s));
     $('write').textContent = R.words ? 'Write' : 'Write a letter';
-  } else paint($('room'), shelvesTab(s, view));
+  } else paint($('room'), (view.tab === 'shelves' ? shelvesTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
   paint($('next'), nextPanel(s, view));
-  if (test) paint($('test'), `<b>Test save</b>${[1, 10, 60, 600].map(x => `<button data-act="speed:${x}" aria-pressed="${view.speed === x}">×${x}</button>`).join('')}<button data-act="skip:1">+1h away</button><button data-act="skip:8">+8h away</button>${['day2', 'day3', 'day4'].map(d => `<button data-act="jump:${d}">${d.replace('day', 'Day ')}</button>`).join('')}<button data-act="fresh">Start over</button>`);
+  hideNumbers(false);
+  if (test) paint($('test'), `<b>Test save</b>${[1, 10, 60, 600].map(x => `<button data-act="speed:${x}" aria-pressed="${view.speed === x}">×${x}</button>`).join('')}<button data-act="skip:1">+1h away</button><button data-act="skip:8">+8h away</button>${['day2', 'day4', 'day10', 'day20', 'day27', 'day30'].map(d => `<button data-act="jump:${d}">${d.replace('day', 'Day ')}</button>`).join('')}<button data-act="fresh">Start over</button>`);
 }
 
 // ---------- what taps do ----------
@@ -96,14 +111,26 @@ const acts: Record<string, (a: string, b: string) => void> = {
     else moveCandle(s, d.candle === stage ? null : stage);
   },
   close: () => { closeBook(s, onEvent); }, lamp: () => { toggleLamp(s); },
-  go: tab => { if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal.shelves) view.tab = tab; },
+  go: tab => { if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; } },
   pin: (size, id) => { if (s.goals.pins[size] === id) delete s.goals.pins[size]; else s.goals.pins[size] = id; },
   read: id => { view.open = view.open === id ? null : id; },
   pick: id => { view.picked = view.picked === id ? null : id; if (view.picked) { const i = s.shelves.slots.findIndex(x => !x); if (i >= 0 && placeEnding(s, id, i)) view.picked = null; } },
   slot: i => { if (view.picked && placeEnding(s, view.picked, Number(i))) view.picked = null; },
   take: id => { takeEnding(s, id); },
   node: id => { if (buyNode(s, id)) save(); }, refund: () => { refundTree(s); },
-  begin: () => { beginLibrary(s, onEvent); view.picked = null; view.tab = 'desk'; save(); },
+  deep: () => { buyDeep(s); }, later: id => { if (buyLater(s, id)) save(); }, author: id => { if (buyAuthor(s, id)) save(); },
+  person: id => { view.person = view.person === id ? null : id; if (view.person) $('room').scrollIntoView({ block: 'start' }); }, train: id => { train(s, id); },
+  seat: (job, id) => { if (id) assign(s, id, job as Job); else assign(s, s.characters.jobs[job], null); view.person = null; save(); },
+  fireat: n => { s.characters.fireAt = Math.max(0, s.characters.fireAt + Number(n)); },
+  plan: st => { const c = s.characters, t = st as Stage; c.plan = c.plan.includes(t) ? c.plan.filter(x => x !== t) : [...c.plan, t]; c.nextLight = 0; },
+  curse: id => { toggleCurse(s, id); }, clause: id => { toggleClause(s, id); },
+  forgetask: () => { choice = null; show(forgetDialog(s, null), 'burning-q'); }, meet: id => { choice = id; paint(dlg, forgetDialog(s, choice)); },
+  forget: () => void wash('forget', () => { const g = forget(s, choice, onEvent); choice = null; return g === null ? null : { tab: 'characters', say: `<h2>The library forgets</h2><p>For a moment nobody can remember what the building is for. Then someone finds the kettle.</p><p class="sub">You gain ${g} memories.</p>` }; }),
+  unwriteask: () => show(unwriteDialog(s)),
+  unwrite: () => void wash('unwrite', () => { const g = unwrite(s, onEvent); return g === null ? null : { tab: 'wing', say: `<h2>Unwritten</h2><p>The letters climb back up into the pen. Behind where they were, there is a corridor, and it’s longer than the building.</p><p class="sub">You gain ${g} whispers.</p>` }; }),
+  lastask: () => { if (lastReady(s)) lastPage(); }, lastkey: () => typeLast(),
+  ending: () => { endStory(s, onEvent); view.tab = 'author'; save(); show(`<h2>The Author</h2><p>${esc(AFTER)}</p><p class="sub">Write a decree, and the next library will obey it.</p><div class="acts"><button class="big" data-act="cancel">Begin</button></div>`, 'note'); },
+  begin: () => { const no = s.author.ended && decreeProblem(s, s.author.decree); if (no) { view.tab = 'author'; toast('That decree can’t stand', no); return; } beginLibrary(s, onEvent); view.picked = null; view.tab = 'desk'; save(); },
   burn: () => { if (!canBurn(s)) return; const o = keepable(s).filter(x => x.ok); choice = o.length === 1 ? o[0].id : null; show(burnDialog(s, choice), 'burning-q'); },
   keep: id => { choice = id; paint(dlg, burnDialog(s, choice)); },
   ignite: () => { void ignite(); }, cancel: closeDlg,
@@ -138,6 +165,29 @@ async function ignite() {
   const k = r.kept;
   show(`<h2>${k ? 'One story stayed whole' : 'Everything went'}</h2>${k ? `<blockquote class="saved"><b>${esc(ENDING[k].title)}</b>${esc(STORIES[k].end)}</blockquote><p>${esc(ENDING[k].rule(1 + 0.2 * (s.shelves.owned[k].edition - 1)))}</p>` : ''}<p class="sub">${fmt(r.ash)} ash from ${r.books} ${r.books === 1 ? 'book' : 'books'}.</p><div class="acts"><button class="big" data-act="cancel">Go to the shelves</button></div>`, 'note');
 }
+
+/** Forget and Unwrite: the page goes white (or black), and something else is there afterwards. */
+async function wash(kind: string, change: () => { tab: string; say: string } | null) {
+  closeDlg(); busy = true; letGo();
+  const el = document.createElement('div'); el.className = `wash ${kind}`; document.body.append(el);
+  if (kind === 'forget') for (let i = 0; i < 60; i++) { const g = document.createElement('i'); g.textContent = 'the library forgets its words'[i % 29]; g.style.cssText = `left:${(i * 37) % 100}%;top:${(i * 53) % 100}%;animation-delay:${(i % 12) * 0.08}s`; el.append(g); }
+  await new Promise(r => setTimeout(r, s.settings.calm ? 500 : 1900));
+  const r = change(); busy = false;
+  el.classList.add('gone'); setTimeout(() => el.remove(), 900);
+  if (!r) return;
+  view.tab = r.tab; view.picked = null; save(); draw();
+  show(`${r.say}<div class="acts"><button class="big" data-act="cancel">Go on</button></div>`, 'note');
+}
+let typed = 0;
+function lastPage() { typed = 0; show(`<h2 class="sr">The last page</h2><div id="final"></div><div class="acts"><button class="link" data-act="cancel">Not yet</button><button class="big" id="lastkey" data-act="lastkey">Write</button></div>`, 'note final'); drawLast(); }
+function drawLast() {
+  const end = typed >= LAST_PAGE.length, el = document.getElementById('final');
+  if (!el) return;
+  paint(el, LAST_PAGE.slice(0, typed).split('\n\n').map(p => `<p>${esc(p)}</p>`).join(''));
+  const b = $('lastkey'); b.textContent = end ? 'Close the book' : 'Write'; b.dataset.act = end ? 'ending' : 'lastkey';
+  dlg.scrollTop = dlg.scrollHeight;
+}
+function typeLast() { const next = LAST_PAGE.indexOf(' ', typed + 5); typed = next < 0 ? LAST_PAGE.length : next + 1; if (s.settings.sound) scratch(); drawLast(); }
 
 // ---------- menu and saves ----------
 let incoming: GameState | null = null;

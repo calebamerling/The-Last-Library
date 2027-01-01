@@ -134,3 +134,25 @@ body.opening .stage { padding-top: 4vh; } body.opening .side { display: none; }
   .press { position: sticky; bottom: 0; flex-wrap: nowrap; gap: 10px; margin-top: 16px; } #write { flex: 1 1 0; } #burnbar { flex: 1.2 1 0; } .burn { padding: 6px 10px; gap: 8px; } .burn b { font-size: 18px; } .burn small { font-size: 13px; line-height: 1.15; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } }
+
+/* later rooms */
+.top nav { overflow-x: auto; scrollbar-width: none; } .top nav button { flex: none; white-space: nowrap; }
+.wake { margin-top: 18px; } .like { color: #a9cf9a; } .warn { color: #f0a07a; } .wide { width: min(100%, 420px); margin-top: 10px; }
+.sets, .curses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 12px; margin-top: 12px; }
+.set { padding: 14px 16px; border-radius: 6px; background: #0e090666; display: grid; gap: 8px; align-content: start; } .set.done { background: #4a3a17; box-shadow: 0 0 0 1px #e3bb67 inset; } .set p { display: grid; color: var(--dim); } .set .yes { color: var(--glow); } .set b { font-weight: 400; }
+.desks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 3px; margin-top: 12px; border-bottom: 10px solid #5a3b22; }
+.desk { padding: 14px 16px; background: #4d3320; display: grid; gap: 7px; align-content: start; } .desk:first-child { border-radius: 8px 0 0 0; } .desk:last-child { border-radius: 0 8px 0 0; } .desk.free { background: #2f2015; } .desk.shut { background: #1f1610; color: var(--dim); }
+.sits b { font: 21px/1.1 var(--book); color: var(--glow); } .setter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .desk .chip.act { text-align: center; }
+.person footer { flex-wrap: wrap; gap: 6px; justify-content: flex-start; } .person .tale { display: grid; gap: 4px; } .card .bar { background: #0002; }
+.cursed { padding: 18px; display: grid; gap: 8px; align-content: start; background: #0c0a14; border: 1px solid #3a2c4c; border-radius: 3px; } .cursed.on { background: #24122c; border-color: #a86ec4; box-shadow: 0 0 30px #7a3a9a55; } .cursed .look { font: italic 18px/1.3 var(--book); color: #bba7cc; } .cursed h4 { color: #e6d5f2; }
+body[data-room=wing] { background: radial-gradient(110vmax 80vmax at 50% 0, #2a1838 0, #150d1c 42%, #0b0810 78%) fixed; }
+body[data-room=author] { background: radial-gradient(120vmax 90vmax at 50% 0, #5a4526 0, #33261a 42%, #1b130d 80%) fixed; }
+.decree { color: var(--ink); background: linear-gradient(160deg, #f5e9ca, #dcc797); padding: 24px max(20px, 5%); border-radius: 3px; box-shadow: 0 8px 30px #0008; display: grid; gap: 8px; } .decree .sub { color: #6b4d33; } .decree .bar { background: #0002; } .said { font: 25px/1.35 var(--book); }
+.clauses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; margin-top: 12px; } .clauses > div { display: grid; gap: 6px; align-content: start; }
+.clause { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; min-height: 44px; border-radius: 6px; background: #0e090677; } .clause.kind b { color: #a9cf9a; } .clause.harsh b { color: #f0a07a; } .clause[aria-pressed=true] { background: #e9d3a0; color: var(--ink); } .clause[aria-pressed=true] b { color: inherit; }
+.wash { position: fixed; inset: 0; z-index: 40; background: #f3e8cd; animation: wash 1.6s ease-in both; transition: opacity .9s; overflow: hidden; } .wash.unwrite { background: #08050c; } .wash.gone { opacity: 0; }
+.wash i { position: absolute; font: 42px var(--book); color: #2b1a12; animation: lift 1.7s ease-in both; } @keyframes wash { from { opacity: 0; } } @keyframes lift { 0% { opacity: 0; } 40% { opacity: .8; } 100% { opacity: 0; transform: translateY(-120px) rotate(20deg); } }
+dialog.final { width: min(760px, calc(100vw - 24px)); } #final { min-height: 46vh; font: clamp(20px, 5vw, 25px)/1.5 var(--book); display: grid; gap: 16px; align-content: start; } .final .acts { position: sticky; bottom: -24px; background: #dfcb9d; padding: 12px 0; } .sr { position: absolute; clip-path: inset(50%); }
+body.blind .hn, body.blind .ed, body.blind .signs small { visibility: hidden; }
+.cursed .chip.act, .person .chip.act { text-align: center; } .cursed .chip.act { justify-self: start; }
+dialog.note .link { color: #7c2c10; } .final .acts { background: linear-gradient(#e4d2a600, #e0cd9e 30%); }

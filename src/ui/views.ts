@@ -7,15 +7,15 @@ import { BRANCHES, TREE } from '../content/tree';
 import { OIL_MAX, affordable, canClose, canHire, canHireKind, canMoveCandle, helperShown, nextMilestone, price, rates, recruitNeed, thickness, worth } from '../core/engine';
 import { nextUp, nudge, secondsToBook, SIZES } from '../core/goals';
 import { fmt, fmtTime } from '../core/num';
-import { MAX_EDITION, rulesOf, specialOf, strengthIn, editionStrength } from '../core/rules';
+import { MAX_EDITION, bindShare, rulesOf, specialOf, strengthIn, editionStrength } from '../core/rules';
 import { bindingOpen, burnNeed, canBurn, canBuy, keepNeed, keepable, ownedIds, shelved } from '../core/shelves';
-import { forgetReady, forgetSigns } from '../core/resets';
+import { forgetOmen, shelvesLater } from './rooms';
 import { HELPERS } from '../core/state';
 import { HELPER_IDS, STAGES, type GameState, type HelperId, type Stage } from '../core/types';
 import { ICON } from './icons';
 import { esc } from './morph';
 
-export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; test: boolean; speed: number }
+export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; test: boolean; speed: number }
 const STAGE_NAME: Record<Stage, string> = { letters: 'Letters', words: 'Words', pages: 'Pages', books: 'Books' };
 const LIGHT_TIP: Record<Stage, string> = {
   letters: 'Your presses count for ten', words: 'Vocabulary grows while it burns here', pages: 'Books grow thicker and leave more ash', books: 'Books are finished sooner',
@@ -50,7 +50,7 @@ export function bulkBar(s: GameState, v: View): string {
 }
 export function extras(s: GameState): string {
   const r = rulesOf(s), d = s.desk, out: string[] = [];
-  if (d.vocab > 0.5) out.push(`<span class="chip">Vocabulary ×${((1 + d.vocab) ** 0.35).toFixed(2)}</span>`);
+  if (d.vocab > 0.5) out.push(`<span class="chip">Vocabulary ×${r.blind ? '▒▒' : ((1 + d.vocab) ** 0.35).toFixed(2)}</span>`);
   if (r.manual) out.push(`<button class="chip act" data-act="close" ${canClose(s) ? '' : 'aria-disabled="true"'}>Close the book: ${fmt(worth(s))} ash at ${fmt(thickness(s), 1)}× length</button>`);
   if (r.lamp) out.push(`<button class="chip act ${d.lampOn ? 'hot' : ''}" data-act="lamp" ${s.shelves.oil > 0 ? '' : 'aria-disabled="true"'}>${d.lampOn ? 'Put the lamp out' : 'Light the lamp'}: ${fmtTime(s.shelves.oil)} of oil${s.shelves.oil >= OIL_MAX ? ', full' : ''}</button>`);
   if (r.sprintFor) { const left = r.sprintFor + d.sprintExtra - d.clock; out.push(`<span class="chip ${left > 0 ? 'hot' : ''}">${left > 0 ? `The rush lasts ${fmtTime(left)}` : 'The rush is over'}</span>`); }
@@ -87,13 +87,13 @@ export function shelvesTab(s: GameState, v: View): string {
     return `<div class="slot ${x.b ? 'bound' : ''} ${sp ? 'special' : ''}" data-k="s${i}">
       ${sp ? `<h4>${esc(sp.title)}</h4>` : x.b ? '<h4>Bound together</h4>' : ''}
       ${[x.a, x.b].filter(Boolean).map(id => ENDING[id!] ? `<p data-k="${id}"><b>${esc(ENDING[id!].title)}</b> ${esc(ENDING[id!].rule(strengthIn(s, x, id!)))}${free ? ` <button class="link" data-act="take:${id}">Take down</button>` : ''}</p>` : `<p>A book this version can’t read yet.</p>`).join('')}
-      ${sp ? `<p class="extra">${esc(sp.rule)}</p>` : x.b ? `<p class="extra">Ordinary binding: each rule at ${sh.tree.s3 ? 75 : 60}%.</p>` : ''}
+      ${sp ? `<p class="extra">${esc(sp.rule)}</p>` : x.b ? `<p class="extra">Ordinary binding: ${bindShare(s) < 1 ? `each rule at ${Math.round(bindShare(s) * 100)}%` : 'each rule at full strength'}.</p>` : ''}
       ${free && v.picked && !x.b && bind ? `<button class="chip act" data-act="slot:${i}">Bind them${sh.tried[pairKey(x.a, v.picked)] ? ' again' : ''}</button>` : ''}</div>`;
   }).join('');
   const card = (id: string) => {
     const e = ENDING[id], st = STORIES[id], o = sh.owned[id], opened = v.open === id, placed = on.includes(id);
     return `<article class="card ${placed ? 'placed' : ''} ${v.picked === id ? 'picked' : ''}" data-k="${id}">
-      <header><h4>${esc(e.title)}</h4>${stars(o.edition)}</header><p>${esc(e.rule(editionStrength(o.edition)))}</p>
+      <header><h4>${esc(e.title)}</h4>${stars(o.edition)}</header><p>${esc(e.rule(editionStrength(o.edition, s)))}</p>
       ${opened ? `<blockquote>${esc(st.body)} <b>${esc(st.end)}</b></blockquote>` : ''}
       <footer>${free && !placed ? `<button class="chip act" data-act="pick:${id}" aria-pressed="${v.picked === id}">${v.picked === id ? 'Put back' : 'Choose'}</button>` : placed ? '<small>On the shelf</small>' : ''}<button class="link" data-act="read:${id}">${opened ? 'Close' : 'Read it'}</button></footer></article>`;
   };
@@ -103,14 +103,14 @@ export function shelvesTab(s: GameState, v: View): string {
     return `<li data-k="${e.id}"><b>${esc(e.title)}</b> <span>${wait ? `Its ending is waiting in the Scorched Pile. Burn a library of ${keepNeed(s)} books to save it.` : n >= 3 ? esc(e.hint) + (n >= 7 ? ` <em>${esc(e.how)}</em>` : '') : 'Still missing its last lines.'}</span></li>`;
   }).join('');
   const found = PAIRS.filter(p => p.id in sh.pairs);
-  const signs = forgetSigns(s);
   return `${free ? `<div class="begin"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">Begin a new library</button></div>` : ''}
   <section><h3>The shelf</h3><p class="sub">${free ? 'Changes stay until the next fire.' : 'These rules hold until you burn this library.'}${bind ? ' Two stories can be bound into one place. Some belong together.' : ''}</p><div class="slots">${slots}</div></section>
   <section><h3>Stories you saved</h3><div class="cards">${own.map(card).join('')}</div>${lost ? `<h3>Stories without endings</h3><ul class="lost">${lost}</ul>` : ''}</section>
   ${ashTree(s)}
   ${found.length ? `<section><h3>Special pairs</h3><div class="cards">${found.map(p => `<article class="card pairc" data-k="${p.id}"><header><h4>${esc(p.title)}</h4></header><p class="sub">${p.of.map(i => esc(ENDING[i].title)).join(' + ')}</p><p>${esc(p.rule)}</p><blockquote>${esc(PAIR[p.id].tale)}</blockquote></article>`).join('')}</div></section>` : ''}
   ${s.story.clues.length ? `<section><h3>Scraps that wouldn’t burn</h3><div class="clues">${CLUES.filter(c => s.story.clues.includes(c.id)).map(c => `<figure data-k="${c.id}"><figcaption>${esc(c.title)}</figcaption><p>${esc(c.text)}</p></figure>`).join('')}</div></section>` : ''}
-  ${sh.burns >= 2 ? `<section class="omen"><h3>${forgetReady(s) ? 'The library is ready to forget' : 'Something is stirring under the ash'}</h3><p class="sub">It wakes when any three of these are true.</p><ul class="signs">${signs.map(g => `<li data-k="${g.text}" class="${g.have >= g.need ? 'ok' : ''}"><span>${esc(g.text)}</span>${bar(g.have / g.need)}<small>${fmt(g.have)} / ${fmt(g.need)}</small></li>`).join('')}</ul></section>` : ''}`;
+  ${shelvesLater(s)}
+  ${sh.burns >= 2 ? forgetOmen(s) : ''}`;
 }
 function ashTree(s: GameState): string {
   const sh = s.shelves;
@@ -127,6 +127,6 @@ export function burnDialog(s: GameState, choice: string | null): string {
   const opts = keepable(s), any = opts.some(o => o.ok), fresh = opts.some(o => o.fresh);
   return `<h2>${any ? 'You can carry one story out' : 'Let it burn?'}</h2>
   <p class="sub">${any ? (fresh ? 'Its ending becomes a rule in every library you put it in. The others will wait in the Scorched Pile.' : 'Nothing new this time, so one you own can gain an edition and grow stronger.') : fresh ? `This library is too small to save a story whole (${keepNeed(s)} books needed). New endings will wait in the Scorched Pile.` : 'Nothing to carry out this time. You will still have the ash.'}</p>
-  <div class="cards">${opts.filter(o => o.ok || (o.fresh && !any)).map(o => { const e = ENDING[o.id], st = STORIES[o.id]; return `<button class="card keep" data-k="${o.id}" data-act="keep:${o.id}" ${o.ok ? '' : 'aria-disabled="true"'} aria-pressed="${choice === o.id}"><h4>${esc(e.title)}</h4>${o.fresh ? `<blockquote>. . . ${esc(st.end)}</blockquote>` : stars(o.edition)}<p>${esc(e.rule(editionStrength(o.edition)))}</p></button>`; }).join('')}</div>
+  <div class="cards">${opts.filter(o => o.ok || (o.fresh && !any)).map(o => { const e = ENDING[o.id], st = STORIES[o.id]; return `<button class="card keep" data-k="${o.id}" data-act="keep:${o.id}" ${o.ok ? '' : 'aria-disabled="true"'} aria-pressed="${choice === o.id}"><h4>${esc(e.title)}</h4>${o.fresh ? `<blockquote>. . . ${esc(st.end)}</blockquote>` : stars(o.edition)}<p>${esc(e.rule(editionStrength(o.edition, s)))}</p></button>`; }).join('')}</div>
   <div class="acts"><button class="link" data-act="cancel">Not yet</button><button class="big fire-go" data-act="ignite" ${any && !choice ? 'aria-disabled="true"' : ''}>Burn it all for ${fmt(s.desk.ash.floor())} ash</button></div>`;
 }

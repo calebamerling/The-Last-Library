@@ -10,7 +10,7 @@
     "test": "vitest run",
     "sim": "vite-node src/sim/run.ts",
     "jumps": "vite-node src/sim/makeJumps.ts",
-    "e2e": "node e2e/play.cjs"
+    "e2e": "node e2e/play.cjs && node e2e/later.cjs"
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "^6.0.3",

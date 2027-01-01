@@ -2,7 +2,7 @@ import { ENDING } from '../content/endings';
 import { pairKey } from '../content/pairs';
 import { NODE, TREE, type Branch } from '../content/tree';
 import { CLUES } from '../content/clues';
-import { advance, bookFill, earn, openEndings, pickStory, thickness, type Emit } from './engine';
+import { advance, bookFill, cheapest, earn, openEndings, pickStory, thickness, type Emit } from './engine';
 import { autoAsh, decreeProblem, judgeDecree } from './resets';
 import { skill, staffed } from './people';
 import { SETS } from '../content/sets';
@@ -13,7 +13,9 @@ import { HELPER_IDS, type GameState, type OpenBook, type ShelfSlot } from './typ
 
 const quiet: Emit = () => {};
 export const ownedIds = (s: GameState) => Object.keys(s.shelves.owned);
-export const burnNeed = (s: GameState) => (s.shelves.burns === 0 ? B.booksToBurn : rulesOf(s).longBook ? 0 : 1);
+export const burnNeed = (s: GameState) => (s.shelves.burns === 0 ? B.booksToBurn : rulesOf(s).longBook ? 0 : canGiveUp(s) ? 0 : 1);
+/** Cursed books and decrees can make a library hopeless, so after five minutes you may always burn one of those. */
+export const canGiveUp = (s: GameState) => s.desk.clock > 300 && (s.wing.open.length > 0 || s.author.decree.length > 0);
 export const canBurn = (s: GameState) => s.phase === 'writing' && s.desk.books >= burnNeed(s) && s.desk.clock > 5;
 
 /** Books a library needs before an ending can gain its next edition. */
@@ -22,7 +24,7 @@ export function editionNeed(s: GameState, id: string): number {
   return Math.max(1, 6 + e * 4 - (s.shelves.tree.e4 ? 2 : 0));
 }
 /** Books a library needs before a new story can be carried out whole. Smaller fires send it to the Scorched Pile. */
-export const keepNeed = (s: GameState) => B.booksToBurn + Math.floor(ownedIds(s).length * B.keepStep);
+export const keepNeed = (s: GameState) => Math.min(18, B.booksToBurn + Math.floor(ownedIds(s).length * B.keepStep));
 export interface Keepable { id: string; fresh: boolean; edition: number; ok: boolean; need: number }
 /** What this fire could leave you with. New endings first; editions only when there is nothing new. */
 export function keepable(s: GameState): Keepable[] {
@@ -145,9 +147,11 @@ export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
   if (sh.tree.k4) { if (staff.includes('quill')) d.helpers.quill += 10; if (staff.includes('typesetter')) d.helpers.typesetter += 5; }
   if (!r.bookSurvives && d.book.fires) { const st = pickStory(s); d.book = { ...newDesk(st).book }; }
   if (!r.manual && d.book.past) { d.book.thick = Math.max(1, d.book.past); d.book.done = N(0); d.book.need = N(1).div(d.book.thick); d.book.past = 0; }
-  if (r.headstart) { d.books += r.headstart; if (!d.book.fires) d.book.index = r.headstart; }
-  if (!d.book.fires) d.book.need = bookNeed(d.book.index, r.length);
+  const fresh = d.book.index === 0 && !d.book.fires; // a book carried out of the fire is already short, and keeps its place
+  if (r.headstart) { d.books += r.headstart; if (fresh) d.book.index = r.headstart; }
+  if (fresh) d.book.need = bookNeed(d.book.index, r.length);
   if (r.noCandle) { d.candle = null; d.wander = null; }
+  if ((r.noPress || r.prices > 3) && !HELPER_IDS.some(h => d.helpers[h] * r.who[h] > 0)) d.words = d.words.plus(cheapest(s).times(4)); // the price of a few helpers, or this library could never start
   d.kinds = HELPER_IDS.filter(h => d.helpers[h] > 0).length;
   s.story.seen[d.book.story] = (s.story.seen[d.book.story] ?? 0) + 1;
   s.phase = 'writing';

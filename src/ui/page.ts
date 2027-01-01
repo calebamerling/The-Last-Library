@@ -1,3 +1,4 @@
+import { fmt } from '../core/num';
 import { STORIES, FRAGMENTS } from '../content/stories';
 import { ENDING } from '../content/endings';
 import { rates, thickness } from '../core/engine';
@@ -53,7 +54,7 @@ export class PageView {
     const head = s.desk.letters.gt(20) || s.shelves.burns ? title : '';
     if (this.head.textContent !== head) this.head.textContent = head;
     const total = Math.max(1, b.need.times(b.thick).toNumber());
-    const foot = s.desk.books || s.shelves.burns ? (rulesOf(s).manual ? `page ${big(n + 1)}, ${thickness(s).toFixed(1)}× the usual length` : `page ${big(n + 1)} of ${big(Math.ceil(total))}`) : '';
+    const foot = rulesOf(s).blind ? 'page unknown' : s.desk.books || s.shelves.burns ? (rulesOf(s).manual ? `page ${big(n + 1)}, ${fmt(thickness(s), 1)}× the usual length` : `page ${big(n + 1)} of ${big(Math.ceil(total))}`) : '';
     if (this.foot.textContent !== foot) this.foot.textContent = foot;
     this.lines(dt, Math.min(speed, 12), calm);
   }

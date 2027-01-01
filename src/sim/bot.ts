@@ -6,7 +6,7 @@ import { AUTHOR_TREE } from '../content/author';
 import { MEMORY_TREE, WING_TREE } from '../content/latertrees';
 import { JOBS } from '../content/people';
 import { assign, bestHire, jobOpen, levelCost, offers, skill, staffed, train } from '../core/people';
-import { authorCost, buyAuthor, buyDeep, buyLater, canBuyLater, clausesOpen, decreeProblem, decreeTarget, endStory, forget, forgetReady, hasLater, lastReady, lecterns, toggleCurse, toggleClause, unwrite, unwriteReady } from '../core/resets';
+import { cursesOpen, authorCost, buyAuthor, buyDeep, buyLater, canBuyLater, clausesOpen, decreeProblem, decreeTarget, deepCost, deepOpen, endStory, forget, forgetReady, hasLater, lastReady, lecterns, toggleCurse, toggleClause, unwrite, unwriteReady } from '../core/resets';
 import { advance, affordable, awayWork, bookFill, openEndings, canClose, canHire, canMoveCandle, closeBook, hire, moveCandle, nextMilestone, press, price, rates, thickness, toggleLamp } from '../core/engine';
 import { beginLibrary, bindingOpen, burn, buyNode, canBurn, canBuy, editionNeed, keepable, ownedIds, placeEnding, slotCount } from '../core/shelves';
 import { deserialize, serialize } from '../core/save';
@@ -21,7 +21,7 @@ export const rng = (seed: number) => () => { seed = (seed * 1664525 + 1013904223
 
 export class Bot {
   target: string | null = null;
-  typical = 8; tries: Record<string, number> = {}; roster = '';
+  closedAt = 0; typical = 8; tries: Record<string, number> = {}; roster = '';
   rand: () => number;
   log: (what: string, big?: boolean) => void = () => {};
   emit = (e: GameEvent) => {
@@ -35,6 +35,7 @@ export class Bot {
   // ---- one visit ----
   visit(seconds: number) {
     let t = 0;
+    if (!this.evaluating && this.s.characters.forgets) this.s.characters.fireAt = 0; // hold the match while here
     while (t < seconds) {
       if (this.s.phase === 'shelving') { this.arrange(); t += this.evaluating ? 0 : 20; this.spend(20); }
       const dt = this.s.desk.clock < 120 ? 1 : 3;
@@ -55,7 +56,9 @@ export class Bot {
     advance(s, dt, this.emit);
     this.candle();
     this.hiring();
-    if (r.manual && canClose(s) && (thickness(s) >= 6 || this.wantBurn())) { closeBook(s, this.emit); }
+    if (r.manual && canClose(s) && (thickness(s) >= 6 || d.clock - this.closedAt > 90 || this.wantBurn())) { closeBook(s, this.emit); this.closedAt = d.clock; }
+    if (d.clock < this.closedAt) this.closedAt = 0;
+    if (d.clock > 1500 && !this.evaluating && this.target !== 'clockmaker') this.target = null; // it isn’t working
     if (s.shelves.oil > 30 && r.lamp && !d.lampOn) toggleLamp(s);
     if (!this.evaluating) {
       if (this.bigReset()) return;
@@ -83,6 +86,7 @@ export class Bot {
   leave() {
     const s = this.s;
     if (!this.evaluating && staffed(s, 'fire') && staffed(s, 'shelves')) this.setFire();
+    if (!this.evaluating && s.wing.open.some(c => !s.wing.beaten[c])) s.characters.fireAt = Math.max(s.characters.fireAt, ...s.wing.open.map(c => CURSES.find(x => x.id === c)!.goal));
     if (canMoveCandle(s) && s.stats.reveal.candle && !rulesOf(s).dark && this.target !== 'dark_chapter' && this.target !== 'faithful_moth') moveCandle(s, this.skill === 'careless' ? 'books' : 'words');
     if (canMoveCandle(s, 'wander')) moveCandle(s, 'books', 'wander');
   }
@@ -141,6 +145,7 @@ export class Bot {
   people() {
     const s = this.s, c = s.characters;
     if (!c.forgets) return;
+    if (['letter_never_sent', 'staff_of_one'].includes(this.target ?? '')) { delete c.jobs.hiring; this.roster = ''; if (this.s.desk.clock > 5) return; }
     for (let i = 0; i < 20; i++) {
       const node = MEMORY_TREE.filter(n => !hasLater(s, n.id) && (!n.needs || hasLater(s, n.needs))).sort((a, b) => a.cost - b.cost)[0];
       const who = Object.values(c.jobs).sort((a, b) => c.met[a].level - c.met[b].level)[0], lv = who ? levelCost(c.met[who].level) : Infinity;
@@ -149,7 +154,7 @@ export class Bot {
       else break;
     }
     for (let i = 0; i < 12; i++) { const n = WING_TREE.filter(x => canBuyLater(s, x.id)).sort((a, b) => a.cost - b.cost)[0]; if (!n) break; buyLater(s, n.id); this.log(`node ${n.id}`, true); }
-    const jobs = JOBS.filter(j => jobOpen(s, j.id)).map(j => j.id), ids = Object.keys(c.met), sig = jobs.join() + ids.join() + this.scenes();
+    const jobs = JOBS.filter(j => jobOpen(s, j.id) && !(j.id === 'hiring' && ['letter_never_sent', 'staff_of_one'].includes(this.target ?? ''))).map(j => j.id), ids = Object.keys(c.met), sig = jobs.join() + ids.join() + this.scenes();
     if (sig === this.roster) return;
     this.roster = sig;
     let best: Record<string, string> = {}, top = -1;
@@ -169,7 +174,7 @@ export class Bot {
     const s = this.s, c = s.characters;
     const guess = Math.round(this.typical);
     if (this.skill === 'careless') { c.fireAt = Math.max(3, guess); return; }
-    let top = -1, best = c.fireAt;
+    let top = -1, best = Math.max(3, guess);
     for (const n of [guess - 6, guess - 3, guess, guess + 2]) { if (n < 2) continue; const t = clone(s); t.characters.fireAt = n; t.stats.away = true; const a = t.shelves.totalAsh; awayWork(t, 3600); const v = t.shelves.totalAsh.minus(a).plus(t.desk.ash.times(0.5)).log10(); if (v > top) { top = v; best = n; } }
     c.fireAt = best;
   }
@@ -177,7 +182,7 @@ export class Bot {
     const s = this.s;
     if (!s.wing.unwrites) return;
     for (const id of [...s.wing.open]) toggleCurse(s, id);
-    const todo = CURSES.filter(c => !s.wing.beaten[c.id] && c.goal <= this.typical + 2 + Math.floor((this.tries[c.id] ?? 0) / 2)).sort((a, b) => (this.tries[a.id] ?? 0) - (this.tries[b.id] ?? 0) || a.goal - b.goal);
+    const todo = cursesOpen(s).filter(c => !s.wing.beaten[c.id] && c.goal <= this.typical + 2 + Math.floor((this.tries[c.id] ?? 0) / 2)).sort((a, b) => (this.tries[a.id] ?? 0) - (this.tries[b.id] ?? 0) || a.goal - b.goal);
     const pick = this.target ? [] : todo.slice(0, 1);
     if (!pick.length && this.skill === 'hunter') pick.push(...CURSES.filter(c => s.wing.beaten[c.id] && ['hymnal', 'blind_codex'].includes(c.id)).slice(0, lecterns(s)));
     for (const c of pick) if (toggleCurse(s, c.id)) this.tries[c.id] = (this.tries[c.id] ?? 0) + 1;
@@ -210,6 +215,8 @@ export class Bot {
     if (d.books < 1 && !rulesOf(s).longBook) return false;
     if (t === 'clockmaker' && d.clock < 10800 && d.clock > 600) return false;
     if (t === 'rehearsal' && d.clock < 90) return d.books >= 4;
+    const wall = d.book.need.times(d.book.thick).minus(d.book.done).div(rates(s).books.max(1e-9)).abs().toNumber() > 600 && d.clock > 420;
+    if (wall && canBurn(s) && (s.author.ended || s.wing.open.length)) return true;
     if (s.author.ended && d.books < decreeTarget(s) && d.clock < 3600) return false;
     if (s.wing.open.some(c => !s.wing.beaten[c] && d.books < CURSES.find(x => x.id === c)!.goal) && d.clock < 2400) return false;
     if (t === 'short_goodbye' && d.clock < 300) return d.books >= 1;
@@ -217,10 +224,10 @@ export class Bot {
     if (keepable(s).some(k => k.ok && k.fresh)) return true;
     const ready = keepable(s).some(k => k.ok);
     const node = TREE.filter(n => !s.shelves.tree[n.id] && (!n.needs || s.shelves.tree[n.needs])).sort((a, b) => a.cost - b.cost)[0];
-    const pays = node ? s.shelves.ash.plus(d.ash).gte(node.cost) : false;
+    const pays = node ? s.shelves.ash.plus(d.ash).gte(node.cost) : deepOpen(s) && s.shelves.ash.plus(d.ash).gte(deepCost(s));
     const next = d.book.need.times(d.book.thick).minus(d.book.done).div(rates(s).books.max(1e-9)).toNumber();
     const slow = next > 240; // the next book is a long way off
-    return slow && d.clock > 300 && (ready || pays || next > 900);
+    return slow && d.clock > 240 && (ready || pays || next > 600 || (deepOpen(s) && d.ash.gt(s.shelves.lastBurn.times(0.5))));
   }
   doBurn() {
     const s = this.s, opts = keepable(s).filter(k => k.ok);
@@ -242,7 +249,7 @@ export class Bot {
     const s = this.s, r = rulesOf(s);
     const can = openEndings(s).filter(e => !s.shelves.owned[e.id] && !s.shelves.pile.includes(e.id) && (s.story.seen[e.id] ?? 0) >= (this.skill === 'careless' ? 3 : 2)).map(e => e.id)
       .filter(id => !(r.fixed && id === 'restless_light') && !(r.manual && (id === 'unfinished' || id === 'would_not_close')) && id !== 'locked_door' && id !== 'no_hands'
-        && !['night_shift', 'clockmaker', 'borrowed_name', 'second_copy', 'umbrella', 'polite_curse', 'bonfire', 'hungry_atlas'].includes(id) && !(id === 'letter_never_sent' && s.desk.helpers.quill > 0) && !(id === 'borrowed_name') && !(id === 'last_proof' && this.typical < 18)
+        && !['night_shift', 'clockmaker', 'borrowed_name', 'second_copy', 'umbrella', 'polite_curse', 'bonfire', 'hungry_atlas'].includes(id) && !(id === 'borrowed_name') && !(id === 'last_proof' && this.typical < 18)
         && !(id === 'staff_of_one' && HELPER_IDS.some(h => h !== 'quill' && s.desk.helpers[h] > 0)));
     this.target = can.length ? can[Math.floor(this.rand() * can.length)] : null;
   }

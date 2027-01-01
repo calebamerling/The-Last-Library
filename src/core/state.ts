@@ -5,8 +5,9 @@ export const SAVE_VERSION = 1;
 /** The first book is exactly one page, so each early press is one visible letter. */
 export const BALANCE = {
   lettersPerWord: 5, wordsPerPage: 60,
-  firstNeed: 1, needGrowth: 3.2,
-  worthGrowth: 1.5, baseWorth: 1, thickPower: 0.4,
+  firstNeed: 1, steeper: 1.06, deepGrowth: 2.5, deepSpeed: 1.4, deepAsh: 1.25, forgetAsh: 50, beatAsh: 14, beatBooks: 2, beatDeep: 4, forgetEmbers: 4.2, forgetBooks: 2.7, editions: 10,  forgetKeeps: 1.7, unwriteKeeps: 4,
+  needGrowth: 3.2,
+  worthGrowth: 1.5, baseWorth: 1, thickPower: 0.4, thickLate: 0.06,
   booksToBurn: 5, keepStep: 0.7,
   lit: 3, litPress: 10, pressShare: 0.03, thickShare: 0.75,
   vocabPower: 0.35,
@@ -19,7 +20,8 @@ export const HELPERS = {
   binder:     { title: 'Binder', plural: 'Binders', does: 'binding', stage: 'books', cost: 40000, growth: 1.18, out: 0.25 },
 } as const;
 
-export const bookNeed = (index: number, length = 1) => N(BALANCE.needGrowth).pow(index).times(BALANCE.firstNeed * length);
+/** Books grow longer one after another, and from the twelfth the growth itself grows, so power never runs away. */
+export const bookNeed = (index: number, length = 1) => N(BALANCE.needGrowth).pow(index).times(N(BALANCE.steeper).pow(Math.max(0, index - 11) ** 2)).times(BALANCE.firstNeed * length);
 export const newBook = (index: number, story: string, length = 1): OpenBook => ({
   story, index, need: bookNeed(index, length), done: N(0), thick: 1,
   fires: 0, past: 0, presses: 0, litFor: 0, lit: {},
@@ -36,9 +38,9 @@ export const newGame = (now = 0): GameState => ({
   desk: newDesk('ordinary_fire'),
   shelves: {
     ash: N(0), totalAsh: N(0), bestBurn: N(0), owned: {}, pile: [], slots: [null], tree: {}, pairs: {}, tried: {}, burns: 0, oil: 0,
-    deep: 0, eraAsh: N(0), eraLongest: 0, streak: 0, lastBurn: N(0),
+    deep: 0, eraAsh: N(0), eraLongest: 0, eraBooks: 0, streak: 0, lastBurn: N(0),
   },
-  characters: { forgets: 0, eraForgets: 0, memories: N(0), eraMemories: N(0), tree: {}, met: {}, jobs: {}, plan: ['words', 'books'], fireAt: 12, nextHire: 0, nextLight: 0 },
+  characters: { forgets: 0, eraForgets: 0, memories: N(0), eraMemories: N(0), tree: {}, met: {}, jobs: {}, last: { ash: N(0), books: 0, deep: 0 }, plan: ['words', 'books'], fireAt: 12, nextHire: 0, nextLight: 0 },
   wing: { unwrites: 0, whispers: N(0), tree: {}, open: [], beaten: {} },
   author: { ended: false, authority: N(0), tree: {}, library: 1, decree: [], best: 0 },
   goals: { pins: {} },
