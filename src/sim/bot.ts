@@ -8,13 +8,15 @@ import { JOBS } from '../content/people';
 import { assign, bestHire, jobOpen, levelCost, offers, skill, staffed, train } from '../core/people';
 import { cursesOpen, authorCost, buyAuthor, buyDeep, buyLater, canBuyLater, clausesOpen, decreeProblem, decreeTarget, deepCost, deepOpen, endStory, forget, forgetReady, hasLater, lastReady, lecterns, toggleCurse, toggleClause, unwrite, unwriteReady } from '../core/resets';
 import { advance, affordable, awayWork, bookFill, openEndings, canClose, canHire, canMoveCandle, closeBook, hire, moveCandle, nextMilestone, press, price, rates, thickness, toggleLamp } from '../core/engine';
-import { beginLibrary, bindingOpen, burn, buyNode, canBurn, canBuy, editionNeed, keepable, ownedIds, placeEnding, slotCount } from '../core/shelves';
+import { beginLibrary, bindingOpen, burn, halfBurn, buyNode, canBurn, canBuy, editionNeed, keepable, ownedIds, placeEnding, slotCount } from '../core/shelves';
 import { deserialize, serialize } from '../core/save';
 import { rulesOf, touch } from '../core/rules';
 import { ownedWords } from '../core/charred';
 import { canLend, isTitle, lend } from '../core/readers';
 import { build, buildCost, canRaise, levelOf, moveBuilding, raise, spirits, townOpen, unbuilt, upCost } from '../core/town';
 import { BUILDINGS } from '../content/town';
+import { depart, departReady, offer } from '../core/rail';
+import { canHalf, canTempt, seatChoices, sit, tempt } from '../core/powers';
 import { BALANCE, HELPERS } from '../core/state';
 import { HELPER_IDS, type GameEvent, type GameState, type ShelfSlot, type Stage } from '../core/types';
 
@@ -32,6 +34,7 @@ export class Bot {
     if (e.type === 'book') this.log('book');
     else if (e.type === 'autoburn') this.log('autoburn');
     else if (e.type === 'decree') this.log(`decree ${e.library} +${e.authority}`, true);
+    else if (e.type === 'nextdoor' || e.type === 'post') return;
     else if (e.type === 'knock' || e.type === 'returned') this.log(`${e.type} ${e.want}`, true);
     else this.log(`${e.type} ${e.id}${e.type === 'scene' ? ` ${e.scene}` : ''}`, e.type !== 'reveal');
   };
@@ -67,7 +70,7 @@ export class Bot {
     if (s.shelves.oil > 30 && r.lamp && !d.lampOn) toggleLamp(s);
     if (!this.evaluating) {
       if (this.bigReset()) return;
-      this.nodes(); this.people(); this.reader(); if (!this.evaluating) this.town(); if (canBurn(s) && this.wantBurn()) this.doBurn(); }
+      this.nodes(); this.people(); this.reader(); if (!this.evaluating) { this.town(); if (canTempt(s) && this.rand() < 0.1) tempt(s); } if (canHalf(s) && this.rand() < 0.3) { const o = keepable(s).filter(k => k.ok); halfBurn(s, o[0]?.id ?? null, this.emit); } if (canBurn(s) && this.wantBurn()) this.doBurn(); }
   }
 
   candle() {
@@ -195,6 +198,7 @@ export class Bot {
   bigReset(): boolean {
     const s = this.s;
     if (lastReady(s)) { endStory(s, this.emit); this.log('LAST PAGE', true); this.target = null; return true; }
+    if (departReady(s)) { const o = offer(s), only = globalThis.process?.env.POWER?.split(','), pick = only?.find(x => o.includes(x)) ?? o[Math.floor(this.rand() * o.length)] ?? null; if (depart(s, pick, this.emit)) { this.log(`DEPART ${pick}`, true); this.target = null; this.typical = 8; this.roster = ''; return true; } }
     if (unwriteReady(s)) { const g = unwrite(s, this.emit); this.log(`UNWRITE +${g}`, true); this.target = null; this.typical = 8; this.roster = ''; return true; }
     if (forgetReady(s)) { const o = offers(s), g = forget(s, o[0] ?? null, this.emit); this.log(`FORGET +${g} meet ${o[0] ?? '-'}`, true); this.target = null; this.typical = 8; return g !== null; }
     return false;
@@ -247,7 +251,7 @@ export class Bot {
     if (!this.evaluating) this.chooseTarget();
     const shelf = this.chooseShelf();
     applyShelf(s, shelf);
-    if (!this.evaluating) { this.title(); this.town(); this.people(); this.curses(); this.decree(); }
+    if (!this.evaluating) { this.title(); this.town(); this.powers(); this.people(); this.curses(); this.decree(); }
     beginLibrary(s, this.emit);
   }
   /** Two charred words: a reader's request first, then whatever earns best of a few tries. */
@@ -262,6 +266,13 @@ export class Bot {
       const v = evaluate(c, s.shelves.slots, 240, 3600); if (v > top) { top = v; best = t; }
     }
     s.charred.title = best; touch(s);
+  }
+  powers() {
+    const s = this.s, ed = (id: string) => s.shelves.owned[id]?.edition ?? 0, top = (l: string[]) => [...l].sort((a, b) => ed(b) - ed(a))[0] ?? '';
+    if (!s.rail.powers.length) return;
+    if (!s.rail.phoenix) sit(s, 'phoenix', top(seatChoices(s, 'blank')));
+    const b = seatChoices(s, 'blank'); sit(s, 'blank', b[Math.floor(this.rand() * b.length)] ?? '');
+    sit(s, 'next0', top(seatChoices(s, 'next0'))); sit(s, 'next1', top(seatChoices(s, 'next1')));
   }
   /** Spend lamplight on whatever is cheapest, and between fires try a few swaps. */
   town() {

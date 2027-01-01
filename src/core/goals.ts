@@ -18,6 +18,7 @@ import { TRUE_TITLES, WORDS } from '../content/words';
 import { HELPERS } from './state';
 import { MAX_LEVEL, buildCost, levelOf, townOpen, unbuilt, upCost } from './town';
 import { BUILDINGS } from '../content/town';
+import { LAMPS, TRIPS_TO_END, departReady, departSigns, lampsLit, railOpen } from './rail';
 import { HELPER_IDS, type GameState } from './types';
 
 export type Size = 'minutes' | 'today' | 'week' | 'long';
@@ -65,6 +66,8 @@ export function goals(s: GameState): Goal[] {
     const all = BUILDINGS.reduce((n, b) => n + levelOf(s, b.id), 0), to = [6, 12, 24, 40, 60].find(x => x > all);
     if (to && all) add(to > 24 ? 'long' : 'week', `town-${to}`, 'Help the town grow', `${all} of ${to} building levels`, all / to, 'town');
   }
+
+  if (railOpen(s)) { const g = departSigns(s).map(x => clamp(x.have / x.need)); add('long', `depart-${s.rail.trips}`, departReady(s) ? 'The night train is in' : 'There’s a platform at the end of the street', `${lampsLit(s)} of ${LAMPS} lamps lit`, departReady(s) ? 1 : (g[0] + g.slice(1).sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0)) / 4, 'town'); }
 
   // ---- this week
   if (sh.burns > 0) for (const b of BRANCHES) { const n = branchDone(s, b.id); if (n < 5) add('week', `branch-${b.id}`, `Finish the ${b.title} branch`, `${n} of 5`, n / 5, 'shelves'); }
@@ -117,7 +120,7 @@ function laterGoals(s: GameState, add: Add) {
     if (to) add('week', `curses-${to}`, to === 1 ? 'Beat a cursed book' : `Beat ${to} cursed books`, `${n} so far`, n / to, 'wing');
     const wn = next(WING_TREE);
     if (wn) add('week', `whisper-${wn.id}`, `Listen for “${wn.title}”`, `${fmt(w.whispers)} of ${wn.cost} whispers`, w.whispers.div(wn.cost).min(1).toNumber(), 'wing');
-    if (!a.ended) add('long', 'last', lastReady(s) ? 'There is one page left' : 'The last page', count3(lastSigns(s)), best3(lastSigns(s)), 'wing');
+    if (!a.ended) add('long', 'last', lastReady(s) ? 'There is one page left' : 'The last page', s.rail.trips < TRIPS_TO_END ? `${s.rail.trips} of ${TRIPS_TO_END} towns behind you` : count3(lastSigns(s)), best3(lastSigns(s)) * (s.rail.trips < TRIPS_TO_END ? 0.5 : 1), 'wing');
   }
   if (a.ended) {
     const t = decreeTarget(s);

@@ -10,12 +10,13 @@ import { N, type Num } from './num';
 import { offers, scenesSeen } from './people';
 import { setDone, touch } from './rules';
 import { branchDone, buyNode, canBuy, checkClues, fitSlots } from './shelves';
+import { TRIPS_TO_END } from './rail';
 import { BALANCE as B, newDesk } from './state';
 import type { GameState } from './types';
 
 const quiet: Emit = () => {};
 export interface Sign { text: string; have: number; need: number }
-const met = (g: Sign[]) => g.filter(x => x.have >= x.need).length;
+export const met = (g: Sign[]) => g.filter(x => x.have >= x.need).length;
 /** Capped at the goal, exactly: converting back from big numbers can land a hair under it and never count as done. */
 const num = (n: Num, cap: number) => (n.gte(N(cap).times(1 - 1e-9)) ? cap : n.toNumber());
 const short = (n: number) => (n >= 1e15 ? n.toExponential(0).replace('+', '') : n.toLocaleString('en'));
@@ -23,7 +24,7 @@ const short = (n: number) => (n >= 1e15 ? n.toExponential(0).replace('+', '') : 
 // ---------- forget ----------
 export function forgetSigns(s: GameState): Sign[] {
   const f = s.characters.eraForgets, sh = s.shelves, u = s.wing.unwrites;
-  const F = Math.max(f, s.characters.forgets - u); // each Unwrite makes the climb one step shorter
+  const t = s.rail.trips, F = t ? B.tripBase + B.tripClimb * f + (t - 1) * B.tripMore : Math.max(f, s.characters.forgets - u); // each Unwrite makes the climb one step shorter, and every new town starts low
   const pairs = PAIRS.filter(p => p.of.every(id => openEndings(s).some(e => e.id === id))).length;
   const was = s.characters.last; // you also have to beat your last run
   const ash = Math.max(6e4 * B.forgetAsh ** F, was.ash.toNumber() * B.beatAsh), many = Math.max(Math.round(14 + B.forgetBooks * F), was.books + B.beatBooks), deep = Math.max(Math.round(1 + B.forgetEmbers * F), was.deep + B.beatDeep);
@@ -37,7 +38,9 @@ export function forgetSigns(s: GameState): Sign[] {
     f + u === 0 ? { text: 'Write a book 500 times its usual length', have: Math.floor(sh.eraLongest), need: 500 } : { text: `Finish ${many} books in one library`, have: sh.eraBooks, need: many },
   ];
 }
-export const forgetReady = (s: GameState) => !s.author.ended && met(forgetSigns(s)) >= 3;
+/** In later towns your collection already answers two of these, so it takes one more. */
+export const forgetNeed = (s: GameState) => (s.rail.trips ? 4 : 3);
+export const forgetReady = (s: GameState) => !s.author.ended && met(forgetSigns(s)) >= forgetNeed(s);
 export function memoryGain(s: GameState): number {
   const e = Math.max(0, s.shelves.eraAsh.div(6e4).max(1).log10());
   return Math.max(3, Math.floor((4 + Object.keys(s.shelves.owned).length / 5 + 3.2 * e ** 1.25) * (s.wing.tree.v4 ? 2 : 1)));
@@ -103,8 +106,16 @@ export function buyLater(s: GameState, id: string): boolean {
 // ---------- unwrite ----------
 export const setsDone = (s: GameState) => SETS.filter(x => setDone(s, x.of)).length;
 export function unwriteSigns(s: GameState): Sign[] {
-  const u = s.wing.unwrites, c = s.characters;
+  const u = s.wing.unwrites, c = s.characters, here = s.rail.trips ? Math.min(1, s.rail.eraUnwrites) : u;
   const scenes = Math.min(38, 10 + 13 * u), mem = Math.round(70 * 2.2 ** u), eds = Object.values(s.shelves.owned).reduce((n, o) => n + o.edition, 0), ends = Math.min(150, 35 + 45 * u), sets = Math.min(8, 3 + 3 * u), f = 4 + u;
+  if (s.rail.trips) { // everything you carried here would count straight away, so a new town asks for new things
+    const t = s.rail.trips, again = B.tripForgets + 2 * here, much = Math.round(150 * 2 ** (t - 1 + here)), long = Math.min(60, 20 + 4 * t);
+    return [
+      { text: `Forget ${again} times in this town`, have: c.eraForgets, need: again },
+      { text: `Gather ${much} memories`, have: num(c.eraMemories, much), need: much },
+      { text: `Finish ${long} books in one library since you last forgot`, have: s.shelves.eraBooks, need: long },
+    ];
+  }
   return [
     { text: `Forget ${f} times`, have: c.eraForgets, need: f },
     { text: `See ${scenes} moments in your people’s stories`, have: scenesSeen(s), need: scenes },
@@ -118,11 +129,17 @@ export const whisperGain = (s: GameState) => Math.max(3, Math.floor((s.character
 export function unwrite(s: GameState, emit: Emit = quiet): number | null {
   if (!unwriteReady(s) || s.author.ended) return null;
   const w = s.wing, gain = whisperGain(s);
-  w.whispers = w.whispers.plus(gain); w.unwrites++; w.open = [];
+  w.whispers = w.whispers.plus(gain); w.unwrites++; s.rail.eraUnwrites++; w.open = [];
   clearCharacters(s);
   s.stats.reveal.wing = true;
   checkClues(s, emit);
   return gain;
+}
+/** What the night train leaves on the platform: everything an Unwrite does, and the whispers as well. The Author's own trees travel free. */
+export function clearWing(s: GameState) {
+  const w = s.wing; w.open = [];
+  if (s.author.ended) { clearShelves(s, keptNodes(s)); return; }
+  w.tree = {}; w.whispers = N(0); clearCharacters(s); fitSlots(s);
 }
 function clearCharacters(s: GameState) {
   const c = s.characters, w = s.wing, keep = { ...(w.tree.v1 ? pickBranch(c.tree, 'm') : {}), ...(w.tree.v3 ? pickBranch(c.tree, 'r') : {}) };
@@ -149,18 +166,18 @@ export function toggleCurse(s: GameState, id: string): boolean {
 export const beatenCount = (s: GameState) => Object.keys(s.wing.beaten).length;
 export function lastSigns(s: GameState): Sign[] {
   return [
-    { text: 'Unwrite 3 times', have: s.wing.unwrites, need: 3 },
+    { text: `Leave ${TRIPS_TO_END} towns behind you`, have: s.rail.trips, need: TRIPS_TO_END },
     { text: 'Beat all ten cursed books', have: beatenCount(s), need: 10 },
     { text: 'Hear nine people’s stories to the end', have: Object.values(s.characters.met).filter(m => m.scene >= 4).length, need: 9 },
     { text: 'Bring every story to its fifth edition', have: Object.values(s.shelves.owned).filter(o => o.edition >= 5).length, need: 30 },
     { text: 'Find 15 scraps', have: s.story.clues.length, need: 15 },
   ];
 }
-export const lastReady = (s: GameState) => s.wing.unwrites > 0 && !s.author.ended && met(lastSigns(s)) >= 3;
+export const lastReady = (s: GameState) => s.rail.trips >= TRIPS_TO_END && !s.author.ended && met(lastSigns(s)) >= 3;
 /** The story ends, and the library becomes yours to write. */
 export function endStory(s: GameState, emit: Emit = quiet): boolean {
   if (!lastReady(s)) return false;
-  s.author.ended = true; s.author.authority = s.author.authority.plus(5); s.author.library = 1;
+  s.rail.libraryAt = 1; s.author.ended = true; s.author.authority = s.author.authority.plus(5); s.author.library = 1;
   s.wing.whispers = N(0); s.wing.tree = {}; s.wing.open = [];
   // The Author starts with a full staff and a full shelf: what was work is now material.
   s.characters.tree = {};

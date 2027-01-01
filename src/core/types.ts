@@ -94,6 +94,9 @@ export interface Desk {
   book: OpenBook;
   found: string[];    // endings earned in this library
   kinds: number;
+  second: OpenBook | null; // on the second desk
+  side: number;       // books that don't count towards how long the next one is
+  kept: number; halved: number; // books that came through the last fire, and the count at the last half fire
 }
 export interface ShelfSlot { a: string; b?: string }
 export interface Owned { edition: number; at: number }
@@ -128,6 +131,13 @@ export interface Visit { want: string; shown: string[]; wrong: string[]; wait: n
 export interface Readers { visit: Visit | null; loan: { want: string; back: number; who: number } | null; next: number; helped: number; notes: Record<string, number> }
 /** Plots run from the library door outwards. `seen` is the last time you watched the street fold or unfold. */
 export interface Town { light: number; total: number; plots: (string | null)[]; levels: Record<string, number>; seen: number }
+/** A town you left, kept exactly as it stood. `post` counts the letters it has sent. */
+export interface Postcard { place: string; plots: (string | null)[]; levels: Record<string, number>; stories: string[]; title: string[]; post: number }
+export interface Rail {
+  trips: number; powers: string[]; offer: string[]; cards: Postcard[]; eraUnwrites: number; helpedAt: number; libraryAt: number; postAt: number;
+  phoenix: string; rises: Record<string, number>; blank: string; next: string[]; nextAt: number;
+  cat: { slot: number; mood: number; tempted: boolean }; runaways: string[]; run: number;
+}
 export interface GameState {
   version: number;
   phase: 'writing' | 'shelving';
@@ -140,6 +150,7 @@ export interface GameState {
   charred: Charred;
   readers: Readers;
   town: Town;
+  rail: Rail;
   goals: { pins: Record<string, string> };
   story: { seen: Record<string, number>; clues: string[]; readClues: number };
   settings: { sound: boolean; calm: boolean };
@@ -160,5 +171,6 @@ export type GameEvent =
   | { type: 'title'; id: string }
   | { type: 'knock'; want: string }
   | { type: 'returned'; want: string; who: number; ash: Num }
+  | { type: 'runaway'; id: string } | { type: 'nextdoor'; ash: Num } | { type: 'post'; place: string; index: number; light: number }
   | { type: 'decree'; library: number; authority: number }
   | { type: 'autoburn'; ash: Num; times?: number };

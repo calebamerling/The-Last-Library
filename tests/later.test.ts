@@ -91,6 +91,7 @@ describe('unwrite, last page, author', () => {
   it('beating a curse pays for good', () => { const s = wing(); toggleCurse(s, 'hymnal'); begin(s); const x = rulesOf(s).all; s.desk.books = 18; s.desk.book.done = s.desk.book.need; s.desk.helpers.binder = 50; advance(s, 5); expect(s.wing.beaten.hymnal).toBe(true); expect(rulesOf(s).all).toBeCloseTo(x * 1.33); });
   it('the story ends once, then decrees take over', () => {
     const s = wing(); s.wing.unwrites = 4; for (const c of CURSES) s.wing.beaten[c.id] = true; for (const e of ENDINGS) s.shelves.owned[e.id] = { edition: 5 } as never; touch(s);
+    expect(lastReady(s)).toBe(false); s.rail.trips = 3; touch(s); // the story can't end until you've left three towns
     expect(lastReady(s)).toBe(true); expect(endStory(s)).toBe(true); expect(endStory(s)).toBe(false); expect(forgetReady(s)).toBe(false);
     expect(toggleClause(s, 'helpers_quick')).toBe(true); expect(decreeProblem(s, s.author.decree)).toMatch(/Too kind/); expect(beginLibrary(s)).toBe(false);
     expect(toggleClause(s, 'candles_out')).toBe(true); expect(decreeProblem(s, s.author.decree)).toBeNull(); begin(s);

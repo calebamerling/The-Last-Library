@@ -4,6 +4,7 @@ import { SETS } from '../content/sets';
 import { CLAUSE, AUTHOR_TREE } from '../content/author';
 import { PAIR_BY_KEY, pairKey, type SpecialPair } from '../content/pairs';
 import { titleVoices } from '../content/words';
+import { CAT_WARMTH, blankCopy, catOn, duo, phoenixStrength, powerPieces } from './powers';
 import { townPieces } from './town';
 import type { GameState, HelperId, Piece, ShelfSlot } from './types';
 
@@ -14,10 +15,10 @@ export const setDone = (s: GameState, of: string[]) => of.every(id => (s.shelves
 export const specialOf = (slot: ShelfSlot): SpecialPair | undefined => (slot.b ? PAIR_BY_KEY[pairKey(slot.a, slot.b)] : undefined);
 
 /** A story somebody borrowed and brought back is a little stronger, for good. */
-export const storyStrength = (s: GameState, id: string, edition = s.shelves.owned[id]?.edition ?? 1) => editionStrength(edition, s) * (id in s.readers.notes ? 1.1 : 1);
+export const storyStrength = (s: GameState, id: string, edition = s.shelves.owned[id]?.edition ?? 1) => editionStrength(edition, s) * (id in s.readers.notes ? 1.1 : 1) * phoenixStrength(s, id);
 /** Strength of one ending where it sits on the shelf. */
 export function strengthIn(s: GameState, slot: ShelfSlot, id: string): number {
-  const e = storyStrength(s, id);
+  const e = storyStrength(s, id) * (catOn(s, slot) ? CAT_WARMTH : 1);
   return slot.b && !specialOf(slot) ? e * bindShare(s) : e;
 }
 
@@ -114,7 +115,7 @@ function* otherPieces(s: GameState): Generator<Piece> {
   if (s.characters.forgets) for (const st of SETS) if (setDone(s, st.of)) yield* st.prize;
   const [a, b] = s.charred.title;
   if (a && b) for (const v of titleVoices(a, b, s.charred.words)) yield* v.pieces;
-  yield* townPieces(s);
+  yield* townPieces(s); yield* powerPieces(s);
   if (s.author.ended) {
     for (const id of s.author.decree) yield* CLAUSE[id]?.pieces ?? [];
     for (const n of AUTHOR_TREE) { const lv = s.author.tree[n.id] ?? 0; if (lv) yield* n.pieces(lv); }
@@ -143,6 +144,8 @@ export function rulesOf(s: GameState): Rules {
     }
     for (const p of specialOf(slot)?.pieces ?? []) if (p.kind !== 'amplify') add(r, p, 1);
   }
+  const copy = blankCopy(s), from = copy && slots.find(x => x && (x.a === copy || x.b === copy)); // the copy is as strong as the story is where it stands
+  if (copy && from) for (const p of ENDING[copy]?.pieces ?? []) if (p.kind !== 'amplify') add(r, p, strengthIn(s, from, copy) * (1 + r.amplify) * (duo(s, 'loaf') && !catOn(s, from) ? CAT_WARMTH : 1));
   if (s.wing.open.length && s.wing.tree.b3) r.all *= 1.5 ** s.wing.open.length;
   cache.set(s, r);
   return r;

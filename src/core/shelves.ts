@@ -4,6 +4,7 @@ import { NODE, TREE, type Branch } from '../content/tree';
 import { CLUES } from '../content/clues';
 import { advance, bookFill, cheapest, earn, openEndings, pickStory, thickness, type Emit } from './engine';
 import { drawWords, recordTitle } from './charred';
+import { canHalf, catSettles, duo, fireproofBooks, phoenixBurns, smallBooks } from './powers';
 import { titleServed } from './readers';
 import { autoAsh, decreeProblem, judgeDecree } from './resets';
 import { skill, staffed } from './people';
@@ -15,7 +16,7 @@ import { HELPER_IDS, type GameState, type OpenBook, type ShelfSlot } from './typ
 
 const quiet: Emit = () => {};
 export const ownedIds = (s: GameState) => Object.keys(s.shelves.owned);
-export const burnNeed = (s: GameState) => (s.shelves.burns === 0 ? B.booksToBurn : rulesOf(s).longBook ? 0 : canGiveUp(s) ? 0 : 1);
+export const burnNeed = (s: GameState) => (s.shelves.burns === 0 ? B.booksToBurn : rulesOf(s).longBook ? 0 : canGiveUp(s) ? 0 : 1 + s.desk.kept);
 /** Cursed books and decrees can make a library hopeless, so after five minutes you may always burn one of those. */
 export const canGiveUp = (s: GameState) => s.desk.clock > 300 && (s.wing.open.length > 0 || s.author.decree.length > 0);
 export const canBurn = (s: GameState) => s.phase === 'writing' && s.desk.books >= burnNeed(s) && s.desk.clock > 5;
@@ -62,17 +63,21 @@ export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto
   if (pick?.fresh) { sh.owned[pick.id] = { edition: 1, at: sh.burns }; sh.pile = sh.pile.filter(i => i !== pick.id); }
   else if (pick) sh.owned[pick.id].edition++;
   if (s.characters.forgets) SETS.forEach((x, i) => { if (!setsBefore[i] && setDone(s, x.of)) emit({ type: 'set', id: x.id }); });
-  const ash = d.ash.times(bookFill(s) > 0.5 ? 1 + rulesOf(s).lastWords : 1).floor();
+  const ash = fireAsh(s).floor();
   sh.ash = sh.ash.plus(ash); sh.totalAsh = sh.totalAsh.plus(ash); sh.bestBurn = sh.bestBurn.max(ash);
   sh.eraAsh = sh.eraAsh.plus(ash);
   sh.burns++;
   judgeDecree(s, d.books, emit);
-  const result = { ash, kept: pick?.id ?? null, books: d.books, words: drawWords(s, d.books) };
+  const result = { ash, kept: pick?.id ?? null, books: d.books, words: drawWords(s, d.books - d.kept) };
+  phoenixBurns(s, d.books - d.kept);
+  const saved = Math.min(fireproofBooks(s), d.books), two = duo(s, 'carbon') ? d.second : null;
   // What walks out of the fire is decided by the rules you burned with.
   const book = survivingBook(s), vocab = sh.tree.e2 ? d.vocab * 0.25 : 0;
   s.stats.reveal.shelves = true;
   s.desk = newDesk(pickStory(s));
   if (book) s.desk.book = book;
+  if (saved) { s.desk.books = s.desk.side = s.desk.kept = saved; s.desk.ash = ash.times(0.25).floor(); }
+  if (two) { const full = bookNeed(0); s.desk.second = { ...two, index: 0, need: full, done: full.times(Math.min(0.99, two.done.div(two.need).toNumber())) }; }
   s.desk.vocab = vocab;
   for (const h of HELPER_IDS) s.desk.helpers[h] = Math.floor(d.helpers[h] * keptShare + 1e-9);
   s.characters.nextHire = 0; s.characters.nextLight = 0;
@@ -80,6 +85,24 @@ export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto
   fitSlots(s);
   checkClues(s, emit);
   return result;
+}
+/** What the library would leave if it burned now. */
+export const fireAsh = (s: GameState) => s.desk.ash.times((bookFill(s) > 0.5 ? 1 + rulesOf(s).lastWords : 1) * (1 + smallBooks(s)));
+/** Twin Fire: take the ash and save a story, and go on writing. */
+export function halfBurn(s: GameState, keep: string | null, emit: Emit = quiet): BurnResult | null {
+  if (!canHalf(s)) return null;
+  const options = keepable(s), pick = options.find(o => o.id === keep && o.ok);
+  if (!pick && options.some(o => o.ok)) return null;
+  const sh = s.shelves, d = s.desk, ash = fireAsh(s).floor(), sets = SETS.map(x => setDone(s, x.of));
+  for (const id of d.found) if (!sh.owned[id] && !sh.pile.includes(id)) sh.pile.push(id);
+  if (pick?.fresh) { sh.owned[pick.id] = { edition: 1, at: sh.burns }; sh.pile = sh.pile.filter(i => i !== pick.id); d.found = d.found.filter(i => i !== pick.id); }
+  else if (pick) sh.owned[pick.id].edition++;
+  if (s.characters.forgets) SETS.forEach((x, i) => { if (!sets[i] && setDone(s, x.of)) emit({ type: 'set', id: x.id }); });
+  sh.ash = sh.ash.plus(ash); sh.totalAsh = sh.totalAsh.plus(ash); sh.eraAsh = sh.eraAsh.plus(ash); sh.bestBurn = sh.bestBurn.max(ash);
+  d.ash = N(0); d.halved = d.books; phoenixBurns(s, 5);
+  if (!duo(s, 'ember')) for (const h of HELPER_IDS) d.helpers[h] = Math.ceil(d.helpers[h] / 2);
+  touch(s); checkClues(s, emit);
+  return { ash, kept: pick?.id ?? null, books: d.books, words: [] };
 }
 /** Share of each kind of helper that walks out, from the shelf and from whoever runs Shelves. */
 export const survivorShare = (s: GameState) => Math.min(0.9, rulesOf(s).survivors + (staffed(s, 'shelves') ? 0.08 * skill(s, 'shelves') : 0));
@@ -138,7 +161,7 @@ export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
     const sp = specialOf(x);
     if (sp && !(sp.id in sh.pairs)) { sh.pairs[sp.id] = Object.keys(sh.pairs).length; emit({ type: 'pair', id: sp.id }); }
   }
-  recordTitle(s, emit); titleServed(s);
+  recordTitle(s, emit); titleServed(s); catSettles(s);
   const r = rulesOf(s);
   if (sh.tree.k1) { d.words = d.words.plus(100); d.totalWords = d.totalWords.plus(100); }
   let staff = HELPER_IDS;

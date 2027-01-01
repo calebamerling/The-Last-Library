@@ -1,5 +1,6 @@
 // The street outside. Finished books go out to be read, and the readers pay in lamplight.
 import { BUILDING, BUILDINGS, HOUSES, NEIGHBOURS, STORY_GAIN } from '../content/town';
+import { placeAt } from '../content/rail';
 import type { Emit } from './engine';
 import { touch } from './rules';
 import type { GameState, Piece } from './types';
@@ -37,6 +38,8 @@ export function moods(s: GameState, id: string, plot = plotOf(s, id)): Mood[] {
     const other = s.town.plots[p], n = other && NEIGHBOURS.find(x => x.of.includes(id as never) && x.of.includes(other as never) && other !== id);
     if (n) out.push({ gain: n.gain, say: n.say, from: other, story: false });
   }
+  const land = placeAt(s.rail.trips);
+  if (plot >= 0 && land.suits(id, plot, s.town.plots)) out.push({ gain: land.gain, say: land.say, from: 'land', story: false });
   for (const st of storiesAt(s, plot)) if (HOUSES[st].likes === id) out.push({ gain: STORY_GAIN, say: HOUSES[st].see, from: st, story: true });
   return out;
 }
@@ -45,8 +48,10 @@ export function townPieces(s: GameState): Piece[] {
   return s.town.plots.flatMap(id => (id && BUILDING[id] ? BUILDING[id].pieces(levelOf(s, id) * spirits(s, id)) : []));
 }
 
-export const buildCost = (s: GameState) => Math.round(TOWN.first * TOWN.next ** s.town.plots.filter(Boolean).length);
-export const upCost = (s: GameState, id: string) => Math.round(TOWN.up * TOWN.steeper ** (levelOf(s, id) - 1));
+/** Word gets about: every town charges more than the last. */
+const dearer = (s: GameState) => 4 ** Math.min(6, s.rail.trips);
+export const buildCost = (s: GameState) => Math.round(dearer(s) * TOWN.first * TOWN.next ** s.town.plots.filter(Boolean).length);
+export const upCost = (s: GameState, id: string) => Math.round(dearer(s) * TOWN.up * TOWN.steeper ** (levelOf(s, id) - 1));
 export const canBuild = (s: GameState, id: string, plot: number) => townOpen(s) && !!BUILDING[id] && plotOf(s, id) < 0 && plot >= 0 && plot < PLOTS && !s.town.plots[plot] && s.town.light >= buildCost(s);
 export function build(s: GameState, id: string, plot: number): boolean {
   if (!canBuild(s, id, plot)) return false;
