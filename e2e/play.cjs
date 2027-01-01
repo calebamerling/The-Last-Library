@@ -20,6 +20,8 @@ async function play(browser, name, options) {
   await p.evaluate(() => { const d = library.s.desk; d.helpers.quill = 40; d.helpers.typesetter = 25; d.helpers.scribe = 10; }); await p.click('[data-act="speed:60"]');
   await p.waitForFunction(() => library.s.desk.books >= 6, null, { timeout: 30000 }); await p.click('[data-act="speed:1"]');
   await p.click('[data-act="candle:books"]'); assert.equal(await p.evaluate(() => library.s.desk.candle), 'books');
+  // the quill may poke past the paper, but the page must never slide sideways
+  assert.equal(await p.evaluate(() => { const q = document.querySelector('.quill'), was = q.style.transform; q.style.transform = `translate(${innerWidth}px, 80px)`; scrollTo(90, 0); const x = scrollX; scrollTo(0, 0); q.style.transform = was; return x; }), 0, 'the desk does not slide sideways');
   await p.click('[data-act=burn]'); await p.click('[data-act="keep:ordinary_fire"]'); await p.click('[data-act=ignite]'); await p.waitForTimeout(700); await p.keyboard.press('Escape');
   await p.click('dialog [data-act=cancel]'); await p.click('[data-act="pick:ordinary_fire"]');
   assert.deepEqual(await p.evaluate(() => library.s.shelves.slots), [{ a: 'ordinary_fire' }]);

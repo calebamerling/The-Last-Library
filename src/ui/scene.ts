@@ -87,7 +87,7 @@ export class Scene {
   private at = { x: 0.3, y: 0.3 };
   constructor() {
     this.box.id = 'scene'; this.box.setAttribute('aria-hidden', 'true'); this.dim.className = 'dim'; this.lit.className = 'lit'; this.air.className = 'air'; this.box.append(this.dim, this.lit, this.air); document.body.prepend(this.box);
-    let t = 0; window.addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(() => this.paint(), 150); });
+    let t = 0; window.addEventListener('resize', () => { if (innerWidth === this.w && Math.abs(innerHeight - this.h) < 160) return; /* only a phone's address bar */ clearTimeout(t); t = window.setTimeout(() => this.paint(), 150); });
     for (let i = 0; i < 46; i++) this.motes.push({ x: Math.random(), y: Math.random(), z: 0.3 + Math.random(), a: Math.random() * 7, ch: 'whisperhush'[i % 11] });
   }
   set(room: string, ash: boolean) { this.ash = ash; if (room !== this.room) { const first = !this.room; this.room = room; this.paint(); if (!first) { this.box.classList.remove('swap'); void this.box.offsetWidth; this.box.classList.add('swap'); } } }

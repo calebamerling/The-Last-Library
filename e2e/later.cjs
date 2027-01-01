@@ -13,7 +13,7 @@ async function run(b, name, viewport) {
   const before = await p.evaluate(() => library.s.characters.forgets);
   await p.click('[data-act=forgetask]'); await p.click('[data-act^="meet:"]'); await shot('forget'); await p.click('dialog [data-act=forget]'); await p.waitForSelector('text=The library forgets'); await p.click('dialog [data-act=cancel]');
   assert.equal(await p.evaluate(() => library.s.characters.forgets), before + 1);
-  await open('characters'); await p.click('[data-act^="person:"]'); await p.click('[data-act^="seat:writing:"]'); assert(await p.evaluate(() => library.s.characters.jobs.writing)); await shot('first-characters');
+  await open('characters'); await p.click('[data-act^="person:"]'); await p.waitForTimeout(200); assert(await p.evaluate(() => document.querySelector('#room h3').getBoundingClientRect().top >= document.querySelector('.top').getBoundingClientRect().bottom), 'the heading stays clear of the top bar'); await p.click('[data-act^="seat:writing:"]'); assert(await p.evaluate(() => library.s.characters.jobs.writing)); await shot('first-characters');
   await jump('day20'); await open('characters'); await shot('characters'); await open('wing'); await shot('wing'); await open('desk'); await shot('d20-desk');
   await p.evaluate(() => { const c = library.s.characters; c.eraForgets = 20; c.eraMemories = c.eraMemories.plus(1e6); for (const o of Object.values(library.s.shelves.owned)) o.edition = 5; });
   await open('characters'); await p.click('[data-act=unwriteask]'); await p.click('dialog [data-act=unwrite]'); await p.waitForSelector('dialog >> text=Unwritten'); await p.click('dialog [data-act=cancel]');
