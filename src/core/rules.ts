@@ -108,13 +108,12 @@ function* otherPieces(s: GameState): Generator<Piece> {
     for (const n of AUTHOR_TREE) { const lv = s.author.tree[n.id] ?? 0; if (lv) yield* n.pieces(lv); }
   }
 }
-const cache = new WeakMap<GameState, { key: string; rules: Rules }>();
+const cache = new WeakMap<GameState, Rules>();
+/** Call after changing anything that brings rules: shelf, editions, trees, curses, prizes, decree. */
+export const touch = (s: GameState) => void cache.delete(s);
 export function rulesOf(s: GameState): Rules {
-  let key = `${s.shelves.tree.s3 ? 'g' : '-'}${s.wing.tree.b1 ? 1 : 0}${s.wing.tree.b3 ? 1 : 0}${s.wing.tree.b4 ? 1 : 0}${s.characters.forgets ? 1 : 0}|${s.wing.open.join()}|${Object.keys(s.wing.beaten).length}|${s.author.ended ? s.author.decree.join() + JSON.stringify(s.author.tree) : ''}`;
-  for (const sl of s.shelves.slots) if (sl) key += `|${sl.a}${s.shelves.owned[sl.a]?.edition ?? 1},${sl.b ?? ''}${sl.b ? s.shelves.owned[sl.b]?.edition ?? 1 : ''}`;
-  if (s.characters.forgets) key += '|' + SETS.map(x => (setDone(s, x.of) ? 1 : 0)).join('');
   const hit = cache.get(s);
-  if (hit && hit.key === key) return hit.rules;
+  if (hit) return hit;
   const r = blank();
   for (const p of otherPieces(s)) add(r, p, 1);
   const slots = r.oneShelf ? s.shelves.slots.slice(0, 1) : s.shelves.slots;
@@ -133,6 +132,6 @@ export function rulesOf(s: GameState): Rules {
     for (const p of specialOf(slot)?.pieces ?? []) if (p.kind !== 'amplify') add(r, p, 1);
   }
   if (s.wing.open.length && s.wing.tree.b3) r.all *= 1.5 ** s.wing.open.length;
-  cache.set(s, { key, rules: r });
+  cache.set(s, r);
   return r;
 }

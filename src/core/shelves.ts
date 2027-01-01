@@ -7,7 +7,7 @@ import { autoAsh, decreeProblem, judgeDecree } from './resets';
 import { skill, staffed } from './people';
 import { SETS } from '../content/sets';
 import { N, type Num } from './num';
-import { MAX_EDITION, rulesOf, setDone, specialOf } from './rules';
+import { MAX_EDITION, rulesOf, setDone, specialOf, touch } from './rules';
 import { BALANCE as B, bookNeed, newDesk } from './state';
 import { HELPER_IDS, type GameState, type OpenBook, type ShelfSlot } from './types';
 
@@ -72,7 +72,7 @@ export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto
   s.desk.vocab = vocab;
   for (const h of HELPER_IDS) s.desk.helpers[h] = Math.floor(d.helpers[h] * keptShare + 1e-9);
   s.characters.nextHire = 0; s.characters.nextLight = 0;
-  s.phase = 'shelving';
+  s.phase = 'shelving'; touch(s);
   fitSlots(s);
   checkClues(s, emit);
   return result;
@@ -92,6 +92,7 @@ function survivingBook(s: GameState): OpenBook | null {
 // ---------- the shelf ----------
 export const slotCount = (s: GameState) => 1 + ['s1', 's2', 's4', 's5'].filter(n => s.shelves.tree[n]).length + (s.wing.tree.b2 ? 1 : 0) + (s.author.tree.margin ?? 0);
 export function fitSlots(s: GameState) {
+  touch(s);
   const sh = s.shelves, n = slotCount(s);
   while (sh.slots.length < n) sh.slots.push(null);
   if (sh.slots.length > n) sh.slots = [...sh.slots.filter(Boolean), ...Array(n).fill(null)].slice(0, n) as (ShelfSlot | null)[];
@@ -106,6 +107,7 @@ export function bindingOpen(s: GameState): boolean {
 export function placeEnding(s: GameState, id: string, slot: number): boolean {
   const sh = s.shelves;
   if (s.phase !== 'shelving' || !sh.owned[id] || slot < 0 || slot >= sh.slots.length || shelved(s).includes(id)) return false;
+  touch(s);
   const at = sh.slots[slot];
   if (!at) { sh.slots[slot] = { a: id }; return true; }
   if (at.b || !bindingOpen(s)) return false; // a bound volume can't be bound again
@@ -117,6 +119,7 @@ export function takeEnding(s: GameState, id: string): boolean {
   const sh = s.shelves, i = sh.slots.findIndex(x => x && (x.a === id || x.b === id));
   if (i < 0) return false;
   const x = sh.slots[i]!;
+  touch(s);
   sh.slots[i] = x.b ? { a: x.a === id ? x.b : x.a } : null;
   return true;
 }
@@ -163,7 +166,7 @@ export const canBuy = (s: GameState, id: string) => {
 export function buyNode(s: GameState, id: string): boolean {
   if (!canBuy(s, id)) return false;
   s.shelves.ash = s.shelves.ash.minus(NODE[id].cost);
-  s.shelves.tree[id] = true;
+  s.shelves.tree[id] = true; touch(s);
   if (s.phase === 'shelving') fitSlots(s);
   return true;
 }

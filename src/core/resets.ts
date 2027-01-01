@@ -9,7 +9,7 @@ import { TREE } from '../content/tree';
 import { openEndings, pickStory, type Emit } from './engine';
 import { N, type Num } from './num';
 import { offers, scenesSeen } from './people';
-import { setDone } from './rules';
+import { setDone, touch } from './rules';
 import { branchDone, buyNode, canBuy, checkClues, fitSlots } from './shelves';
 import { newDesk } from './state';
 import type { GameState } from './types';
@@ -24,21 +24,21 @@ const short = (n: number) => (n >= 1e15 ? n.toExponential(0).replace('+', '') : 
 export function forgetSigns(s: GameState): Sign[] {
   const f = s.characters.eraForgets, sh = s.shelves, u = s.wing.unwrites;
   const pool = openEndings(s).length, pairs = PAIRS.filter(p => p.of.every(id => openEndings(s).some(e => e.id === id))).length;
-  const ash = 6e4 * 30 ** Math.min(f, 12) * 50 ** u, long = 500 * 6 ** f * 4 ** u;
+  const ash = 6e4 * 9 ** f * 8 ** u, long = 500 * 5 ** f * 3 ** u;
   const own = Math.min(pool, 10 + 2 * s.characters.forgets), found = Math.min(pairs, 7 + 2 * s.characters.forgets);
   return [
     { text: `Own ${own} endings`, have: Object.keys(sh.owned).length, need: own },
     { text: `Find ${found} special pairs`, have: Object.keys(sh.pairs).length, need: found },
     { text: `Gather ${short(ash)} ash`, have: num(sh.eraAsh, ash), need: ash },
     f + u === 0 ? { text: 'Finish one branch of the ash tree', have: Math.max(branchDone(s, 'kindling'), branchDone(s, 'spines'), branchDone(s, 'embers')), need: 5 }
-      : { text: `Bank the embers ${4 * f + 6 * u + 2} times`, have: sh.deep, need: 4 * f + 6 * u + 2 },
+      : { text: `Bank the embers ${3 * f + 3 * u + 2} times`, have: sh.deep, need: 3 * f + 3 * u + 2 },
     { text: `Write a book ${short(long)} times its usual length`, have: Math.floor(sh.eraLongest), need: long },
   ];
 }
 export const forgetReady = (s: GameState) => met(forgetSigns(s)) >= 3;
 export function memoryGain(s: GameState): number {
   const e = Math.max(0, s.shelves.eraAsh.div(6e4).max(1).log10());
-  return Math.max(3, Math.floor((4 + 3.2 * e ** 1.25) * (s.wing.tree.v4 ? 2 : 1)));
+  return Math.max(3, Math.floor((4 + Object.keys(s.shelves.owned).length / 5 + 3.2 * e ** 1.25) * (s.wing.tree.v4 ? 2 : 1)));
 }
 function clearShelves(s: GameState, keep: string[]) {
   const sh = s.shelves;
@@ -93,7 +93,7 @@ export function buyLater(s: GameState, id: string): boolean {
   if (!canBuyLater(s, id)) return false;
   const n = LATER[id];
   if (purse(n) === 'wing') s.wing.whispers = s.wing.whispers.minus(n.cost); else s.characters.memories = s.characters.memories.minus(n.cost);
-  s[purse(n)].tree[id] = true;
+  s[purse(n)].tree[id] = true; touch(s);
   if (s.phase === 'shelving') fitSlots(s);
   return true;
 }
@@ -133,6 +133,7 @@ const pickBranch = (t: Record<string, boolean>, b: string) => Object.fromEntries
 export const lecterns = (s: GameState) => (s.wing.tree.w3 ? 3 : s.wing.tree.w2 ? 2 : 1);
 export function toggleCurse(s: GameState, id: string): boolean {
   const w = s.wing;
+  touch(s);
   if (s.phase !== 'shelving' || !w.unwrites || !CURSE[id]) return false;
   if (w.open.includes(id)) w.open = w.open.filter(x => x !== id);
   else if (w.open.length < lecterns(s)) w.open = [...w.open, id];
@@ -162,7 +163,7 @@ export function endStory(s: GameState, emit: Emit = quiet): boolean {
   for (const m of Object.values(s.characters.met)) m.level = Math.max(1, Math.floor(m.level / 2));
   s.characters.memories = N(0); s.characters.eraMemories = N(0); s.characters.eraForgets = 0;
   clearShelves(s, keptNodes(s));
-  s.stats.reveal.author = true;
+  s.stats.reveal.author = true; touch(s);
   checkClues(s, emit);
   return true;
 }
@@ -183,6 +184,7 @@ export function decreeProblem(s: GameState, d: string[]): string | null {
 }
 export function toggleClause(s: GameState, id: string): boolean {
   const a = s.author;
+  touch(s);
   if (s.phase !== 'shelving' || !a.ended || !clausesOpen(s).some(c => c.id === id)) return false;
   if (a.decree.includes(id)) a.decree = a.decree.filter(x => x !== id);
   else if (a.decree.length < clauseRoom(s)) a.decree = [...a.decree.filter(x => CLAUSE[x]?.subject !== CLAUSE[id].subject), id];
@@ -202,7 +204,7 @@ export const authorCost = (s: GameState, id: string) => { const n = AUTHOR_TREE.
 export function buyAuthor(s: GameState, id: string): boolean {
   const n = AUTHOR_TREE.find(x => x.id === id), lv = s.author.tree[id] ?? 0;
   if (!n || (n.max && lv >= n.max) || s.author.authority.lt(authorCost(s, id))) return false;
-  s.author.authority = s.author.authority.minus(authorCost(s, id)); s.author.tree[id] = lv + 1;
+  s.author.authority = s.author.authority.minus(authorCost(s, id)); s.author.tree[id] = lv + 1; touch(s);
   if (s.phase === 'shelving') fitSlots(s);
   return true;
 }

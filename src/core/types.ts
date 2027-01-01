@@ -143,4 +143,4 @@ export type GameEvent =
   | { type: 'curse'; id: string }
   | { type: 'set'; id: string }
   | { type: 'decree'; library: number; authority: number }
-  | { type: 'autoburn'; ash: Num };
+  | { type: 'autoburn'; ash: Num; times?: number };

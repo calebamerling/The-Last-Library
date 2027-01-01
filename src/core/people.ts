@@ -6,7 +6,7 @@ import { burn, beginLibrary, canBurn } from './shelves';
 import { HELPERS } from './state';
 import { HELPER_IDS, type GameState, type HelperId } from './types';
 
-const SCENE_HOURS = [2, 12, 32, 64], SCENE_LEVEL = [1, 2, 4, 6];
+const SCENE_HOURS = [2, 9, 22, 42], SCENE_LEVEL = [1, 2, 3, 5];
 export const sceneNeed = (scene: number) => ({ hours: SCENE_HOURS[scene], level: SCENE_LEVEL[scene] });
 export const staffed = (s: GameState, job: Job) => !!s.characters.jobs[job] && !rulesOf(s).noStaff;
 export const levelCost = (lv: number) => Math.ceil(2 * 1.6 ** (lv - 1));
@@ -99,17 +99,20 @@ export function clerkHires(s: GameState, emit: Emit) {
   c.nextHire = d.clock + Math.max(8 / skill(s, 'hiring'), d.clock * 0.01);
   for (let i = 0; i < 12; i++) { const id = bestHire(s); if (!id) return; const n = affordable(s, id); hire(s, id, n >= 20 ? Math.floor(n / 2) : 1, emit); }
 }
+/** They won't burn a library younger than this: everyone needs time to find their hat. */
+const AUTO_MINIMUM = 120;
 /** The Fire desk. Needs Shelves staffed too, or nobody would open the next library. New endings always wait for you in the pile. */
-export function autoBurn(s: GameState, emit: Emit): 'stopped' | void {
+export function autoBurn(s: GameState, emit: Emit): 'stopped' | 'burned' | void {
   if (s.phase !== 'writing') return 'stopped';
   const c = s.characters;
   if (!staffed(s, 'fire') || !staffed(s, 'shelves') || !canBurn(s)) return;
   const early = c.jobs.fire === 'wick' && c.met.wick.scene < 4 ? 2 : 0;
-  if (s.desk.books < Math.max(1, c.fireAt - early)) return;
+  if (s.desk.clock < AUTO_MINIMUM || s.desk.books < Math.max(1, c.fireAt - early)) return;
   const res = burn(s, null, emit, true);
   if (!res) return;
   emit({ type: 'autoburn', ash: res.ash });
   beginLibrary(s, emit);
+  return 'burned';
 }
 /** Up to three people whose stories you own and who haven't been met. */
 export function offers(s: GameState): string[] {

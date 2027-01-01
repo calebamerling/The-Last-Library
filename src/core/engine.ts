@@ -1,7 +1,7 @@
 import { ENDING, ENDINGS } from '../content/endings';
 import { autoBurn, clerkHires, skill, staffed, work as peopleWork } from './people';
 import { N, ZERO, type Num } from './num';
-import { rulesOf, specialOf, type Rules } from './rules';
+import { rulesOf, specialOf, touch, type Rules } from './rules';
 import { CURSE } from '../content/curses';
 import { BALANCE as B, HELPERS, newBook } from './state';
 import { HELPER_IDS, STAGES, type GameEvent, type GameState, type HelperId, type Stage } from './types';
@@ -41,7 +41,7 @@ export function generalBonus(s: GameState, r: Rules): number {
   let g = (1 + d.vocab) ** B.vocabPower;
   if (t.k3) g *= 2;
   if (t.k5) g *= 3;
-  g *= 1.3 ** s.shelves.deep * r.all * (s.stats.away ? r.away : r.here);
+  g *= 1.5 ** s.shelves.deep * r.all * (s.stats.away ? r.away : r.here);
   const c = s.characters, w = s.wing;
   if (c.forgets) {
     const own = Object.keys(s.shelves.owned).length, people = r.noStaff ? 0 : Object.keys(c.jobs).length;
@@ -135,10 +135,12 @@ export function worth(s: GameState): Num {
   if (b.fires) w = w.times(1 + r.bookSurvives * b.fires);
   if (t.e1) w = w.times(1.5);
   if (t.e5) w = w.times(2);
-  w = w.times(r.ash * (staffed(s, 'fire') ? 1 + 0.25 * skill(s, 'fire') : 1) * (s.characters.tree.r3 ? 3 : 1));
+  w = w.times(r.ash * (staffed(s, 'fire') ? 1 + 0.25 * skill(s, 'fire') : 1) * (s.characters.tree.r3 ? 3 : 1) * resetAsh(s));
   if (t.e3) w = w.times(1 + 0.05 * Object.keys(s.shelves.owned).length);
   return w;
 }
+/** What each big reset leaves behind for good, and what each banked ember adds. */
+export const resetAsh = (s: GameState) => 1.7 ** s.characters.forgets * 4 ** s.wing.unwrites * 1.3 ** s.shelves.deep;
 export const tierOpen = (s: GameState, tier?: number) => !tier || (tier === 2 ? s.characters.forgets > 0 : s.wing.unwrites > 0);
 export const openEndings = (s: GameState) => ENDINGS.filter(e => tierOpen(s, e.tier));
 export function pickStory(s: GameState): string {
@@ -169,7 +171,7 @@ function finishBook(s: GameState, emit: Emit) {
   if (d.books >= 15 && !d.presses) earn(s, 'silence', emit);
   if (d.books >= 12 && s.shelves.slots.every(x => !x)) earn(s, 'understudy', emit);
   if (d.books >= 5 && s.shelves.slots.filter(x => x && specialOf(x)).length >= 2) earn(s, 'mirror', emit);
-  for (const c of s.wing.open) if (!s.wing.beaten[c] && CURSE[c] && d.books >= CURSE[c].goal) { s.wing.beaten[c] = true; emit({ type: 'curse', id: c }); }
+  for (const c of s.wing.open) if (!s.wing.beaten[c] && CURSE[c] && d.books >= CURSE[c].goal) { s.wing.beaten[c] = true; touch(s); emit({ type: 'curse', id: c }); }
   if (b.presses === 0) earn(s, 'no_hands', emit);
   if (b.litFor === 0 && s.stats.reveal.candle) earn(s, 'dark_chapter', emit);
   if (STAGES.every(st => b.lit[st])) earn(s, 'restless_light', emit);
@@ -225,11 +227,13 @@ function checkLive(s: GameState, emit: Emit) {
  * Move the library forward. Jumps from event to event (book finished, rush over, glow
  * gone), so one long step gives the same result as many short ones.
  */
-export function advance(s: GameState, seconds: number, emit: Emit = quiet) {
-  if (s.phase !== 'writing' || !(seconds > 0)) return;
+export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopAfterFire = false): number {
+  if (s.phase !== 'writing' || !(seconds > 0)) return 0;
   let left = seconds;
   for (let guard = 0; left > 1e-9 && guard < 400000; guard++) {
-    if (autoBurn(s, emit) === 'stopped') { s.stats.bankedAway += left; break; }
+    const fire = autoBurn(s, emit);
+    if (fire === 'stopped') { s.stats.bankedAway += left; left = 0; break; }
+    if (fire && stopAfterFire) return left;
     clerkHires(s, emit);
     const d = s.desk, r = rulesOf(s), q = rates(s);
     let dt = Math.min(left, Math.max(0.25, d.clock * 0.01)); // slow bonuses drift, so steps stay small beside the clock
@@ -275,6 +279,31 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet) {
   }
   checkLive(s, emit);
   reveal(s, emit);
+  return 0;
+}
+/**
+ * Time away. When people are running fires by themselves, hundreds of near-identical libraries
+ * would go by, so play one of each batch for real and credit the rest as copies of it.
+ */
+export function awayWork(s: GameState, seconds: number, emit: Emit = quiet) {
+  let left = seconds;
+  const batch = seconds / 12;
+  while (left > 0 && staffed(s, 'fire') && staffed(s, 'shelves') && s.phase === 'writing') {
+    left = advance(s, left, emit, true);
+    if (left <= 0) return;
+    let ash = ZERO;
+    const from = left;
+    left = advance(s, left, e => { if (e.type === 'autoburn') ash = e.ash; emit(e); }, true);
+    if (left <= 0) return;
+    const length = from - left, times = Math.floor(Math.min(left, batch - length) / length);
+    if (times < 1) continue;
+    const more = ash.times(times), sh = s.shelves;
+    sh.ash = sh.ash.plus(more); sh.eraAsh = sh.eraAsh.plus(more); sh.totalAsh = sh.totalAsh.plus(more); sh.burns += times;
+    s.stats.totalTime += times * length; left -= times * length;
+    peopleWork(s, times * length, emit);
+    emit({ type: 'autoburn', ash: more, times });
+  }
+  if (left > 0) advance(s, left, emit);
 }
 export const OIL_MAX = 900;
 const rateOf = (q: Rates, st: Stage) => q[st];
@@ -386,7 +415,7 @@ export function goAway(s: GameState, real: number, emit: Emit = quiet): AwayRepo
   if (s.shelves.burns === 0) secs = Math.min(secs, FIRST_LIBRARY_AWAY); // the opening is meant to be played
   d.lampOn = false;
   if (s.phase === 'shelving') s.stats.bankedAway += secs;
-  else { s.stats.away = true; try { advance(s, secs, tell); } finally { s.stats.away = false; } }
+  else { s.stats.away = true; try { awayWork(s, secs, tell); } finally { s.stats.away = false; } }
   if (count >= 10) earn(s, 'night_shift', tell);
   return { real, books: count, words: s.desk === d ? d.totalWords.minus(before.words) : s.desk.totalWords, ash: burnt.gt(0) ? burnt : d.ash.minus(before.ash), burnt: burnt.gt(0), oil: s.shelves.oil - before.oil, endings, banked: s.phase === 'shelving' };
 }

@@ -18,7 +18,10 @@ export function simulate(player: Player, skill: Skill, days: number, seed = 7, s
   const { at, minutes } = SCHEDULE[player];
   let clock = 0, now = 0, forgetDay: number | null = null;
   bot.log = (what, big = false) => entries.push({ day: now / 24, play: s.stats.playTime / 60, what, big });
+  const t0 = Date.now(), limit = Number(globalThis.process?.env.LIMIT ?? 600) * 1000;
   for (let day = 0; day < days; day++) for (const h of at) {
+    if (Date.now() - t0 > limit) { days = day; break; }
+    if (globalThis.process?.env.TIMES && h === at[0]) console.log(`day ${day} at ${Date.now() - t0}ms, clock ${s.desk.clock.toFixed(0)} books ${s.desk.books} burns ${s.shelves.burns}`);
     const t = day * 24 + h;
     now = t;
     if (clock) goAway(s, (t - clock) * 3600, bot.emit);

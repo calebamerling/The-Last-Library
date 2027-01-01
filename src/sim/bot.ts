@@ -7,10 +7,10 @@ import { MEMORY_TREE, WING_TREE } from '../content/latertrees';
 import { JOBS } from '../content/people';
 import { assign, bestHire, jobOpen, levelCost, offers, skill, staffed, train } from '../core/people';
 import { authorCost, buyAuthor, buyDeep, buyLater, canBuyLater, clausesOpen, decreeProblem, decreeTarget, endStory, forget, forgetReady, hasLater, lastReady, lecterns, toggleCurse, toggleClause, unwrite, unwriteReady } from '../core/resets';
-import { advance, affordable, bookFill, openEndings, canClose, canHire, canMoveCandle, closeBook, hire, moveCandle, nextMilestone, press, price, rates, thickness, toggleLamp } from '../core/engine';
+import { advance, affordable, awayWork, bookFill, openEndings, canClose, canHire, canMoveCandle, closeBook, hire, moveCandle, nextMilestone, press, price, rates, thickness, toggleLamp } from '../core/engine';
 import { beginLibrary, bindingOpen, burn, buyNode, canBurn, canBuy, editionNeed, keepable, ownedIds, placeEnding, slotCount } from '../core/shelves';
 import { deserialize, serialize } from '../core/save';
-import { rulesOf } from '../core/rules';
+import { rulesOf, touch } from '../core/rules';
 import { BALANCE, HELPERS } from '../core/state';
 import { HELPER_IDS, type GameEvent, type GameState, type ShelfSlot, type Stage } from '../core/types';
 
@@ -170,7 +170,7 @@ export class Bot {
     const guess = Math.round(this.typical);
     if (this.skill === 'careless') { c.fireAt = Math.max(3, guess); return; }
     let top = -1, best = c.fireAt;
-    for (const n of [guess - 6, guess - 3, guess, guess + 2]) { if (n < 2) continue; const t = clone(s); t.characters.fireAt = n; t.stats.away = true; const a = t.shelves.totalAsh; advance(t, 3600); const v = t.shelves.totalAsh.minus(a).plus(t.desk.ash.times(0.5)).log10(); if (v > top) { top = v; best = n; } }
+    for (const n of [guess - 6, guess - 3, guess, guess + 2]) { if (n < 2) continue; const t = clone(s); t.characters.fireAt = n; t.stats.away = true; const a = t.shelves.totalAsh; awayWork(t, 3600); const v = t.shelves.totalAsh.minus(a).plus(t.desk.ash.times(0.5)).log10(); if (v > top) { top = v; best = n; } }
     c.fireAt = best;
   }
   curses() {
@@ -197,7 +197,7 @@ export class Bot {
     for (let t = 0; t < 8; t++) {
       const d = clausesOpen(s).map(c => c.id).sort(() => this.rand() - 0.5).slice(0, 3);
       if (decreeProblem(s, d)) continue;
-      const c = clone(s); c.author.decree = d; const v = evaluate(c, s.shelves.slots, 240, 3600);
+      const c = clone(s); c.author.decree = d; touch(c); const v = evaluate(c, s.shelves.slots, 240, 3600);
       if (v > top) { top = v; best = d; }
     }
     for (const id of [...a.decree]) toggleClause(s, id);
@@ -242,7 +242,7 @@ export class Bot {
     const s = this.s, r = rulesOf(s);
     const can = openEndings(s).filter(e => !s.shelves.owned[e.id] && !s.shelves.pile.includes(e.id) && (s.story.seen[e.id] ?? 0) >= (this.skill === 'careless' ? 3 : 2)).map(e => e.id)
       .filter(id => !(r.fixed && id === 'restless_light') && !(r.manual && (id === 'unfinished' || id === 'would_not_close')) && id !== 'locked_door' && id !== 'no_hands'
-        && !['night_shift', 'borrowed_name', 'second_copy', 'umbrella', 'polite_curse', 'bonfire', 'hungry_atlas'].includes(id) && !(id === 'letter_never_sent' && s.desk.helpers.quill > 0) && !(id === 'borrowed_name') && !(id === 'last_proof' && this.typical < 18)
+        && !['night_shift', 'clockmaker', 'borrowed_name', 'second_copy', 'umbrella', 'polite_curse', 'bonfire', 'hungry_atlas'].includes(id) && !(id === 'letter_never_sent' && s.desk.helpers.quill > 0) && !(id === 'borrowed_name') && !(id === 'last_proof' && this.typical < 18)
         && !(id === 'staff_of_one' && HELPER_IDS.some(h => h !== 'quill' && s.desk.helpers[h] > 0)));
     this.target = can.length ? can[Math.floor(this.rand() * can.length)] : null;
   }
@@ -267,7 +267,7 @@ export class Bot {
 }
 
 export function applyShelf(s: GameState, shelf: Shelf) {
-  s.shelves.slots = Array(slotCount(s)).fill(null);
+  s.shelves.slots = Array(slotCount(s)).fill(null); touch(s);
   shelf.forEach((x, i) => { if (!x) return; placeEnding(s, x.a, i); if (x.b) placeEnding(s, x.b, i); });
 }
 export function randomShelf(own: string[], n: number, bind: boolean, rand: () => number): Shelf {
@@ -297,7 +297,7 @@ export function evaluate(s: GameState, shelf: Shelf, live: number, away: number)
   beginLibrary(c);
   const b = new Bot(c, 'sensible', 3, true);
   b.visit(live);
-  if (away) advance(c, away);
+  if (away) awayWork(c, away);
   if (rulesOf(c).manual && canClose(c)) closeBook(c);
   // finished ash plus a share of the open book, so results aren't lumpy
   return Math.log10(1 + c.shelves.totalAsh.minus(s.shelves.totalAsh).toNumber() + c.desk.ash.toNumber() + (rulesOf(c).manual ? 0 : bookFill(c) * BALANCE.worthGrowth ** c.desk.book.index));

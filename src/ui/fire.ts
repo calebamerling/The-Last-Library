@@ -32,7 +32,7 @@ export function burnPage(page: PageView, opts: { seconds: number; calm: boolean;
 
   return new Promise(done => {
     let t0 = performance.now(), last = t0, over = false;
-    const finish = () => { if (over) return; over = true; stop(); cv.remove(); host.classList.remove('burning'); document.body.classList.remove('ablaze'); window.removeEventListener('pointerdown', finish); window.removeEventListener('keydown', finish); done(); };
+    const finish = () => { if (over) return; over = true; stop(); cv.remove(); host.classList.remove('burning'); document.body.classList.remove('ablaze'); window.removeEventListener('pointerdown', finish); window.removeEventListener('keydown', finish); setTimeout(done, 120); }; // wait, or the key that skips also closes the letter that follows
     setTimeout(() => { window.addEventListener('pointerdown', finish); window.addEventListener('keydown', finish); }, 350);
     const burnFor = opts.seconds * 0.8;
     const frame = (now: number) => {
