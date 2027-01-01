@@ -299,6 +299,13 @@ Small changes made while building, and why.
 - Every third caller wants a title that isn't written yet. Opening a library under it sends them home happy, and they leave ash. They ask for the twelve true titles first.
 - Nobody leaves unless sent away, so nothing can be missed.
 
+### The Town (added later)
+- Opens at the fifth fire, to the left of the Desk (swipe right, or the Town tab). Every finished book pays its own number in lamplight.
+- Six buildings on eight plots: School (letters, words), Paper Mill (pages), Bindery (books), Chandler's (the candle), Fire Station (ash) and Inn (time away). Ten levels each, and they get bigger at 4 and 7.
+- Neighbours help or hinder each other. The story in the first place on the shelf puts a house behind the first plot, and so on, and each story helps one kind of building. So a new shelf makes a new best street.
+- Buildings move only between fires. At a fire the story houses fold flat; when the next library opens they pop up again. The weather follows the kind of story there's most of.
+- Code: `core/town.ts`, `content/town.ts`, `ui/town.ts`, `ui/townart.ts`. The town makes the climb about a quarter faster; the night train (next) gives the time back.
+
 Simulated month (several random seeds; `npm run sim` repeats it):
 
 | | Casual | Active |

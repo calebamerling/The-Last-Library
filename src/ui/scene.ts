@@ -72,9 +72,13 @@ function sky(c: C2, w: number, h: number, r: () => number) {
   const glyphs = ['M0 60 30 0 60 60M12 38H48', 'M0 0 15 60 30 20 45 60 60 0', 'M0 0V60M0 0C50 0 50 28 0 28 60 28 60 60 0 60', 'M55 10C20-15-10 25 10 50 30 70 50 55 55 45', 'M0 0V60L45 0V60'];
   for (let i = 0; i < w * h / 62000; i++) { c.save(); c.translate(r() * w, r() * h); c.rotate(r() - 0.5); const p = glyphs[Math.floor(r() * 5)]; c.stroke(new Path2D(p)); for (const q of p.match(/-?\d+[ -]-?\d+/g) ?? []) { const [a, b] = q.split(/(?<=\d)[ ]|(?<=\d)(?=-)/).map(Number); c.beginPath(); c.arc(a, b || 0, 1.9, 0, 7); c.fill(); } c.restore(); }
 }
+function cobbles(c: C2, w: number, h: number, r: () => number) {
+  c.fillStyle = '#0d0b14'; c.fillRect(0, 0, w, h);
+  for (let y = 0, j = 0; y < h + 20; y += 21, j++) for (let x = j % 2 ? -18 : 0; x < w; x += 37) { const v = 30 + r() * 26; c.fillStyle = `rgb(${v + 8},${v},${v + 12})`; c.beginPath(); c.ellipse(x + 18, y + 10, 16.5 + r() * 1.5, 8.6 + r(), r() * 0.14 - 0.07, 0, 7); c.fill(); c.fillStyle = '#fff1'; c.beginPath(); c.ellipse(x + 16, y + 7, 10, 3, 0, 0, 7); c.fill(); }
+}
 function paintRoom(room: string, w: number, h: number): HTMLCanvasElement {
   const v = document.createElement('canvas'); v.width = w; v.height = h; const c = v.getContext('2d')!, r = mix(room.length * 97 + 11);
-  if (room === 'characters') wallpaper(c, w, h, r); else if (room === 'wing') crypt(c, w, h, r); else if (room === 'author') sky(c, w, h, r);
+  if (room === 'characters') wallpaper(c, w, h, r); else if (room === 'wing') crypt(c, w, h, r); else if (room === 'author') sky(c, w, h, r); else if (room === 'town') cobbles(c, w, h, r);
   else { cases(c, w, h, r, room === 'shelves' ? CLOTH.slice(2) : CLOTH, room === 'shelves' ? '#6a4526' : '#5a3a20'); if (room === 'desk') moon(c, w, h, r); }
   return v;
 }

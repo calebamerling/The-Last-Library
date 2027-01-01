@@ -3,7 +3,7 @@ const svg = (box: string, d: string, cls = '') => `<svg viewBox="${box}" aria-hi
 const c = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 
 /** One emblem for each story, stamped in gilt on its cover. */
-const EMBLEM: Record<string, string> = {
+export const EMBLEM: Record<string, string> = {
   ordinary_fire: 'M24 5c2 9 13 14 13 25a13 13 0 0 1-26 0C11 20 22 15 24 5ZM24 22c1 5 5 7 5 12a5 5 0 0 1-10 0c0-5 4-7 5-12Z',
   insistent_hand: 'M19 27V11a3 3 0 0 1 6 0v11l10 3c3 1 4 3 3 6l-3 11H21L10 30c-1-3 2-5 4-3l5 5M15 8l-4-4M22 5V1M29 8l4-4',
   no_hands: 'M7 23 24 8l17 15M11 20v21h26V20' + c(24, 28, 7),
@@ -46,7 +46,7 @@ const EMBLEM: Record<string, string> = {
   almanac: c(24, 30, 8) + 'M24 18v-5M13 23l-4-4M35 23l4-4M10 33H5M43 33h-5M6 43h36M17 6h14M20 2h8',
   unopened: 'M11 5h24a3 3 0 0 1 3 3v35H11ZM17 5v38M6 15l36 20M6 35l36-20' + c(24, 25, 4),
 };
-const CLOTH = ['#74251b', '#1f4b3e', '#29406a', '#875a1b', '#5b2c57', '#1d515c', '#525a25', '#6b3a1e'];
+export const CLOTH = ['#74251b', '#1f4b3e', '#29406a', '#875a1b', '#5b2c57', '#1d515c', '#525a25', '#6b3a1e'];
 const order = Object.keys(EMBLEM);
 /** A bound book with its emblem. Each edition adds more gilt. */
 export function cover(id: string, edition = 1, cls = ''): string {

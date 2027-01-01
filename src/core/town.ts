@@ -1,6 +1,5 @@
 // The street outside. Finished books go out to be read, and the readers pay in lamplight.
 import { BUILDING, BUILDINGS, HOUSES, NEIGHBOURS, STORY_GAIN } from '../content/town';
-import { placeAt } from '../content/rail';
 import type { Emit } from './engine';
 import { touch } from './rules';
 import type { GameState, Piece } from './types';
@@ -15,8 +14,7 @@ export function townTick(s: GameState, emit: Emit) {
   s.stats.reveal.town = true; s.town.light += TOWN.first; // enough for the first building, so there's something to do straight away
   emit({ type: 'reveal', id: 'town' });
 }
-/** The further into a library a book comes, the more people want to read it. */
-export const lightFor = (s: GameState, books: number) => books * (s.rail.tree.p1 ? 2 : 1);
+/** A book pays its own number in lamplight: the further into a library it comes, the more people want to read it. */
 export function deliver(s: GameState, light: number) {
   if (!townOpen(s) || !(light > 0)) return;
   s.town.light = Math.min(1e300, s.town.light + light); s.town.total = Math.min(1e300, s.town.total + light);
@@ -37,10 +35,8 @@ export function moods(s: GameState, id: string, plot = plotOf(s, id)): Mood[] {
   const out: Mood[] = [];
   for (const p of [plot - 1, plot + 1]) {
     const other = s.town.plots[p], n = other && NEIGHBOURS.find(x => x.of.includes(id as never) && x.of.includes(other as never) && other !== id);
-    if (n) out.push({ gain: n.gain * (n.gain > 0 && s.rail.tree.p2 ? 2 : 1), say: n.say, from: other, story: false });
+    if (n) out.push({ gain: n.gain, say: n.say, from: other, story: false });
   }
-  const land = placeAt(s.rail.trips);
-  if (plot >= 0 && land.suits(id, plot, s.town.plots)) out.push({ gain: land.gain, say: land.say, from: 'land', story: false });
   for (const st of storiesAt(s, plot)) if (HOUSES[st].likes === id) out.push({ gain: STORY_GAIN, say: HOUSES[st].see, from: st, story: true });
   return out;
 }

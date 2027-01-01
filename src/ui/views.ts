@@ -10,6 +10,7 @@ import { fmt, fmtTime } from '../core/num';
 import { MAX_EDITION, bindShare, rulesOf, specialOf, strengthIn, storyStrength } from '../core/rules';
 import { bindingOpen, burnNeed, canBurn, canBuy, keepNeed, keepable, ownedIds, shelved } from '../core/shelves';
 import { titleSection } from './door';
+import { townNews } from './town';
 import { READERS } from '../content/readers';
 import { forgetOmen, shelvesLater } from './rooms';
 import { HELPERS } from '../core/state';
@@ -18,7 +19,7 @@ import { STAGE_ART, cover } from './art';
 import { ICON } from './icons';
 import { esc } from './morph';
 
-export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; test: boolean; speed: number }
+export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; plot: number | null; test: boolean; speed: number }
 const STAGE_NAME: Record<Stage, string> = { letters: 'Letters', words: 'Words', pages: 'Pages', books: 'Books' };
 const LIGHT_TIP: Record<Stage, string> = {
   letters: 'Your presses count for ten', words: 'Vocabulary grows while it burns here', pages: 'Books grow thicker and leave more ash', books: 'Books are finished sooner',
@@ -53,6 +54,7 @@ export function bulkBar(s: GameState, v: View): string {
 }
 export function extras(s: GameState): string {
   const r = rulesOf(s), d = s.desk, out: string[] = [];
+  if (townNews(s)) out.push('<button class="chip act hot" data-act="go:town">The town has unfolded</button>');
   if (d.vocab > 0.5) out.push(`<span class="chip">Vocabulary ×${r.blind ? '▒▒' : ((1 + d.vocab) ** 0.35).toFixed(2)}</span>`);
   if (r.manual) out.push(`<button class="chip act" data-act="close" ${canClose(s) ? '' : 'aria-disabled="true"'}>Close the book: ${fmt(worth(s))} ash at ${fmt(thickness(s), 1)}× length</button>`);
   if (r.lamp) out.push(`<button class="chip act ${d.lampOn ? 'hot' : ''}" data-act="lamp" ${s.shelves.oil > 0 ? '' : 'aria-disabled="true"'}>${d.lampOn ? 'Put the lamp out' : 'Light the lamp'}: ${fmtTime(s.shelves.oil)} of oil${s.shelves.oil >= OIL_MAX ? ', full' : ''}</button>`);

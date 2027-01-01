@@ -33,12 +33,14 @@ import { esc, paint } from './morph';
 import { PageView } from './page';
 import { authorTab, charactersTab, forgetDialog, unwriteDialog, wingTab } from './rooms';
 import { Scene, textures } from './scene';
+import { townTab } from './town';
+import { build, edition, moveBuilding, raise } from '../core/town';
 import { bell, chime, clink, creak, flip, knock, scratch, thump, whoosh } from './sound';
 import { bulkBar, burnBar, burnDialog, extras, nextPanel, rows, shelvesTab, spines, type View } from './views';
 
 const q = new URLSearchParams(location.search), test = q.has('test');
 const file = new SaveFile(localStorage, test ? 'last-library-test' : 'last-library');
-const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, person: null, test, speed: 1 };
+const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, person: null, plot: null, test, speed: 1 };
 let s: GameState = newGame(Date.now()), busy = false, asleep = false, choice: string | null = null;
 
 // ---------- frame ----------
@@ -82,6 +84,7 @@ function onEvent(e: GameEvent) {
   if (e.type === 'knock') { play(knock); news.push(`${readerFor(e.want, s.readers.visit?.who).who} knocked, and is waiting at the door.`); }
   if (e.type === 'returned') { const r = readerFor(e.want, e.who), [a, b] = e.want.split(' '), name = b ? titleText(a, b) : ENDING[a].title; news.push(`“${name}” came back with a note in the margin: “${r.note}”`);
     toast(`“${name}” is back`, `In the margin: “${r.note}”${e.ash.gt(0) ? ` They left ${fmt(e.ash)} ash in an envelope.` : ' It’s a tenth stronger.'}`, b ? 'ending tomed' : 'ending', b ? tome(a, b, 'mini') : cover(a)); play(chime); }
+  if (e.type === 'reveal' && e.id === 'town') { toast('There’s a street outside', 'People have started reading your books by lamplight. Swipe right from the desk, or tap Town, to go and look.', 'clue'); play(creak); news.push('Somebody has propped the front door open. There’s a street out there.'); }
   if (e.type === 'book') landed++;
 }
 let news: string[] = [];
@@ -124,6 +127,8 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   else if (act === 'train' || act === 'meet') { play(chime); fx.sparks(p.x, p.y, 18, '#bfe3a8'); }
   else if (act === 'curse') { play(bell); fx.sparks(p.x, p.y, 26, '#c084f5'); fx.ring(p.x, p.y, '#c084f5', 120); }
   else if (act === 'word' || act === 'swapwords') { const t = document.querySelector('.plinth .tome:not(.none)')?.getBoundingClientRect(); play(thump); if (t) { const m = mid(t); fx.sparks(m.x, m.y, 22, '#ff9d45', 1.1); } else fx.sparks(p.x, p.y, 8, '#ff9d45', 0.6); }
+  else if (act === 'build' || act === 'raise') { play(act === 'build' ? thump : chime); const t = document.querySelector('.plot.sel')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, t.top + t.height * 0.5, 30, '#ffd070', 1.3); fx.dust(mid(t).x, t.bottom, t.width / 2); fx.ring(mid(t).x, mid(t).y, '#ffd98a', t.width * 0.7); } }
+  else if (act === 'plot') play(clink);
   else if (act === 'door') play(creak);
   else if (act === 'seat' || act === 'clause' || act === 'keep') play(clink);
   else if (act === 'begin' || act === 'go' || act === 'read') play(flip);
@@ -135,23 +140,33 @@ function lightRoom() {
   const k = view.tab === 'desk' ? document.querySelector('.sock.on') ?? $('page') : null, r = k?.getBoundingClientRect();
   scene.calm = fx.fx.calm = s.settings.calm; scene.set(view.tab, s.phase === 'shelving'); scene.light(...(r ? [r.left + r.width / 2, r.top + r.height * 0.3] : [innerWidth / 2, innerHeight * 0.24]) as [number, number]);
 }
-let lastTab = '';
+let lastTab = '', street: HTMLElement | null = null;
+/** Stepping outside: start at the library door, and let the street fold or unfold if it has changed. */
+function walkOut() {
+  const el = document.querySelector<HTMLElement>('.street');
+  if (el && el !== street) { street = el; el.scrollLeft = el.scrollWidth - el.clientWidth - Math.max(0, 400 - el.clientWidth / 2); const slide = () => $('room').style.setProperty('--sx', `${Math.round(el.scrollLeft)}px`); el.addEventListener('scroll', slide, { passive: true }); slide(); }
+  const now = edition(s); if (s.town.seen === now) return;
+  const seen = s.town.seen; s.town.seen = now; if (!seen && !s.shelves.slots.some(Boolean)) return;
+  const cls = s.phase === 'shelving' ? 'fold' : 'unfold', r = $('room'); r.classList.remove('fold', 'unfold'); void r.offsetWidth; r.classList.add(cls);
+  for (let i = 0; i < 4; i++) setTimeout(() => play(flip), 150 + i * 190); setTimeout(() => r.classList.remove(cls), 2600);
+}
 function draw() {
   const R = s.stats.reveal;
-  const tabs = [['desk', 'Desk'], ...(R.shelves ? [['shelves', 'Shelves']] : []), ...(R.characters ? [['characters', 'Characters']] : []), ...(R.wing ? [['wing', 'Forbidden Wing']] : []), ...(R.author ? [['author', 'The Author']] : [])];
+  const tabs = [...(R.town ? [['town', 'Town']] : []), ['desk', 'Desk'], ...(R.shelves ? [['shelves', 'Shelves']] : []), ...(R.characters ? [['characters', 'Characters']] : []), ...(R.wing ? [['wing', 'Forbidden Wing']] : []), ...(R.author ? [['author', 'The Author']] : [])];
   paint($('tabs'), tabs.length > 1 ? tabs.map(([id, n]) => `<button data-k="${id}" data-act="go:${id}" ${view.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('') : '');
   const blind = s.phase === 'writing' && rulesOf(s).blind;
   hideNumbers(blind); document.body.classList.toggle('blind', blind);
   document.body.dataset.room = view.tab;
   const desk = view.tab === 'desk';
-  if (lastTab !== view.tab) { lastTab = view.tab; $('desk').hidden = !desk; $('room').hidden = desk; window.scrollTo(0, 0); $('tabs').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); const r = $(desk ? 'desk' : 'room'); r.classList.remove('enter'); void r.offsetWidth; r.classList.add('enter'); setTimeout(() => r.classList.remove('enter'), 900); }
+  if (lastTab !== view.tab) { lastTab = view.tab; $('desk').hidden = !desk; $('room').hidden = desk; window.scrollTo(0, 0); $('room').classList.remove('fold', 'unfold'); $('tabs').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); const r = $(desk ? 'desk' : 'room'); r.classList.remove('enter'); void r.offsetWidth; r.classList.add('enter'); setTimeout(() => r.classList.remove('enter'), 900); }
   document.body.classList.toggle('opening', !R.quill);
   document.body.classList.toggle('dark', !s.desk.candle && !!R.candle && !s.desk.wander);
   if (desk) {
     paint($('door'), doorStrip(s)); paint($('rows'), rows(s, view)); paint($('chips'), extras(s)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s));
     if (landed && s.desk.books) flyBook(lastStory || s.desk.book.story); landed = 0; lastStory = s.desk.book.story;
     $('write').textContent = R.words ? 'Write' : 'Write a letter';
-  } else landed = 0, paint($('room'), (view.tab === 'shelves' ? shelvesTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
+  } else landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
+  if (view.tab === 'town') walkOut();
   paint($('next'), nextPanel(s, view));
   hideNumbers(false); lightRoom();
   if (test) paint($('test'), `<b>Test save</b>${[1, 10, 60, 600].map(x => `<button data-act="speed:${x}" aria-pressed="${view.speed === x}">×${x}</button>`).join('')}<button data-act="skip:1">+1h away</button><button data-act="skip:8">+8h away</button>${['day2', 'day4', 'day10', 'day20', 'day27', 'day30'].map(d => `<button data-act="jump:${d}">${d.replace('day', 'Day ')}</button>`).join('')}<button data-act="fresh">Start over</button>`);
@@ -167,7 +182,7 @@ const acts: Record<string, (a: string, b: string) => void> = {
     else moveCandle(s, d.candle === stage ? null : stage);
   },
   close: () => { closeBook(s, onEvent); }, lamp: () => { toggleLamp(s); },
-  go: tab => { if (tab === 'door') { view.tab = 'desk'; acts.door('', ''); } else if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; } },
+  go: tab => { if (tab === 'door') { view.tab = 'desk'; acts.door('', ''); } else if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; view.plot = null; } },
   pin: (size, id) => { if (s.goals.pins[size] === id) delete s.goals.pins[size]; else s.goals.pins[size] = id; },
   read: id => { view.open = view.open === id ? null : id; },
   pick: id => { view.picked = view.picked === id ? null : id; if (view.picked) { const i = s.shelves.slots.findIndex(x => !x); if (i >= 0 && placeEnding(s, id, i)) view.picked = null; } },
@@ -184,6 +199,12 @@ const acts: Record<string, (a: string, b: string) => void> = {
     if (got === 'right') { show(`<div class="gift">${cover(id, s.shelves.owned[id].edition, 'hero')}</div><h2>“That’s it. That’s the one.”</h2><p>${esc(r.who)} puts “${esc(ENDING[id].title)}” inside a coat and goes back out into the weather.</p><p class="sub">It’ll be back in about ${fmtTime(s.readers.loan!.back - s.stats.totalTime)}. Borrowed books don’t always come back the same.</p><div class="acts"><button class="big" data-act="cancel">Close the door</button></div>`, 'note'); play(chime); }
   },
   sendaway: () => { sendAway(s); closeDlg(); save(); }, towords: () => { closeDlg(); view.tab = 'shelves'; view.person = null; draw(); document.querySelector('.charred')?.scrollIntoView({ block: 'start' }); },
+  plot: i => {
+    const n = Number(i), from = view.plot;
+    if (from !== null && from !== n && moveBuilding(s, from, n)) { view.plot = n; save(); play(thump); }
+    else view.plot = from === n ? null : n;
+  },
+  build: id => { if (view.plot !== null && build(s, id, view.plot)) { save(); window.scrollTo({ top: 0, behavior: calmNow() ? 'auto' : 'smooth' }); } }, raise: id => { if (raise(s, id)) save(); },
   deep: () => { buyDeep(s); }, later: id => { if (buyLater(s, id)) save(); }, author: id => { if (buyAuthor(s, id)) save(); },
   person: id => { view.person = view.person === id ? null : id; if (view.person) $('room').scrollIntoView({ block: 'start' }); }, train: id => { train(s, id); },
   seat: (job, id) => { if (id) assign(s, id, job as Job); else assign(s, s.characters.jobs[job], null); view.person = null; save(); },
@@ -304,6 +325,17 @@ for (const ev of ['pointerup', 'pointercancel', 'blur'] as const) window.addEven
 write.addEventListener('contextmenu', e => e.preventDefault());
 write.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onePress(); } });
 document.addEventListener('keydown', e => { if (e.key === ' ' && e.target === document.body && view.tab === 'desk') { e.preventDefault(); onePress(); } });
+
+// ---------- walking between the desk and the street ----------
+let touch0: { x: number; y: number; t: number; end: boolean } | null = null;
+document.addEventListener('touchstart', e => { const t = e.touches[0]; touch0 = e.touches.length === 1 && t.clientX > 28 && t.clientX < innerWidth - 28 && !dlg.open && !busy ? { x: t.clientX, y: t.clientY, t: performance.now(), end: !!street && street.scrollLeft >= street.scrollWidth - street.clientWidth - 215 } : null; }, { passive: true });
+document.addEventListener('touchend', e => {
+  const a = touch0, t = e.changedTouches[0]; touch0 = null;
+  if (!a || !t || performance.now() - a.t > 700 || Math.abs(t.clientY - a.y) > 50 || (e.target as Element).closest?.('#tabs, #test')) return;
+  const dx = t.clientX - a.x;
+  if (view.tab === 'desk' && dx > 80 && s.stats.reveal.town) { acts.go('town', ''); draw(); }
+  else if (view.tab === 'town' && dx < -80 && a.end) { acts.go('desk', ''); draw(); }
+}, { passive: true });
 
 // ---------- time ----------
 let last = Date.now(), drawn = 0, savedAt = 0;

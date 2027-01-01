@@ -15,8 +15,6 @@ import { ownedWords } from '../core/charred';
 import { canLend, isTitle, lend } from '../core/readers';
 import { build, buildCost, canRaise, levelOf, moveBuilding, raise, spirits, townOpen, unbuilt, upCost } from '../core/town';
 import { BUILDINGS } from '../content/town';
-import { RAIL_TREE } from '../content/rail';
-import { buyStamp, depart, departReady } from '../core/rail';
 import { BALANCE, HELPERS } from '../core/state';
 import { HELPER_IDS, type GameEvent, type GameState, type ShelfSlot, type Stage } from '../core/types';
 
@@ -197,7 +195,6 @@ export class Bot {
   bigReset(): boolean {
     const s = this.s;
     if (lastReady(s)) { endStory(s, this.emit); this.log('LAST PAGE', true); this.target = null; return true; }
-    if (departReady(s)) { const g = depart(s, this.emit); this.log(`DEPART +${g}`, true); this.target = null; this.typical = 8; this.roster = ''; for (const n of [...RAIL_TREE].sort((a, b) => a.cost - b.cost)) if (buyStamp(s, n.id)) this.log(`stamp ${n.id}`); return true; }
     if (unwriteReady(s)) { const g = unwrite(s, this.emit); this.log(`UNWRITE +${g}`, true); this.target = null; this.typical = 8; this.roster = ''; return true; }
     if (forgetReady(s)) { const o = offers(s), g = forget(s, o[0] ?? null, this.emit); this.log(`FORGET +${g} meet ${o[0] ?? '-'}`, true); this.target = null; this.typical = 8; return g !== null; }
     return false;

@@ -94,7 +94,7 @@ function survivingBook(s: GameState): OpenBook | null {
 }
 
 // ---------- the shelf ----------
-export const slotCount = (s: GameState) => 1 + ['s1', 's2', 's4', 's5'].filter(n => s.shelves.tree[n]).length + (s.wing.tree.b2 ? 1 : 0) + (s.rail.tree.p3 ? 1 : 0) + (s.author.tree.margin ?? 0);
+export const slotCount = (s: GameState) => 1 + ['s1', 's2', 's4', 's5'].filter(n => s.shelves.tree[n]).length + (s.wing.tree.b2 ? 1 : 0) + (s.author.tree.margin ?? 0);
 export function fitSlots(s: GameState) {
   touch(s);
   const sh = s.shelves, n = slotCount(s);

@@ -1,7 +1,7 @@
 import { ENDING, ENDINGS } from '../content/endings';
 import { autoBurn, clerkHires, skill, staffed, work as peopleWork } from './people';
 import { readersTick } from './readers';
-import { deliver, lightFor, townTick } from './town';
+import { deliver, townTick } from './town';
 import { N, ZERO, type Num } from './num';
 import { rulesOf, specialOf, touch, type Rules } from './rules';
 import { CURSE } from '../content/curses';
@@ -51,9 +51,6 @@ export function generalBonus(s: GameState, r: Rules): number {
     if (people) g *= (1 + 0.2 * skill(s, 'hiring')) * (1 + r.staffBoost * people);
     if (r.collector) g *= 1 + r.collector * own;
   }
-  if (s.rail.trips) g *= B.tripSpeed ** s.rail.trips;
-  if (s.rail.tree.t1) g *= 4;
-  if (s.rail.tree.t3) g *= 2 ** s.rail.trips;
   if (w.tree.w1) g *= 4;
   if (w.tree.w4) g *= 8;
   if (r.curseFeed) g *= 1 + r.curseFeed * w.open.length;
@@ -145,7 +142,7 @@ export function worth(s: GameState): Num {
   return w;
 }
 /** What each big reset leaves behind for good, and what each banked ember adds. */
-export const resetAsh = (s: GameState) => B.forgetKeeps ** s.characters.forgets * B.unwriteKeeps ** s.wing.unwrites * B.deepAsh ** s.shelves.deep * B.tripKeeps ** s.rail.trips * (s.rail.tree.t2 ? 5 : 1);
+export const resetAsh = (s: GameState) => B.forgetKeeps ** s.characters.forgets * B.unwriteKeeps ** s.wing.unwrites * B.deepAsh ** s.shelves.deep;
 export const tierOpen = (s: GameState, tier?: number) => !tier || (tier === 2 ? s.characters.forgets > 0 : s.wing.unwrites > 0);
 export const openEndings = (s: GameState) => ENDINGS.filter(e => tierOpen(s, e.tier));
 export function pickStory(s: GameState): string {
@@ -185,7 +182,7 @@ function finishBook(s: GameState, emit: Emit) {
   const kinds = HELPER_IDS.filter(h => d.hired[h] > 0).length; // only what you hire counts, or free helpers would make this impossible later
   if (d.books >= 3 && (kinds === 1 || (!kinds && d.kinds === 1))) earn(s, 'staff_of_one', emit);
   if (r.sprintExtends && d.clock < r.sprintFor + d.sprintExtra) d.sprintExtra += r.sprintExtends;
-  deliver(s, lightFor(s, d.books));
+  deliver(s, d.books);
   emit({ type: 'book', story: b.story, worth: w, index: b.index });
   // A book carried through a fire doesn't count towards this library's depth.
   const story = pickStory(s);

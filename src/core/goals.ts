@@ -18,8 +18,6 @@ import { TRUE_TITLES, WORDS } from '../content/words';
 import { HELPERS } from './state';
 import { MAX_LEVEL, buildCost, levelOf, townOpen, unbuilt, upCost } from './town';
 import { BUILDINGS } from '../content/town';
-import { RAIL_TREE } from '../content/rail';
-import { TRIPS_TO_END, departReady, departSigns, railOpen } from './rail';
 import { HELPER_IDS, type GameState } from './types';
 
 export type Size = 'minutes' | 'today' | 'week' | 'long';
@@ -119,10 +117,7 @@ function laterGoals(s: GameState, add: Add) {
     if (to) add('week', `curses-${to}`, to === 1 ? 'Beat a cursed book' : `Beat ${to} cursed books`, `${n} so far`, n / to, 'wing');
     const wn = next(WING_TREE);
     if (wn) add('week', `whisper-${wn.id}`, `Listen for “${wn.title}”`, `${fmt(w.whispers)} of ${wn.cost} whispers`, w.whispers.div(wn.cost).min(1).toNumber(), 'wing');
-    if (railOpen(s)) { const g = departSigns(s), n = g.filter(x => x.have >= x.need).length; add('long', `depart-${s.rail.trips}`, departReady(s) ? 'The night train is in' : 'There’s a platform at the end of the street', `${Math.min(4, n)} of 4 signs`, g.map(x => clamp(x.have / x.need)).sort((x, y) => y - x).slice(0, 4).reduce((x, y) => x + y, 0) / 4, 'town'); }
-    const stamp = RAIL_TREE.filter(n => !s.rail.tree[n.id] && (!n.needs || s.rail.tree[n.needs])).sort((x, y) => x.cost - y.cost)[0];
-    if (stamp && s.rail.trips) add('week', `stamp-${stamp.id}`, `Buy “${stamp.title}”`, `${s.rail.stamps} of ${stamp.cost} stamps`, s.rail.stamps / stamp.cost, 'town');
-    if (!a.ended && s.rail.trips) add('long', 'last', lastReady(s) ? 'There is one page left' : 'The last page', `${s.rail.trips} of ${TRIPS_TO_END} towns behind you`, s.rail.trips / TRIPS_TO_END * 0.9, 'wing');
+    if (!a.ended) add('long', 'last', lastReady(s) ? 'There is one page left' : 'The last page', count3(lastSigns(s)), best3(lastSigns(s)), 'wing');
   }
   if (a.ended) {
     const t = decreeTarget(s);

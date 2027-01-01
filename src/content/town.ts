@@ -41,6 +41,7 @@ export const NEIGHBOURS: { of: [BuildingId, BuildingId]; gain: number; say: stri
   { of: ['chandler', 'station'], gain: -0.15, say: 'They keep putting him out.' },
 ];
 export const STORY_GAIN = 0.3;
+export const STORY_LINE = 'It likes the company';
 /** What each shelved story puts up behind the street, and which building it likes to stand behind. */
 export const HOUSES: Record<string, { likes: BuildingId; see: string }> = {
   ordinary_fire: { likes: 'station', see: 'A plain house with every chimney going' },

@@ -128,9 +128,6 @@ export interface Visit { want: string; shown: string[]; wrong: string[]; wait: n
 export interface Readers { visit: Visit | null; loan: { want: string; back: number; who: number } | null; next: number; helped: number; notes: Record<string, number> }
 /** Plots run from the library door outwards. `seen` is the last time you watched the street fold or unfold. */
 export interface Town { light: number; total: number; plots: (string | null)[]; levels: Record<string, number>; seen: number }
-/** A town you left, kept exactly as it stood. */
-export interface Postcard { place: number; plots: (string | null)[]; levels: Record<string, number>; stories: string[]; title: string[]; burns: number }
-export interface Rail { trips: number; stamps: number; tree: Record<string, boolean>; cards: Postcard[]; eraUnwrites: number }
 export interface GameState {
   version: number;
   phase: 'writing' | 'shelving';
@@ -143,7 +140,6 @@ export interface GameState {
   charred: Charred;
   readers: Readers;
   town: Town;
-  rail: Rail;
   goals: { pins: Record<string, string> };
   story: { seen: Record<string, number>; clues: string[]; readClues: number };
   settings: { sound: boolean; calm: boolean };
