@@ -1,8 +1,13 @@
 // A scripted player. It uses only the actions a person has.
-import { ENDINGS } from '../content/endings';
 import { PAIR_BY_KEY, pairKey } from '../content/pairs';
 import { TREE } from '../content/tree';
-import { advance, bookFill, canClose, canHire, canMoveCandle, closeBook, hire, moveCandle, nextMilestone, press, price, rates, thickness, toggleLamp } from '../core/engine';
+import { CURSES } from '../content/curses';
+import { AUTHOR_TREE } from '../content/author';
+import { MEMORY_TREE, WING_TREE } from '../content/latertrees';
+import { JOBS } from '../content/people';
+import { assign, bestHire, jobOpen, levelCost, offers, skill, staffed, train } from '../core/people';
+import { authorCost, buyAuthor, buyDeep, buyLater, canBuyLater, clausesOpen, decreeProblem, decreeTarget, endStory, forget, forgetReady, hasLater, lastReady, lecterns, toggleCurse, toggleClause, unwrite, unwriteReady } from '../core/resets';
+import { advance, affordable, bookFill, openEndings, canClose, canHire, canMoveCandle, closeBook, hire, moveCandle, nextMilestone, press, price, rates, thickness, toggleLamp } from '../core/engine';
 import { beginLibrary, bindingOpen, burn, buyNode, canBurn, canBuy, editionNeed, keepable, ownedIds, placeEnding, slotCount } from '../core/shelves';
 import { deserialize, serialize } from '../core/save';
 import { rulesOf } from '../core/rules';
@@ -16,12 +21,14 @@ export const rng = (seed: number) => () => { seed = (seed * 1664525 + 1013904223
 
 export class Bot {
   target: string | null = null;
-  lastBurnBook = 0;
+  typical = 8; tries: Record<string, number> = {}; roster = '';
   rand: () => number;
   log: (what: string, big?: boolean) => void = () => {};
   emit = (e: GameEvent) => {
     if (e.type === 'book') this.log('book');
-    else this.log(`${e.type} ${e.id}`, e.type !== 'reveal');
+    else if (e.type === 'autoburn') this.log('autoburn');
+    else if (e.type === 'decree') this.log(`decree ${e.library} +${e.authority}`, true);
+    else this.log(`${e.type} ${e.id}${e.type === 'scene' ? ` ${e.scene}` : ''}`, e.type !== 'reveal');
   };
   constructor(public s: GameState, public skill: Skill, seed = 7, public evaluating = false) { this.rand = rng(seed); }
 
@@ -44,18 +51,21 @@ export class Bot {
     const q = rates(s);
     const useful = q.press.times(3).gt(q.letters.times(0.15)) && d.totalWords.lt(3000);
     const wants = this.target === 'insistent_hand' || (r.pressPush > 0 && !r.still) || r.recruit > 0;
-    if (useful || wants) for (let i = 0; i < dt * 3; i++) press(s, this.emit);
+    if ((useful || wants) && this.target !== 'silence' && !r.noPress) for (let i = 0; i < dt * 3; i++) press(s, this.emit);
     advance(s, dt, this.emit);
     this.candle();
     this.hiring();
     if (r.manual && canClose(s) && (thickness(s) >= 6 || this.wantBurn())) { closeBook(s, this.emit); }
     if (s.shelves.oil > 30 && r.lamp && !d.lampOn) toggleLamp(s);
-    if (!this.evaluating) { this.nodes(); if (canBurn(s) && this.wantBurn()) this.doBurn(); }
+    if (!this.evaluating) {
+      if (this.bigReset()) return;
+      this.nodes(); this.people(); if (canBurn(s) && this.wantBurn()) this.doBurn(); }
   }
 
   candle() {
     const s = this.s, d = s.desk, r = rulesOf(s);
-    if (!s.stats.reveal.candle) return;
+    if (!s.stats.reveal.candle || r.noCandle || (staffed(s, 'lights') && !['restless_light', 'dark_chapter', 'tide_table', 'would_not_close'].includes(this.target ?? ''))) return;
+    if (this.target === 'tide_table' && !r.fixed) { moveCandle(s, d.candle === 'words' ? 'books' : 'words'); return; }
     if (this.target === 'dark_chapter' || (r.dark && !r.fixed) || (r.dark && r.darkGrow)) { if (d.candle) moveCandle(s, null); return; }
     if (this.target === 'would_not_close') { moveCandle(s, 'pages'); return; }
     if (this.target === 'restless_light' && !d.found.includes('restless_light')) {
@@ -72,6 +82,7 @@ export class Bot {
   }
   leave() {
     const s = this.s;
+    if (!this.evaluating && staffed(s, 'fire') && staffed(s, 'shelves')) this.setFire();
     if (canMoveCandle(s) && s.stats.reveal.candle && !rulesOf(s).dark && this.target !== 'dark_chapter' && this.target !== 'faithful_moth') moveCandle(s, this.skill === 'careless' ? 'books' : 'words');
     if (canMoveCandle(s, 'wander')) moveCandle(s, 'books', 'wander');
   }
@@ -79,11 +90,21 @@ export class Bot {
   hiring() {
     const s = this.s, d = s.desk, r = rulesOf(s);
     if (this.target === 'miser' && !d.found.includes('miser') && HELPER_IDS.reduce((n, h) => n + d.helpers[h], 0) >= 20) return;
+    if (['two_clerks', 'last_proof'].includes(this.target ?? '') && !d.found.includes(this.target!)) {
+      for (let i = 0; i < 10; i++) { const low = [...HELPER_IDS].filter(h => this.target !== 'two_clerks' || h === 'quill' || h === 'typesetter').sort((a, b) => d.helpers[a] - d.helpers[b])[0]; if (!hire(s, low, 1, this.emit)) return; }
+      return;
+    }
+    if (d.helpers.quill > 60 && this.skill !== 'careless' && this.target !== 'letter_never_sent') { // late libraries: buy in bulk like a person would
+      for (let i = 0; i < 12; i++) { const id = bestHire(s); if (!id) return; const b = d.helpers[id], n = affordable(s, id); hire(s, id, n >= 10 ? Math.floor(n / 2) : 1, this.emit); if (Math.floor(d.helpers[id] / 10) > Math.floor(b / 10)) this.log(`${id} x${d.helpers[id]}`); }
+      return;
+    }
     for (let i = 0; i < 40; i++) {
       let best: { id: (typeof HELPER_IDS)[number]; score: number } | null = null;
       const q = rates(s);
       for (const id of HELPER_IDS) {
         if (!canHire(s, id)) continue;
+        if (this.target === 'letter_never_sent' && id === 'quill') continue;
+        if (!r.who[id]) continue;
         if (this.target === 'staff_of_one' && id !== 'quill' && !d.found.includes('staff_of_one')) continue;
         if (r.hoard && price(s, id).times(6).gt(d.words)) continue;
         // value in words per second (economy) or in book progress
@@ -110,15 +131,87 @@ export class Bot {
     for (;;) {
       const open = TREE.filter(n => !s.shelves.tree[n.id] && (!n.needs || s.shelves.tree[n.needs]));
       const pick = open.sort((a, b) => a.cost * (this.skill === 'hunter' && a.branch === 'spines' ? 0.4 : 1) - b.cost * (this.skill === 'hunter' && b.branch === 'spines' ? 0.4 : 1))[0];
-      if (!pick || !canBuy(s, pick.id)) return;
+      if (!pick) { while (buyDeep(s)) this.log(`deep ${s.shelves.deep}`); return; }
+      if (!canBuy(s, pick.id)) return;
       buyNode(s, pick.id); this.log(`node ${pick.id}`, true);
     }
+  }
+
+  // ---- people, curses, big resets, decrees ----
+  people() {
+    const s = this.s, c = s.characters;
+    if (!c.forgets) return;
+    for (let i = 0; i < 20; i++) {
+      const node = MEMORY_TREE.filter(n => !hasLater(s, n.id) && (!n.needs || hasLater(s, n.needs))).sort((a, b) => a.cost - b.cost)[0];
+      const who = Object.values(c.jobs).sort((a, b) => c.met[a].level - c.met[b].level)[0], lv = who ? levelCost(c.met[who].level) : Infinity;
+      if (node && node.cost <= lv * 1.5) { if (!canBuyLater(s, node.id)) break; buyLater(s, node.id); this.log(`node ${node.id}`, true); }
+      else if (who && train(s, who)) this.log(`level ${who} ${c.met[who].level}`, true);
+      else break;
+    }
+    for (let i = 0; i < 12; i++) { const n = WING_TREE.filter(x => canBuyLater(s, x.id)).sort((a, b) => a.cost - b.cost)[0]; if (!n) break; buyLater(s, n.id); this.log(`node ${n.id}`, true); }
+    const jobs = JOBS.filter(j => jobOpen(s, j.id)).map(j => j.id), ids = Object.keys(c.met), sig = jobs.join() + ids.join() + this.scenes();
+    if (sig === this.roster) return;
+    this.roster = sig;
+    let best: Record<string, string> = {}, top = -1;
+    for (let t = 0; t < (this.skill === 'careless' ? 1 : 40); t++) {
+      // people with unfinished stories get a seat first, like a curious player would do
+      const order = [...ids].sort((a, b) => (c.met[a].scene >= 4 ? 1 : 0) - (c.met[b].scene >= 4 ? 1 : 0) + (this.rand() - 0.5) * 0.9), seats = [...jobs].sort(() => this.rand() - 0.5);
+      const plan: Record<string, string> = {}; seats.forEach((j, i) => { if (order[i]) plan[j] = order[i]; });
+      const was = c.jobs; c.jobs = plan;
+      const v = jobs.reduce((n, j) => n + Math.log(1 + skill(s, j)), 0) + Object.values(plan).filter(p => c.met[p].scene < 4).length * 0.35;
+      c.jobs = was;
+      if (v > top) { top = v; best = plan; }
+    }
+    for (const [j, id] of Object.entries(best)) if (c.jobs[j] !== id) assign(s, id, j as never);
+  }
+  scenes() { return Object.values(this.s.characters.met).filter(m => m.scene >= 4).length; }
+  setFire() {
+    const s = this.s, c = s.characters;
+    const guess = Math.round(this.typical);
+    if (this.skill === 'careless') { c.fireAt = Math.max(3, guess); return; }
+    let top = -1, best = c.fireAt;
+    for (const n of [guess - 6, guess - 3, guess, guess + 2]) { if (n < 2) continue; const t = clone(s); t.characters.fireAt = n; t.stats.away = true; const a = t.shelves.totalAsh; advance(t, 3600); const v = t.shelves.totalAsh.minus(a).plus(t.desk.ash.times(0.5)).log10(); if (v > top) { top = v; best = n; } }
+    c.fireAt = best;
+  }
+  curses() {
+    const s = this.s;
+    if (!s.wing.unwrites) return;
+    for (const id of [...s.wing.open]) toggleCurse(s, id);
+    const todo = CURSES.filter(c => !s.wing.beaten[c.id] && c.goal <= this.typical + 2 + Math.floor((this.tries[c.id] ?? 0) / 2)).sort((a, b) => (this.tries[a.id] ?? 0) - (this.tries[b.id] ?? 0) || a.goal - b.goal);
+    const pick = this.target ? [] : todo.slice(0, 1);
+    if (!pick.length && this.skill === 'hunter') pick.push(...CURSES.filter(c => s.wing.beaten[c.id] && ['hymnal', 'blind_codex'].includes(c.id)).slice(0, lecterns(s)));
+    for (const c of pick) if (toggleCurse(s, c.id)) this.tries[c.id] = (this.tries[c.id] ?? 0) + 1;
+  }
+  bigReset(): boolean {
+    const s = this.s;
+    if (lastReady(s)) { endStory(s, this.emit); this.log('LAST PAGE', true); this.target = null; return true; }
+    if (unwriteReady(s)) { const g = unwrite(s, this.emit); this.log(`UNWRITE +${g}`, true); this.target = null; this.typical = 8; this.roster = ''; return true; }
+    if (forgetReady(s)) { const o = offers(s), g = forget(s, o[0] ?? null, this.emit); this.log(`FORGET +${g} meet ${o[0] ?? '-'}`, true); this.target = null; this.typical = 8; return g !== null; }
+    return false;
+  }
+  decree() {
+    const s = this.s, a = s.author;
+    if (!a.ended) return;
+    for (let i = 0; i < 30; i++) { const n = AUTHOR_TREE.filter(x => !(x.max && (a.tree[x.id] ?? 0) >= x.max)).sort((x, y) => authorCost(s, x.id) - authorCost(s, y.id))[0]; if (!n || !buyAuthor(s, n.id)) break; this.log(`author ${n.id}`); }
+    let best: string[] = [], top = -1;
+    for (let t = 0; t < 8; t++) {
+      const d = clausesOpen(s).map(c => c.id).sort(() => this.rand() - 0.5).slice(0, 3);
+      if (decreeProblem(s, d)) continue;
+      const c = clone(s); c.author.decree = d; const v = evaluate(c, s.shelves.slots, 240, 3600);
+      if (v > top) { top = v; best = d; }
+    }
+    for (const id of [...a.decree]) toggleClause(s, id);
+    for (const id of best) toggleClause(s, id);
   }
 
   // ---- burning ----
   wantBurn(): boolean {
     const s = this.s, d = s.desk, t = this.target;
     if (d.books < 1 && !rulesOf(s).longBook) return false;
+    if (t === 'clockmaker' && d.clock < 10800 && d.clock > 600) return false;
+    if (t === 'rehearsal' && d.clock < 90) return d.books >= 4;
+    if (s.author.ended && d.books < decreeTarget(s) && d.clock < 3600) return false;
+    if (s.wing.open.some(c => !s.wing.beaten[c] && d.books < CURSES.find(x => x.id === c)!.goal) && d.clock < 2400) return false;
     if (t === 'short_goodbye' && d.clock < 300) return d.books >= 1;
     if (t === 'unfinished') return d.books >= 4 && bookFill(s) >= 0.9;
     if (keepable(s).some(k => k.ok && k.fresh)) return true;
@@ -133,34 +226,39 @@ export class Bot {
     const s = this.s, opts = keepable(s).filter(k => k.ok);
     const pick = opts.find(o => o.id === this.target) ?? opts.sort((a, b) => a.edition - b.edition)[0];
     const res = burn(s, pick?.id ?? null, this.emit);
+    if (res) this.typical = this.typical * 0.6 + res.books * 0.4;
     if (res) this.log(`BURN +${res.ash} keep ${pick?.id ?? '-'}${pick && !pick.fresh ? ` ed${pick.edition}` : ''} after ${res.books} books`, true);
   }
   arrange() {
     const s = this.s;
     this.nodes();
+    if (!this.evaluating) this.chooseTarget();
     const shelf = this.chooseShelf();
     applyShelf(s, shelf);
-    this.chooseTarget();
+    if (!this.evaluating) { this.people(); this.curses(); this.decree(); }
     beginLibrary(s, this.emit);
   }
   chooseTarget() {
     const s = this.s, r = rulesOf(s);
-    const can = ENDINGS.filter(e => !s.shelves.owned[e.id] && !s.shelves.pile.includes(e.id) && (s.story.seen[e.id] ?? 0) >= (this.skill === 'careless' ? 3 : 2)).map(e => e.id)
+    const can = openEndings(s).filter(e => !s.shelves.owned[e.id] && !s.shelves.pile.includes(e.id) && (s.story.seen[e.id] ?? 0) >= (this.skill === 'careless' ? 3 : 2)).map(e => e.id)
       .filter(id => !(r.fixed && id === 'restless_light') && !(r.manual && (id === 'unfinished' || id === 'would_not_close')) && id !== 'locked_door' && id !== 'no_hands'
+        && !['night_shift', 'borrowed_name', 'second_copy', 'umbrella', 'polite_curse', 'bonfire', 'hungry_atlas'].includes(id) && !(id === 'letter_never_sent' && s.desk.helpers.quill > 0) && !(id === 'borrowed_name') && !(id === 'last_proof' && this.typical < 18)
         && !(id === 'staff_of_one' && HELPER_IDS.some(h => h !== 'quill' && s.desk.helpers[h] > 0)));
     this.target = can.length ? can[Math.floor(this.rand() * can.length)] : null;
   }
   chooseShelf(): Shelf {
     const s = this.s, n = slotCount(s), own = ownedIds(s);
     if (this.evaluating) return s.shelves.slots;
+    if (this.target === 'understudy') return [];
+    if (this.target === 'mirror') { const ps = Object.values(PAIR_BY_KEY).filter(p => p.of.every(i => own.includes(i))); const a = ps[0], b = ps.find(p => a && !p.of.some(i => a.of.includes(i))); if (a && b && n > 1) return [{ a: a.of[0], b: a.of[1] }, { a: b.of[0], b: b.of[1] }]; }
     const random = () => randomShelf(own, n, bindingOpen(s), this.rand);
     if (this.skill === 'careless') return random();
-    const tries = this.skill === 'hunter' ? 24 : 6;
+    const tries = this.skill === 'hunter' ? 16 : 5;
     let best: Shelf = s.shelves.slots, score = -1;
     for (let i = 0; i < tries; i++) {
       const shelf = i === 0 ? s.shelves.slots : this.skill === 'hunter' && i % 2 && best.some(Boolean) ? mutate(best, own, n, bindingOpen(s), this.rand) : random();
       // trying a new pair has value of its own
-      const novelty = shelf.some(x => x?.b && PAIR_BY_KEY[pairKey(x.a, x.b)] && !(PAIR_BY_KEY[pairKey(x.a, x.b)].id in s.shelves.pairs)) ? 1.3 : 1;
+      const novelty = shelf.some(x => x?.b && PAIR_BY_KEY[pairKey(x.a, x.b)] && !(PAIR_BY_KEY[pairKey(x.a, x.b)].id in s.shelves.pairs)) ? 1.03 : 1;
       const v = evaluate(s, shelf, this.skill === 'hunter' ? 360 : 240, 7200) * novelty;
       if (v > score) { score = v; best = shelf; }
     }
@@ -202,6 +300,6 @@ export function evaluate(s: GameState, shelf: Shelf, live: number, away: number)
   if (away) advance(c, away);
   if (rulesOf(c).manual && canClose(c)) closeBook(c);
   // finished ash plus a share of the open book, so results aren't lumpy
-  return c.desk.ash.toNumber() + (rulesOf(c).manual ? 0 : bookFill(c) * BALANCE.worthGrowth ** c.desk.book.index);
+  return Math.log10(1 + c.shelves.totalAsh.minus(s.shelves.totalAsh).toNumber() + c.desk.ash.toNumber() + (rulesOf(c).manual ? 0 : bookFill(c) * BALANCE.worthGrowth ** c.desk.book.index));
 }
 export const needFor = editionNeed;

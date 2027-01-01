@@ -2,10 +2,13 @@ import { ENDING } from '../content/endings';
 import { pairKey } from '../content/pairs';
 import { NODE, TREE, type Branch } from '../content/tree';
 import { CLUES } from '../content/clues';
-import { advance, bookFill, earn, pickStory, thickness, type Emit } from './engine';
+import { advance, bookFill, earn, openEndings, pickStory, thickness, type Emit } from './engine';
+import { autoAsh, decreeProblem, judgeDecree } from './resets';
+import { skill, staffed } from './people';
+import { SETS } from '../content/sets';
 import { N, type Num } from './num';
-import { MAX_EDITION, rulesOf, specialOf } from './rules';
-import { BALANCE as B, newDesk } from './state';
+import { MAX_EDITION, rulesOf, setDone, specialOf } from './rules';
+import { BALANCE as B, bookNeed, newDesk } from './state';
 import { HELPER_IDS, type GameState, type OpenBook, type ShelfSlot } from './types';
 
 const quiet: Emit = () => {};
@@ -36,19 +39,30 @@ function burnEndings(s: GameState): string[] {
   return out;
 }
 export interface BurnResult { ash: Num; kept: string | null; books: number }
-export function burn(s: GameState, keep: string | null, emit: Emit = quiet): BurnResult | null {
+export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto = false): BurnResult | null {
   if (!canBurn(s)) return null;
   const options = keepable(s);
   const pick = options.find(o => o.id === keep && o.ok);
-  if (!pick && options.some(o => o.ok)) return null; // a choice is waiting; don't burn past it
-  const sh = s.shelves, d = s.desk, r = rulesOf(s);
+  if (!pick && !auto && options.some(o => o.ok)) return null; // a choice is waiting; don't burn past it
+  const sh = s.shelves, d = s.desk, keptShare = survivorShare(s);
+  const setsBefore = SETS.map(x => setDone(s, x.of));
   for (const id of burnEndings(s)) earn(s, id, emit);
+  if (s.characters.forgets) {
+    sh.streak = d.ash.gt(sh.lastBurn) ? sh.streak + 1 : 1; sh.lastBurn = d.ash;
+    if (sh.streak >= 3) earn(s, 'bonfire', emit);
+    const out = HELPER_IDS.reduce((n, h) => n + Math.floor(d.helpers[h] * survivorShare(s)), 0);
+    if (out >= 60) earn(s, 'inheritance', emit);
+    if (d.clock <= 90 && d.books >= 4) earn(s, 'rehearsal', emit);
+  }
   for (const id of d.found) if (!sh.owned[id] && !sh.pile.includes(id)) sh.pile.push(id);
   if (pick?.fresh) { sh.owned[pick.id] = { edition: 1, at: sh.burns }; sh.pile = sh.pile.filter(i => i !== pick.id); }
   else if (pick) sh.owned[pick.id].edition++;
+  if (s.characters.forgets) SETS.forEach((x, i) => { if (!setsBefore[i] && setDone(s, x.of)) emit({ type: 'set', id: x.id }); });
   const ash = d.ash.floor();
   sh.ash = sh.ash.plus(ash); sh.totalAsh = sh.totalAsh.plus(ash); sh.bestBurn = sh.bestBurn.max(ash);
+  sh.eraAsh = sh.eraAsh.plus(ash);
   sh.burns++;
+  judgeDecree(s, d.books, emit);
   const result = { ash, kept: pick?.id ?? null, books: d.books };
   // What walks out of the fire is decided by the rules you burned with.
   const book = survivingBook(s), vocab = sh.tree.e2 ? d.vocab * 0.25 : 0;
@@ -56,12 +70,15 @@ export function burn(s: GameState, keep: string | null, emit: Emit = quiet): Bur
   s.desk = newDesk(pickStory(s));
   if (book) s.desk.book = book;
   s.desk.vocab = vocab;
-  for (const h of HELPER_IDS) s.desk.helpers[h] = Math.floor(d.helpers[h] * r.survivors + 1e-9);
+  for (const h of HELPER_IDS) s.desk.helpers[h] = Math.floor(d.helpers[h] * keptShare + 1e-9);
+  s.characters.nextHire = 0; s.characters.nextLight = 0;
   s.phase = 'shelving';
   fitSlots(s);
   checkClues(s, emit);
   return result;
 }
+/** Share of each kind of helper that walks out, from the shelf and from whoever runs Shelves. */
+export const survivorShare = (s: GameState) => Math.min(0.9, rulesOf(s).survivors + (staffed(s, 'shelves') ? 0.08 * skill(s, 'shelves') : 0));
 const MAX_FIRES = 10;
 function survivingBook(s: GameState): OpenBook | null {
   const r = rulesOf(s), b = s.desk.book;
@@ -73,7 +90,7 @@ function survivingBook(s: GameState): OpenBook | null {
 }
 
 // ---------- the shelf ----------
-export const slotCount = (s: GameState) => 1 + ['s1', 's2', 's4', 's5'].filter(n => s.shelves.tree[n]).length;
+export const slotCount = (s: GameState) => 1 + ['s1', 's2', 's4', 's5'].filter(n => s.shelves.tree[n]).length + (s.wing.tree.b2 ? 1 : 0) + (s.author.tree.margin ?? 0);
 export function fitSlots(s: GameState) {
   const sh = s.shelves, n = slotCount(s);
   while (sh.slots.length < n) sh.slots.push(null);
@@ -105,6 +122,8 @@ export function takeEnding(s: GameState, id: string): boolean {
 }
 export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
   if (s.phase !== 'shelving') return false;
+  if (s.author.ended && decreeProblem(s, s.author.decree)) return false;
+  autoAsh(s); fitSlots(s);
   const sh = s.shelves, d = s.desk;
   for (const x of sh.slots) {
     if (!x?.b) continue;
@@ -123,6 +142,9 @@ export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
   if (sh.tree.k4) { if (staff.includes('quill')) d.helpers.quill += 10; if (staff.includes('typesetter')) d.helpers.typesetter += 5; }
   if (!r.bookSurvives && d.book.fires) { const st = pickStory(s); d.book = { ...newDesk(st).book }; }
   if (!r.manual && d.book.past) { d.book.thick = Math.max(1, d.book.past); d.book.done = N(0); d.book.need = N(1).div(d.book.thick); d.book.past = 0; }
+  if (r.headstart) { d.books += r.headstart; if (!d.book.fires) d.book.index = r.headstart; }
+  if (!d.book.fires) d.book.need = bookNeed(d.book.index, r.length);
+  if (r.noCandle) { d.candle = null; d.wander = null; }
   d.kinds = HELPER_IDS.filter(h => d.helpers[h] > 0).length;
   s.story.seen[d.book.story] = (s.story.seen[d.book.story] ?? 0) + 1;
   s.phase = 'writing';
@@ -156,16 +178,10 @@ export const branchDone = (s: GameState, b: Branch) => TREE.filter(n => n.branch
 
 // ---------- clues and the next reset ----------
 export function checkClues(s: GameState, emit: Emit = quiet) {
-  for (const c of CLUES) if (!s.story.clues.includes(c.id) && c.when(s)) { s.story.clues.push(c.id); emit({ type: 'clue', id: c.id }); }
+  for (const c of CLUES) if (!s.story.clues.includes(c.id) && c.when(s)) {
+    s.story.clues.push(c.id); emit({ type: 'clue', id: c.id });
+    // Every scrap also gives one stubborn story away.
+    const stuck = openEndings(s).filter(e => !s.shelves.owned[e.id] && !s.shelves.pile.includes(e.id) && (s.story.seen[e.id] ?? 0) < 7)[0];
+    if (stuck && s.characters.forgets) s.story.seen[stuck.id] = 7;
+  }
 }
-/** Forget opens on any three of these five. The reset itself arrives in Stage 2. */
-export function forgetSigns(s: GameState): { text: string; have: number; need: number }[] {
-  return [
-    { text: 'Own 10 endings', have: ownedIds(s).length, need: 10 },
-    { text: 'Find 7 special pairs', have: Object.keys(s.shelves.pairs).length, need: 7 },
-    { text: 'Gather 60,000 ash in all', have: s.shelves.totalAsh.min(60000).toNumber(), need: 60000 },
-    { text: 'Finish one branch of the ash tree', have: Math.max(...(['kindling', 'spines', 'embers'] as Branch[]).map(b => branchDone(s, b))), need: 5 },
-    { text: 'Write a book 500 times its usual length', have: Math.floor(s.stats.longestBook), need: 500 },
-  ];
-}
-export const forgetReady = (s: GameState) => forgetSigns(s).filter(g => g.have >= g.need).length >= 3;

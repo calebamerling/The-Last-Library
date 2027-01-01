@@ -19,8 +19,9 @@ export const HELPERS = {
   binder:     { title: 'Binder', plural: 'Binders', does: 'binding', stage: 'books', cost: 40000, growth: 1.18, out: 0.25 },
 } as const;
 
-export const newBook = (index: number, story: string): OpenBook => ({
-  story, index, need: N(BALANCE.needGrowth).pow(index).times(BALANCE.firstNeed), done: N(0), thick: 1,
+export const bookNeed = (index: number, length = 1) => N(BALANCE.needGrowth).pow(index).times(BALANCE.firstNeed * length);
+export const newBook = (index: number, story: string, length = 1): OpenBook => ({
+  story, index, need: bookNeed(index, length), done: N(0), thick: 1,
   fires: 0, past: 0, presses: 0, litFor: 0, lit: {},
 });
 export const newDesk = (story: string): Desk => ({
@@ -35,10 +36,13 @@ export const newGame = (now = 0): GameState => ({
   desk: newDesk('ordinary_fire'),
   shelves: {
     ash: N(0), totalAsh: N(0), bestBurn: N(0), owned: {}, pile: [], slots: [null], tree: {}, pairs: {}, tried: {}, burns: 0, oil: 0,
+    deep: 0, eraAsh: N(0), eraLongest: 0, streak: 0, lastBurn: N(0),
   },
-  characters: {}, wing: {}, author: {},
+  characters: { forgets: 0, eraForgets: 0, memories: N(0), eraMemories: N(0), tree: {}, met: {}, jobs: {}, plan: ['words', 'books'], fireAt: 12, nextHire: 0, nextLight: 0 },
+  wing: { unwrites: 0, whispers: N(0), tree: {}, open: [], beaten: {} },
+  author: { ended: false, authority: N(0), tree: {}, library: 1, decree: [], best: 0 },
   goals: { pins: {} },
   story: { seen: { ordinary_fire: 1 }, clues: [], readClues: 0 },
   settings: { sound: false, calm: false },
-  stats: { playTime: 0, totalTime: 0, bankedAway: 0, longestBook: 0, booksEver: 0, reveal: {}, lastSeen: now, startedAt: now },
+  stats: { playTime: 0, totalTime: 0, bankedAway: 0, longestBook: 0, booksEver: 0, away: false, reveal: {}, lastSeen: now, startedAt: now },
 });

@@ -47,7 +47,7 @@ describe('what each rule does', () => {
 
 describe('special pairs', () => {
   const pair = (id: string, h = staff) => game([PAIRS.find(p => p.id === id)!.of], h);
-  it('has 11, each from real endings, covering all 12', () => { expect(PAIRS).toHaveLength(11); expect(new Set(PAIRS.flatMap(p => p.of)).size).toBe(12); expect(ENDINGS).toHaveLength(12); });
+  it('has 11, each from real endings, covering all 12', () => { const t1 = ENDINGS.filter(e => !e.tier).map(e => e.id), p1 = PAIRS.filter(p => p.of.every(i => t1.includes(i))); expect(t1).toHaveLength(12); expect(p1).toHaveLength(11); expect(new Set(p1.flatMap(p => p.of)).size).toBe(12); expect(ENDINGS).toHaveLength(30); expect(PAIRS).toHaveLength(30); expect(PAIRS.every(p => p.of.every(i => ENDINGS.some(e => e.id === i)))).toBe(true); });
   it('two_flames', () => { const s = pair('two_flames'); moveCandle(s, 'words'); expect(moveCandle(s, 'books', 'wander')).toBe(true); expect(rates(s).light.books).toBeGreaterThan(2); expect(canMoveCandle(s, 'wander')).toBe(true); });
   it('ghost_writer', () => { const s = pair('ghost_writer'); moveCandle(s, 'books'); advance(s, 25); const b = s.desk.pages; expect(s.desk.still).toBeGreaterThan(20); expect(b.gt(0)).toBe(true); });
   it('the_long_book', () => { const s = pair('the_long_book'); s.desk.clock = 100; s.desk.book.done = N(5); expect(canBurn(s)).toBe(true); burn(s, keepable(s).find(k => k.ok)?.id ?? null); beginLibrary(s); expect(s.desk.book.past).toBeCloseTo(5); expect(s.desk.book.fires).toBe(1); });

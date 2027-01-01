@@ -103,22 +103,34 @@ export interface Shelves {
   tried: Record<string, boolean>;  // every pair bound so far
   burns: number;
   oil: number;
+  deep: number;       // levels of the endless ash upgrade, from the first Forget
+  eraAsh: Num;        // ash since the last Forget
+  eraLongest: number;
+  streak: number; lastBurn: Num;
 }
+export interface Met { level: number; work: number; scene: number; tenure: number }
+export interface Characters {
+  forgets: number; eraForgets: number; memories: Num; eraMemories: Num;
+  tree: Record<string, boolean>; met: Record<string, Met>; jobs: Record<string, string>;
+  plan: Stage[]; fireAt: number; nextHire: number; nextLight: number;
+}
+export interface Wing { unwrites: number; whispers: Num; tree: Record<string, boolean>; open: string[]; beaten: Record<string, boolean> }
+export interface Author { ended: boolean; authority: Num; tree: Record<string, number>; library: number; decree: string[]; best: number }
 export interface GameState {
   version: number;
   phase: 'writing' | 'shelving';
   seed: number;
   desk: Desk;
   shelves: Shelves;
-  characters: Record<string, unknown>;
-  wing: Record<string, unknown>;
-  author: Record<string, unknown>;
+  characters: Characters;
+  wing: Wing;
+  author: Author;
   goals: { pins: Record<string, string> };
   story: { seen: Record<string, number>; clues: string[]; readClues: number };
   settings: { sound: boolean; calm: boolean };
   stats: {
     playTime: number; totalTime: number; bankedAway: number; longestBook: number;
-    booksEver: number; reveal: Record<string, boolean>; lastSeen: number; startedAt: number;
+    booksEver: number; away: boolean; reveal: Record<string, boolean>; lastSeen: number; startedAt: number;
   };
 }
 export type GameEvent =
@@ -126,4 +138,9 @@ export type GameEvent =
   | { type: 'ending'; id: string }
   | { type: 'pair'; id: string }
   | { type: 'clue'; id: string }
-  | { type: 'reveal'; id: string };
+  | { type: 'reveal'; id: string }
+  | { type: 'scene'; id: string; scene: number }
+  | { type: 'curse'; id: string }
+  | { type: 'set'; id: string }
+  | { type: 'decree'; library: number; authority: number }
+  | { type: 'autoburn'; ash: Num };

@@ -8,7 +8,8 @@ import { OIL_MAX, affordable, canClose, canHire, canHireKind, canMoveCandle, hel
 import { nextUp, nudge, secondsToBook, SIZES } from '../core/goals';
 import { fmt, fmtTime } from '../core/num';
 import { MAX_EDITION, rulesOf, specialOf, strengthIn, editionStrength } from '../core/rules';
-import { bindingOpen, burnNeed, canBurn, canBuy, forgetReady, forgetSigns, keepNeed, keepable, ownedIds, shelved } from '../core/shelves';
+import { bindingOpen, burnNeed, canBurn, canBuy, keepNeed, keepable, ownedIds, shelved } from '../core/shelves';
+import { forgetReady, forgetSigns } from '../core/resets';
 import { HELPERS } from '../core/state';
 import { HELPER_IDS, STAGES, type GameState, type HelperId, type Stage } from '../core/types';
 import { ICON } from './icons';

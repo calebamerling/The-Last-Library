@@ -1,5 +1,5 @@
 import { goAway } from '../core/engine';
-import { forgetReady, forgetSigns } from '../core/shelves';
+import { forgetReady, forgetSigns } from '../core/resets';
 import { newGame } from '../core/state';
 import type { GameState } from '../core/types';
 import { Bot, type Skill } from './bot';
@@ -29,12 +29,13 @@ export function simulate(player: Player, skill: Skill, days: number, seed = 7, s
   }
   const marks = entries.map(e => e.play), gaps: Report['gaps'] = [];
   for (let i = 1; i < marks.length; i++) if (marks[i] - marks[i - 1] > 10) gaps.push({ from: marks[i - 1], length: marks[i] - marks[i - 1], day: entries[i].day });
-  const fresh = (e: Entry) => /^(ending|pair|clue|node|first)/.test(e.what);
+  const fresh = (e: Entry) => /^(ending|pair|clue|node|first|scene|curse|set|FORGET|UNWRITE|LAST|BURN.*ed)/.test(e.what);
   const emptyDays = Array.from({ length: days }, (_, d) => d + 1).filter(d => !entries.some(e => fresh(e) && Math.floor(e.day) + 1 === d));
   const fb = entries.find(e => e.what.startsWith('BURN'));
   return { entries, firstBurn: fb ? fb.play : null, forgetDay, gaps, emptyDays, state: s, snaps };
 }
 export function summary(r: Report): string {
   const s = r.state, c = (re: RegExp) => r.entries.filter(e => re.test(e.what)).length;
-  return `first burn ${r.firstBurn?.toFixed(1)}m | forget day ${r.forgetDay?.toFixed(1) ?? '-'} | burns ${s.shelves.burns} | endings ${Object.keys(s.shelves.owned).length} | pairs ${Object.keys(s.shelves.pairs).length} | nodes ${c(/^node/)} | ash ${s.shelves.totalAsh} | dead stretches ${r.gaps.length} | empty days ${r.emptyDays.join(',') || 'none'}\n    signs: ${forgetSigns(s).map(g => `${Math.floor(g.have)}/${g.need}`).join('  ')}`;
+  const when = (re: RegExp) => r.entries.filter(e => re.test(e.what)).map(e => e.day.toFixed(1)).join(' ') || '-';
+  return `FORGET ${when(/^FORGET/)} | UNWRITE ${when(/^UNWRITE/)} | LAST ${when(/^LAST/)} | scenes ${c(/^scene/)} curses ${c(/^curse/)} sets ${c(/^set /)} clues ${s.story.clues.length} decrees ${c(/^decree/)}\n    first burn ${r.firstBurn?.toFixed(1)}m | forget day ${r.forgetDay?.toFixed(1) ?? '-'} | burns ${s.shelves.burns} | endings ${Object.keys(s.shelves.owned).length} | pairs ${Object.keys(s.shelves.pairs).length} | nodes ${c(/^node/)} | ash ${s.shelves.totalAsh} | dead stretches ${r.gaps.length} | empty days ${r.emptyDays.join(',') || 'none'}\n    signs: ${forgetSigns(s).map(g => `${Math.floor(g.have)}/${g.need}`).join('  ')}`;
 }

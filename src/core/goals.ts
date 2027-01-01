@@ -4,7 +4,8 @@ import { BRANCHES, TREE } from '../content/tree';
 import { bookFill, bookTarget, canHireKind, helperShown, nextMilestone, price, rates, canClose, thickness } from './engine';
 import { fmt } from './num';
 import { rulesOf } from './rules';
-import { bindingOpen, branchDone, burnNeed, canBurn, editionNeed, forgetReady, forgetSigns, keepNeed, ownedIds } from './shelves';
+import { bindingOpen, branchDone, burnNeed, canBurn, editionNeed, keepNeed, ownedIds } from './shelves';
+import { forgetReady, forgetSigns } from './resets';
 import { HELPERS } from './state';
 import { HELPER_IDS, type GameState } from './types';
 
