@@ -1,0 +1,171 @@
+import { ENDING } from '../content/endings';
+import { pairKey } from '../content/pairs';
+import { NODE, TREE, type Branch } from '../content/tree';
+import { CLUES } from '../content/clues';
+import { advance, bookFill, earn, pickStory, thickness, type Emit } from './engine';
+import { N, type Num } from './num';
+import { MAX_EDITION, rulesOf, specialOf } from './rules';
+import { BALANCE as B, newDesk } from './state';
+import { HELPER_IDS, type GameState, type OpenBook, type ShelfSlot } from './types';
+
+const quiet: Emit = () => {};
+export const ownedIds = (s: GameState) => Object.keys(s.shelves.owned);
+export const burnNeed = (s: GameState) => (s.shelves.burns === 0 ? B.booksToBurn : rulesOf(s).longBook ? 0 : 1);
+export const canBurn = (s: GameState) => s.phase === 'writing' && s.desk.books >= burnNeed(s) && s.desk.clock > 5;
+
+/** Books a library needs before an ending can gain its next edition. */
+export function editionNeed(s: GameState, id: string): number {
+  const e = s.shelves.owned[id]?.edition ?? 0;
+  return Math.max(1, 6 + e * 4 - (s.shelves.tree.e4 ? 2 : 0));
+}
+/** Books a library needs before a new story can be carried out whole. Smaller fires send it to the Scorched Pile. */
+export const keepNeed = (s: GameState) => B.booksToBurn + Math.floor(ownedIds(s).length * B.keepStep);
+export interface Keepable { id: string; fresh: boolean; edition: number; ok: boolean; need: number }
+/** What this fire could leave you with. New endings first; editions only when there is nothing new. */
+export function keepable(s: GameState): Keepable[] {
+  const fresh = [...new Set([...s.shelves.pile, ...s.desk.found, ...burnEndings(s)])].filter(id => !s.shelves.owned[id] && ENDING[id]);
+  if (fresh.length) { const need = keepNeed(s); return fresh.map(id => ({ id, fresh: true, edition: 1, ok: s.desk.books >= need || (rulesOf(s).longBook && s.desk.book.fires > 0), need })); }
+  return ownedIds(s).filter(id => ENDING[id] && s.shelves.owned[id].edition < MAX_EDITION)
+    .map(id => ({ id, fresh: false, edition: s.shelves.owned[id].edition + 1, need: editionNeed(s, id), ok: s.desk.books >= editionNeed(s, id) }));
+}
+function burnEndings(s: GameState): string[] {
+  const out: string[] = [];
+  if (s.shelves.burns === 0) out.push('ordinary_fire');
+  if (s.desk.clock <= 300 && s.desk.books >= 1) out.push('short_goodbye');
+  if (bookFill(s) >= 0.9 && !rulesOf(s).manual) out.push('unfinished');
+  return out;
+}
+export interface BurnResult { ash: Num; kept: string | null; books: number }
+export function burn(s: GameState, keep: string | null, emit: Emit = quiet): BurnResult | null {
+  if (!canBurn(s)) return null;
+  const options = keepable(s);
+  const pick = options.find(o => o.id === keep && o.ok);
+  if (!pick && options.some(o => o.ok)) return null; // a choice is waiting; don't burn past it
+  const sh = s.shelves, d = s.desk, r = rulesOf(s);
+  for (const id of burnEndings(s)) earn(s, id, emit);
+  for (const id of d.found) if (!sh.owned[id] && !sh.pile.includes(id)) sh.pile.push(id);
+  if (pick?.fresh) { sh.owned[pick.id] = { edition: 1, at: sh.burns }; sh.pile = sh.pile.filter(i => i !== pick.id); }
+  else if (pick) sh.owned[pick.id].edition++;
+  const ash = d.ash.floor();
+  sh.ash = sh.ash.plus(ash); sh.totalAsh = sh.totalAsh.plus(ash); sh.bestBurn = sh.bestBurn.max(ash);
+  sh.burns++;
+  const result = { ash, kept: pick?.id ?? null, books: d.books };
+  // What walks out of the fire is decided by the rules you burned with.
+  const book = survivingBook(s), vocab = sh.tree.e2 ? d.vocab * 0.25 : 0;
+  s.stats.reveal.shelves = true;
+  s.desk = newDesk(pickStory(s));
+  if (book) s.desk.book = book;
+  s.desk.vocab = vocab;
+  for (const h of HELPER_IDS) s.desk.helpers[h] = Math.floor(d.helpers[h] * r.survivors + 1e-9);
+  s.phase = 'shelving';
+  fitSlots(s);
+  checkClues(s, emit);
+  return result;
+}
+const MAX_FIRES = 10;
+function survivingBook(s: GameState): OpenBook | null {
+  const r = rulesOf(s), b = s.desk.book;
+  if (!r.bookSurvives) return null;
+  const k = thickness(s), grew = b.done.div(b.need).toNumber();
+  const fires = Math.min(r.longBook ? MAX_FIRES : 5, b.fires + (!r.longBook || grew >= 1 ? 1 : 0));
+  const fill = Math.min(0.999, bookFill(s));
+  return { ...b, need: N(1), thick: r.manual ? 1 : k, done: r.manual ? N(0) : N(fill * k), past: r.manual ? b.past + grew : 0, fires, presses: 0, litFor: 0, lit: {} };
+}
+
+// ---------- the shelf ----------
+export const slotCount = (s: GameState) => 1 + ['s1', 's2', 's4', 's5'].filter(n => s.shelves.tree[n]).length;
+export function fitSlots(s: GameState) {
+  const sh = s.shelves, n = slotCount(s);
+  while (sh.slots.length < n) sh.slots.push(null);
+  if (sh.slots.length > n) sh.slots = [...sh.slots.filter(Boolean), ...Array(n).fill(null)].slice(0, n) as (ShelfSlot | null)[];
+}
+export const shelved = (s: GameState) => s.shelves.slots.flatMap(x => (x ? [x.a, ...(x.b ? [x.b] : [])] : []));
+/** Binding appears the first time the shelf is full and an ending is left over. */
+export function bindingOpen(s: GameState): boolean {
+  if (s.stats.reveal.binding) return true;
+  if (ownedIds(s).length > slotCount(s)) s.stats.reveal.binding = true;
+  return !!s.stats.reveal.binding;
+}
+export function placeEnding(s: GameState, id: string, slot: number): boolean {
+  const sh = s.shelves;
+  if (s.phase !== 'shelving' || !sh.owned[id] || slot < 0 || slot >= sh.slots.length || shelved(s).includes(id)) return false;
+  const at = sh.slots[slot];
+  if (!at) { sh.slots[slot] = { a: id }; return true; }
+  if (at.b || !bindingOpen(s)) return false; // a bound volume can't be bound again
+  sh.slots[slot] = { a: at.a, b: id };
+  return true;
+}
+export function takeEnding(s: GameState, id: string): boolean {
+  if (s.phase !== 'shelving') return false;
+  const sh = s.shelves, i = sh.slots.findIndex(x => x && (x.a === id || x.b === id));
+  if (i < 0) return false;
+  const x = sh.slots[i]!;
+  sh.slots[i] = x.b ? { a: x.a === id ? x.b : x.a } : null;
+  return true;
+}
+export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
+  if (s.phase !== 'shelving') return false;
+  const sh = s.shelves, d = s.desk;
+  for (const x of sh.slots) {
+    if (!x?.b) continue;
+    sh.tried[pairKey(x.a, x.b)] = true;
+    const sp = specialOf(x);
+    if (sp && !(sp.id in sh.pairs)) { sh.pairs[sp.id] = Object.keys(sh.pairs).length; emit({ type: 'pair', id: sp.id }); }
+  }
+  const r = rulesOf(s);
+  if (sh.tree.k1) { d.words = d.words.plus(100); d.totalWords = d.totalWords.plus(100); }
+  let staff = HELPER_IDS;
+  if (r.oneKind) { // only the best-staffed kind stays; with nobody left, the first hire is a free choice
+    const best = HELPER_IDS.reduce((a, b) => (d.helpers[b] > d.helpers[a] ? b : a));
+    for (const h of HELPER_IDS) if (h !== best) d.helpers[h] = 0;
+    staff = d.helpers[best] > 0 ? [best] : [];
+  }
+  if (sh.tree.k4) { if (staff.includes('quill')) d.helpers.quill += 10; if (staff.includes('typesetter')) d.helpers.typesetter += 5; }
+  if (!r.bookSurvives && d.book.fires) { const st = pickStory(s); d.book = { ...newDesk(st).book }; }
+  if (!r.manual && d.book.past) { d.book.thick = Math.max(1, d.book.past); d.book.done = N(0); d.book.need = N(1).div(d.book.thick); d.book.past = 0; }
+  d.kinds = HELPER_IDS.filter(h => d.helpers[h] > 0).length;
+  s.story.seen[d.book.story] = (s.story.seen[d.book.story] ?? 0) + 1;
+  s.phase = 'writing';
+  checkClues(s, emit);
+  const banked = s.stats.bankedAway;
+  s.stats.bankedAway = 0;
+  if (banked > 0) advance(s, banked, emit);
+  return true;
+}
+
+// ---------- ash tree ----------
+export const canBuy = (s: GameState, id: string) => {
+  const n = NODE[id];
+  return !!n && !s.shelves.tree[id] && (!n.needs || !!s.shelves.tree[n.needs]) && s.shelves.ash.gte(n.cost);
+};
+export function buyNode(s: GameState, id: string): boolean {
+  if (!canBuy(s, id)) return false;
+  s.shelves.ash = s.shelves.ash.minus(NODE[id].cost);
+  s.shelves.tree[id] = true;
+  if (s.phase === 'shelving') fitSlots(s);
+  return true;
+}
+/** Free, but only while the shelf is being arranged. */
+export function refundTree(s: GameState): boolean {
+  if (s.phase !== 'shelving') return false;
+  for (const n of TREE) if (s.shelves.tree[n.id]) { s.shelves.ash = s.shelves.ash.plus(n.cost); delete s.shelves.tree[n.id]; }
+  fitSlots(s);
+  return true;
+}
+export const branchDone = (s: GameState, b: Branch) => TREE.filter(n => n.branch === b && s.shelves.tree[n.id]).length;
+
+// ---------- clues and the next reset ----------
+export function checkClues(s: GameState, emit: Emit = quiet) {
+  for (const c of CLUES) if (!s.story.clues.includes(c.id) && c.when(s)) { s.story.clues.push(c.id); emit({ type: 'clue', id: c.id }); }
+}
+/** Forget opens on any three of these five. The reset itself arrives in Stage 2. */
+export function forgetSigns(s: GameState): { text: string; have: number; need: number }[] {
+  return [
+    { text: 'Own 10 endings', have: ownedIds(s).length, need: 10 },
+    { text: 'Find 7 special pairs', have: Object.keys(s.shelves.pairs).length, need: 7 },
+    { text: 'Gather 60,000 ash in all', have: s.shelves.totalAsh.min(60000).toNumber(), need: 60000 },
+    { text: 'Finish one branch of the ash tree', have: Math.max(...(['kindling', 'spines', 'embers'] as Branch[]).map(b => branchDone(s, b))), need: 5 },
+    { text: 'Write a book 500 times its usual length', have: Math.floor(s.stats.longestBook), need: 500 },
+  ];
+}
+export const forgetReady = (s: GameState) => forgetSigns(s).filter(g => g.have >= g.need).length >= 3;

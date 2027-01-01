@@ -1,0 +1,106 @@
+import type { Num } from './num';
+
+export type Stage = 'letters' | 'words' | 'pages' | 'books';
+export const STAGES: Stage[] = ['letters', 'words', 'pages', 'books'];
+export type HelperId = 'quill' | 'typesetter' | 'scribe' | 'binder';
+export const HELPER_IDS: HelperId[] = ['quill', 'typesetter', 'scribe', 'binder'];
+
+/**
+ * The small reusable pieces every rule is made from. `s` (strength) is applied when
+ * rules are collected, so data never needs to know about editions or binding.
+ */
+export type Piece =
+  | { kind: 'survivors'; share: number }              // share of helpers that leave the fire with you
+  | { kind: 'pressPush'; seconds: number }            // each press adds this much lit-stage work
+  | { kind: 'stillness'; gain: number; delay: number }// helpers speed up after `delay` s without a press
+  | { kind: 'candleFixed' }
+  | { kind: 'candleGrow'; gain: number }              // brighter every minute
+  | { kind: 'candleDim'; factor: number }
+  | { kind: 'afterglow'; seconds: number; gain: number }
+  | { kind: 'darkness'; gain: number; lit: number }
+  | { kind: 'bookSurvives'; gain: number }
+  | { kind: 'sprint'; seconds: number; gain: number; after: number }
+  | { kind: 'manualClose'; gain: number }
+  | { kind: 'hoard'; gain: number }
+  | { kind: 'oneKind'; share: number }
+  | { kind: 'lamp'; perHour: number; gain: number }
+  // new rules that only special pairs bring
+  | { kind: 'secondCandle' }
+  | { kind: 'ghostHand'; perSecond: number }
+  | { kind: 'longBook' }
+  | { kind: 'darkDeepens'; gain: number }
+  | { kind: 'sprintExtends'; seconds: number }
+  | { kind: 'awayFull'; hours: number }
+  | { kind: 'moveBurst'; seconds: number; cooldown: number }
+  | { kind: 'lampStill'; rate: number }
+  | { kind: 'darkPrices'; factor: number }
+  | { kind: 'recruit'; presses: number };
+
+export interface OpenBook {
+  story: string;
+  index: number;      // how deep into the library this book is; sets its length and worth
+  need: Num;          // pages at ordinary thickness
+  done: Num;          // pages written
+  thick: number;      // extra length gathered by the Pages candle, 1 = ordinary
+  fires: number;      // fires survived
+  past: number;       // thickness written in earlier libraries
+  presses: number;
+  litFor: number;     // seconds any candle was lit during this book
+  lit: Partial<Record<Stage, boolean>>;
+}
+
+export interface Desk {
+  clock: number;      // seconds since this library began
+  letters: Num; totalWords: Num; words: Num; pages: Num;
+  books: number; ash: Num;
+  helpers: Record<HelperId, number>;
+  hired: Record<HelperId, number>; // hired in this library, not counting survivors
+  candle: Stage | null;
+  wander: Stage | null;            // second candle, when a rule gives one
+  placed: boolean; placedAtBook: number; candleMoves: number; litClock: number;
+  vocab: number;      // minutes of light on Words
+  glow: Partial<Record<Stage, number>>;
+  sinceBurst: number;
+  presses: number; still: number; recruitCount: number;
+  sprintExtra: number;
+  lampOn: boolean;
+  book: OpenBook;
+  found: string[];    // endings earned in this library
+  kinds: number;
+}
+export interface ShelfSlot { a: string; b?: string }
+export interface Owned { edition: number; at: number }
+export interface Shelves {
+  ash: Num; totalAsh: Num; bestBurn: Num;
+  owned: Record<string, Owned>;
+  pile: string[];
+  slots: (ShelfSlot | null)[];
+  tree: Record<string, boolean>;
+  pairs: Record<string, number>;   // special pairs found -> order
+  tried: Record<string, boolean>;  // every pair bound so far
+  burns: number;
+  oil: number;
+}
+export interface GameState {
+  version: number;
+  phase: 'writing' | 'shelving';
+  seed: number;
+  desk: Desk;
+  shelves: Shelves;
+  characters: Record<string, unknown>;
+  wing: Record<string, unknown>;
+  author: Record<string, unknown>;
+  goals: { pins: Record<string, string> };
+  story: { seen: Record<string, number>; clues: string[]; readClues: number };
+  settings: { sound: boolean; calm: boolean };
+  stats: {
+    playTime: number; totalTime: number; bankedAway: number; longestBook: number;
+    booksEver: number; reveal: Record<string, boolean>; lastSeen: number; startedAt: number;
+  };
+}
+export type GameEvent =
+  | { type: 'book'; story: string; worth: Num; index: number }
+  | { type: 'ending'; id: string }
+  | { type: 'pair'; id: string }
+  | { type: 'clue'; id: string }
+  | { type: 'reveal'; id: string };

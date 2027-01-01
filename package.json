@@ -1,0 +1,27 @@
+{
+  "name": "the-last-library",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "sim": "vite-node src/sim/run.ts",
+    "jumps": "vite-node src/sim/makeJumps.ts",
+    "e2e": "node e2e/play.cjs"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^6.0.3",
+    "@fontsource/im-fell-english": "^6.0.0",
+    "break_infinity.js": "^2.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-node": "^6.0.0",
+    "vitest": "^5.1.2"
+  }
+}
