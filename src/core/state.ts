@@ -5,7 +5,7 @@ export const SAVE_VERSION = 1;
 /** The first book is exactly one page, so each early press is one visible letter. */
 export const BALANCE = {
   lettersPerWord: 5, wordsPerPage: 60,
-  firstNeed: 1, steeper: 1.06, deepGrowth: 2.5, deepSpeed: 1.4, deepAsh: 1.25, forgetAsh: 50, beatAsh: 14, beatBooks: 2, beatDeep: 4, forgetEmbers: 4.2, forgetBooks: 2.7, editions: 10,  forgetKeeps: 1.7, unwriteKeeps: 4,
+  firstNeed: 1, steeper: 1.06, deepGrowth: 2.5, deepSpeed: 1.4, deepAsh: 1.25, forgetAsh: 50, beatAsh: 14, beatBooks: 2, beatDeep: 4, forgetEmbers: 4.2, forgetBooks: 2.7, editions: 10,  forgetKeeps: 1.7, unwriteKeeps: 4, tripKeeps: 12, tripSpeed: 3,
   needGrowth: 3.2,
   worthGrowth: 1.5, baseWorth: 1, thickPower: 0.4, thickLate: 0.06,
   booksToBurn: 5, keepStep: 0.7,
@@ -45,6 +45,8 @@ export const newGame = (now = 0): GameState => ({
   author: { ended: false, authority: N(0), tree: {}, library: 1, decree: [], best: 0 },
   charred: { words: {}, title: [], made: {}, last: [] },
   readers: { visit: null, loan: null, next: 0, helped: 0, notes: {} },
+  town: { light: 0, total: 0, plots: [null, null, null, null, null, null, null, null], levels: {}, seen: 0 },
+  rail: { trips: 0, stamps: 0, tree: {}, cards: [], eraUnwrites: 0 },
   goals: { pins: {} },
   story: { seen: { ordinary_fire: 1 }, clues: [], readClues: 0 },
   settings: { sound: false, calm: false },

@@ -16,6 +16,10 @@ import { ownedWords } from './charred';
 import { canLend, isTitle } from './readers';
 import { TRUE_TITLES, WORDS } from '../content/words';
 import { HELPERS } from './state';
+import { MAX_LEVEL, buildCost, levelOf, townOpen, unbuilt, upCost } from './town';
+import { BUILDINGS } from '../content/town';
+import { RAIL_TREE } from '../content/rail';
+import { TRIPS_TO_END, departReady, departSigns, railOpen } from './rail';
 import { HELPER_IDS, type GameState } from './types';
 
 export type Size = 'minutes' | 'today' | 'week' | 'long';
@@ -54,6 +58,15 @@ export function goals(s: GameState): Goal[] {
   if (sh.burns > 0 && node) add('today', `node-${node.id}`, `Learn “${node.title}”`, `${fmt(sh.ash.plus(d.ash))} of ${fmt(node.cost)} ash, counting this library`, sh.ash.plus(d.ash).div(node.cost).min(1).toNumber(), 'shelves');
   const ed = ownedIds(s).filter(id => ENDING[id] && sh.owned[id].edition < 5).sort((a, b) => editionNeed(s, a) - editionNeed(s, b))[0];
   if (ed && !waiting.length) add('today', `edition-${ed}-${sh.owned[ed].edition}`, `Strengthen “${ENDING[ed].title}”`, `Burn a library of ${editionNeed(s, ed)} books`, (d.books + bookFill(s)) / editionNeed(s, ed), d.books >= editionNeed(s, ed) ? 'burn' : 'desk');
+
+  if (townOpen(s)) {
+    const t = s.town, left = unbuilt(s), built = BUILDINGS.filter(b => !left.includes(b) && levelOf(s, b.id) < MAX_LEVEL);
+    if (left.length) add('today', `build-${6 - left.length}`, left.length === 6 ? 'Put something on the street outside' : 'Build something else in town', `${fmt(t.light)} of ${fmt(buildCost(s))} lamplight`, t.light / buildCost(s), 'town');
+    const up = built.sort((a, b) => upCost(s, a.id) - upCost(s, b.id))[0];
+    if (up) add('today', `raise-${up.id}-${levelOf(s, up.id)}`, `Improve ${up.title.replace('The', 'the')}`, `${fmt(t.light)} of ${fmt(upCost(s, up.id))} lamplight`, t.light / upCost(s, up.id), 'town');
+    const all = BUILDINGS.reduce((n, b) => n + levelOf(s, b.id), 0), to = [6, 12, 24, 40, 60].find(x => x > all);
+    if (to && all) add(to > 24 ? 'long' : 'week', `town-${to}`, 'Help the town grow', `${all} of ${to} building levels`, all / to, 'town');
+  }
 
   // ---- this week
   if (sh.burns > 0) for (const b of BRANCHES) { const n = branchDone(s, b.id); if (n < 5) add('week', `branch-${b.id}`, `Finish the ${b.title} branch`, `${n} of 5`, n / 5, 'shelves'); }
@@ -106,7 +119,10 @@ function laterGoals(s: GameState, add: Add) {
     if (to) add('week', `curses-${to}`, to === 1 ? 'Beat a cursed book' : `Beat ${to} cursed books`, `${n} so far`, n / to, 'wing');
     const wn = next(WING_TREE);
     if (wn) add('week', `whisper-${wn.id}`, `Listen for “${wn.title}”`, `${fmt(w.whispers)} of ${wn.cost} whispers`, w.whispers.div(wn.cost).min(1).toNumber(), 'wing');
-    if (!a.ended) add('long', 'last', lastReady(s) ? 'There is one page left' : 'The last page', count3(lastSigns(s)), best3(lastSigns(s)), 'wing');
+    if (railOpen(s)) { const g = departSigns(s), n = g.filter(x => x.have >= x.need).length; add('long', `depart-${s.rail.trips}`, departReady(s) ? 'The night train is in' : 'There’s a platform at the end of the street', `${Math.min(4, n)} of 4 signs`, g.map(x => clamp(x.have / x.need)).sort((x, y) => y - x).slice(0, 4).reduce((x, y) => x + y, 0) / 4, 'town'); }
+    const stamp = RAIL_TREE.filter(n => !s.rail.tree[n.id] && (!n.needs || s.rail.tree[n.needs])).sort((x, y) => x.cost - y.cost)[0];
+    if (stamp && s.rail.trips) add('week', `stamp-${stamp.id}`, `Buy “${stamp.title}”`, `${s.rail.stamps} of ${stamp.cost} stamps`, s.rail.stamps / stamp.cost, 'town');
+    if (!a.ended && s.rail.trips) add('long', 'last', lastReady(s) ? 'There is one page left' : 'The last page', `${s.rail.trips} of ${TRIPS_TO_END} towns behind you`, s.rail.trips / TRIPS_TO_END * 0.9, 'wing');
   }
   if (a.ended) {
     const t = decreeTarget(s);

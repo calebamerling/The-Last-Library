@@ -13,6 +13,10 @@ import { deserialize, serialize } from '../core/save';
 import { rulesOf, touch } from '../core/rules';
 import { ownedWords } from '../core/charred';
 import { canLend, isTitle, lend } from '../core/readers';
+import { build, buildCost, canRaise, levelOf, moveBuilding, raise, spirits, townOpen, unbuilt, upCost } from '../core/town';
+import { BUILDINGS } from '../content/town';
+import { RAIL_TREE } from '../content/rail';
+import { buyStamp, depart, departReady } from '../core/rail';
 import { BALANCE, HELPERS } from '../core/state';
 import { HELPER_IDS, type GameEvent, type GameState, type ShelfSlot, type Stage } from '../core/types';
 
@@ -65,7 +69,7 @@ export class Bot {
     if (s.shelves.oil > 30 && r.lamp && !d.lampOn) toggleLamp(s);
     if (!this.evaluating) {
       if (this.bigReset()) return;
-      this.nodes(); this.people(); this.reader(); if (canBurn(s) && this.wantBurn()) this.doBurn(); }
+      this.nodes(); this.people(); this.reader(); if (!this.evaluating) this.town(); if (canBurn(s) && this.wantBurn()) this.doBurn(); }
   }
 
   candle() {
@@ -193,6 +197,7 @@ export class Bot {
   bigReset(): boolean {
     const s = this.s;
     if (lastReady(s)) { endStory(s, this.emit); this.log('LAST PAGE', true); this.target = null; return true; }
+    if (departReady(s)) { const g = depart(s, this.emit); this.log(`DEPART +${g}`, true); this.target = null; this.typical = 8; this.roster = ''; for (const n of [...RAIL_TREE].sort((a, b) => a.cost - b.cost)) if (buyStamp(s, n.id)) this.log(`stamp ${n.id}`); return true; }
     if (unwriteReady(s)) { const g = unwrite(s, this.emit); this.log(`UNWRITE +${g}`, true); this.target = null; this.typical = 8; this.roster = ''; return true; }
     if (forgetReady(s)) { const o = offers(s), g = forget(s, o[0] ?? null, this.emit); this.log(`FORGET +${g} meet ${o[0] ?? '-'}`, true); this.target = null; this.typical = 8; return g !== null; }
     return false;
@@ -245,7 +250,7 @@ export class Bot {
     if (!this.evaluating) this.chooseTarget();
     const shelf = this.chooseShelf();
     applyShelf(s, shelf);
-    if (!this.evaluating) { this.title(); this.people(); this.curses(); this.decree(); }
+    if (!this.evaluating) { this.title(); this.town(); this.people(); this.curses(); this.decree(); }
     beginLibrary(s, this.emit);
   }
   /** Two charred words: a reader's request first, then whatever earns best of a few tries. */
@@ -260,6 +265,20 @@ export class Bot {
       const v = evaluate(c, s.shelves.slots, 240, 3600); if (v > top) { top = v; best = t; }
     }
     s.charred.title = best; touch(s);
+  }
+  /** Spend lamplight on whatever is cheapest, and between fires try a few swaps. */
+  town() {
+    const s = this.s;
+    if (!townOpen(s) || globalThis.process?.env.NOTOWN) return;
+    for (let i = 0; i < 20; i++) {
+      const up = BUILDINGS.filter(b => canRaise(s, b.id)).sort((a, b) => upCost(s, a.id) - upCost(s, b.id))[0], left = unbuilt(s), free = s.town.plots.indexOf(null);
+      if (left.length && free >= 0 && s.town.light >= buildCost(s)) { const b = left[Math.floor(this.rand() * left.length)]; build(s, b.id, free); this.log(`town builds ${b.id}`); }
+      else if (up && (!left.length || upCost(s, up.id) < buildCost(s))) { raise(s, up.id); this.log(`town raises ${up.id} to ${levelOf(s, up.id)}`); }
+      else break;
+    }
+    if (s.phase !== 'shelving' || this.skill === 'careless') return;
+    const joy = () => BUILDINGS.reduce((n, b) => n + (levelOf(s, b.id) ? spirits(s, b.id) : 0), 0);
+    for (let i = 0; i < 6; i++) { const a = Math.floor(this.rand() * 8), b = Math.floor(this.rand() * 8), was = joy(); if (moveBuilding(s, a, b) && joy() < was) { if (!moveBuilding(s, b, a)) moveBuilding(s, a, b); } }
   }
   reader() {
     const s = this.s, v = s.readers.visit;

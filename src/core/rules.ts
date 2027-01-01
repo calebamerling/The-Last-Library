@@ -4,6 +4,7 @@ import { SETS } from '../content/sets';
 import { CLAUSE, AUTHOR_TREE } from '../content/author';
 import { PAIR_BY_KEY, pairKey, type SpecialPair } from '../content/pairs';
 import { titleVoices } from '../content/words';
+import { townPieces } from './town';
 import type { GameState, HelperId, Piece, ShelfSlot } from './types';
 
 export const MAX_EDITION = 5;
@@ -113,6 +114,7 @@ function* otherPieces(s: GameState): Generator<Piece> {
   if (s.characters.forgets) for (const st of SETS) if (setDone(s, st.of)) yield* st.prize;
   const [a, b] = s.charred.title;
   if (a && b) for (const v of titleVoices(a, b, s.charred.words)) yield* v.pieces;
+  yield* townPieces(s);
   if (s.author.ended) {
     for (const id of s.author.decree) yield* CLAUSE[id]?.pieces ?? [];
     for (const n of AUTHOR_TREE) { const lv = s.author.tree[n.id] ?? 0; if (lv) yield* n.pieces(lv); }

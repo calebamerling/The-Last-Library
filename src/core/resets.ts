@@ -10,12 +10,13 @@ import { N, type Num } from './num';
 import { offers, scenesSeen } from './people';
 import { setDone, touch } from './rules';
 import { branchDone, buyNode, canBuy, checkClues, fitSlots } from './shelves';
+import { TRIPS_TO_END } from './rail';
 import { BALANCE as B, newDesk } from './state';
 import type { GameState } from './types';
 
 const quiet: Emit = () => {};
 export interface Sign { text: string; have: number; need: number }
-const met = (g: Sign[]) => g.filter(x => x.have >= x.need).length;
+export const met = (g: Sign[]) => g.filter(x => x.have >= x.need).length;
 /** Capped at the goal, exactly: converting back from big numbers can land a hair under it and never count as done. */
 const num = (n: Num, cap: number) => (n.gte(N(cap).times(1 - 1e-9)) ? cap : n.toNumber());
 const short = (n: number) => (n >= 1e15 ? n.toExponential(0).replace('+', '') : n.toLocaleString('en'));
@@ -103,8 +104,8 @@ export function buyLater(s: GameState, id: string): boolean {
 // ---------- unwrite ----------
 export const setsDone = (s: GameState) => SETS.filter(x => setDone(s, x.of)).length;
 export function unwriteSigns(s: GameState): Sign[] {
-  const u = s.wing.unwrites, c = s.characters;
-  const scenes = Math.min(38, 10 + 13 * u), mem = Math.round(70 * 2.2 ** u), eds = Object.values(s.shelves.owned).reduce((n, o) => n + o.edition, 0), ends = Math.min(150, 35 + 45 * u), sets = Math.min(8, 3 + 3 * u), f = 4 + u;
+  const u = s.wing.unwrites, c = s.characters, here = s.rail.trips ? Math.min(1, s.rail.eraUnwrites) : u;
+  const scenes = Math.min(38, 10 + 13 * u), mem = Math.round(70 * 2.2 ** here), eds = Object.values(s.shelves.owned).reduce((n, o) => n + o.edition, 0), ends = Math.min(150, 35 + 45 * u), sets = Math.min(8, 3 + 3 * u), f = 4 + here;
   return [
     { text: `Forget ${f} times`, have: c.eraForgets, need: f },
     { text: `See ${scenes} moments in your people’s stories`, have: scenesSeen(s), need: scenes },
@@ -118,11 +119,20 @@ export const whisperGain = (s: GameState) => Math.max(3, Math.floor((s.character
 export function unwrite(s: GameState, emit: Emit = quiet): number | null {
   if (!unwriteReady(s) || s.author.ended) return null;
   const w = s.wing, gain = whisperGain(s);
-  w.whispers = w.whispers.plus(gain); w.unwrites++; w.open = [];
+  w.whispers = w.whispers.plus(gain); w.unwrites++; s.rail.eraUnwrites++; w.open = [];
   clearCharacters(s);
   s.stats.reveal.wing = true;
   checkClues(s, emit);
   return gain;
+}
+/** What the night train leaves on the platform: everything an Unwrite does, and the whispers as well. */
+export function clearWing(s: GameState) {
+  const w = s.wing, j = s.rail.tree, ink = j.j3 ? pickBranch(w.tree, 'w') : {};
+  w.tree = j.j1 ? { v1: true, v3: true } : {}; // just long enough for the two branches to be packed
+  clearCharacters(s);
+  w.tree = ink;
+  w.whispers = N(0); w.open = [];
+  fitSlots(s);
 }
 function clearCharacters(s: GameState) {
   const c = s.characters, w = s.wing, keep = { ...(w.tree.v1 ? pickBranch(c.tree, 'm') : {}), ...(w.tree.v3 ? pickBranch(c.tree, 'r') : {}) };
@@ -149,6 +159,7 @@ export function toggleCurse(s: GameState, id: string): boolean {
 export const beatenCount = (s: GameState) => Object.keys(s.wing.beaten).length;
 export function lastSigns(s: GameState): Sign[] {
   return [
+    { text: `Leave ${TRIPS_TO_END} towns behind`, have: s.rail.trips, need: TRIPS_TO_END },
     { text: 'Unwrite 3 times', have: s.wing.unwrites, need: 3 },
     { text: 'Beat all ten cursed books', have: beatenCount(s), need: 10 },
     { text: 'Hear nine people’s stories to the end', have: Object.values(s.characters.met).filter(m => m.scene >= 4).length, need: 9 },
@@ -156,7 +167,7 @@ export function lastSigns(s: GameState): Sign[] {
     { text: 'Find 15 scraps', have: s.story.clues.length, need: 15 },
   ];
 }
-export const lastReady = (s: GameState) => s.wing.unwrites > 0 && !s.author.ended && met(lastSigns(s)) >= 3;
+export const lastReady = (s: GameState) => s.wing.unwrites > 0 && !s.author.ended && s.rail.trips >= TRIPS_TO_END && met(lastSigns(s)) >= 4;
 /** The story ends, and the library becomes yours to write. */
 export function endStory(s: GameState, emit: Emit = quiet): boolean {
   if (!lastReady(s)) return false;
