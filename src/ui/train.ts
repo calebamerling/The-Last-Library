@@ -7,6 +7,7 @@ import { highTide, groundSpeed } from '../core/engine';
 import { fmt, fmtTime } from '../core/num';
 import { CAT_WARMTH, blankCopy, canHalf, canTempt, catSlot, duo, duos, fireproofBooks, has, helpfulBooks, nextDoorShare, nextDoorWait, phoenixStrength, rises, runawayRoom, seatChoices, seatOpen, seated, smallBooks, RUN_EVERY, type Seat } from '../core/powers';
 import { LAMPS, departReady, departSigns, lampsLit, offer, place, placeTitle } from '../core/rail';
+import { rulesOf } from '../core/rules';
 import type { GameState } from '../core/types';
 import { cover } from './art';
 import { esc } from './morph';
@@ -27,7 +28,7 @@ export function platformPanel(s: GameState): string {
 }
 export function ticketDialog(s: GameState, pick: string | null): string {
   const to = placeAt(s.rail.trips + 1), three = offer(s);
-  return `<h2>To ${low(to.title)}</h2><p>This street stays here, and somebody will look after it. The ash, the memories, the whispers and everything you bought with them stay too. Your stories, editions, pairs, charred words and people come with you.</p>
+  return `<h2>To ${low(to.title)}</h2><p>This street stays here, and somebody will look after it. ${s.author.ended ? 'The ash, and what you bought with it, stays too.' : 'The ash, the memories, the whispers and everything you bought with them stay too.'} Your stories, editions, pairs, charred words and people come with you.</p>
   ${three.length ? `<p class="sub">Three tickets. Each one teaches you something for good.</p><div class="tickets">${three.map(id => { const p = POWER[id], with_ = DUOS.filter(d => d.of.includes(p.id) && d.of.some(o => o !== p.id && s.rail.powers.includes(o))); return `<button class="ticket" data-k="${id}" data-act="ticket:${id}" aria-pressed="${pick === id}" style="--hue:${p.hue}"><span class="pic">${powerArt(id)}</span><span class="txt"><b>${esc(p.title)}</b><span>${esc(p.rule)}</span><em>${esc(p.tale)}</em>${with_.map(d => `<small>With ${esc(POWER[d.of.find(o => o !== p.id)!].title)}: ${esc(d.rule)}</small>`).join('')}</span></button>`; }).join('')}</div>` : '<p class="sub">You’ve learned everything the train knows. It still likes the company.</p>'}
   <div class="acts"><button class="link" data-act="cancel">Not yet</button><button class="big" data-act="depart" ${off(!!three.length && !pick)}>Board the train</button></div>`;
 }
@@ -79,11 +80,11 @@ export const catNap = (s: GameState, slot: number) => (catSlot(s) === slot || (d
 
 // ---------- on the desk ----------
 export function deskNews(s: GameState): string[] {
-  const d = s.desk, out: string[] = [], p = place(s).id, c = d.clock % 360;
+  const d = s.desk, out: string[] = [], p = place(s).id, c = d.clock % 360, by = (x: number) => (rulesOf(s).blind ? '▒▒' : x.toFixed(2));
   if (s.phase !== 'writing') return out;
   if (p === 'harbour') out.push(highTide(d.clock) ? `<span data-k="tide" class="chip tide in">High tide for ${fmtTime(360 - c)}. Everyone’s faster.</span>` : `<span data-k="tide" class="chip tide">The tide’s in again in ${fmtTime(240 - c)}</span>`);
-  if (p === 'hill' && d.book.index >= 8) out.push(`<span data-k="view" class="chip">The view: this book’s worth ×${(1.08 ** Math.min(60, d.book.index - 7)).toFixed(2)}</span>`);
-  if (p === 'woods') out.push(`<span data-k="grown" class="chip">The library’s grown, and everyone’s ×${groundSpeed(s).toFixed(2)}</span>`);
+  if (p === 'hill' && d.book.index >= 8) out.push(`<span data-k="view" class="chip">The view: this book’s worth ×${by(1.08 ** Math.min(60, d.book.index - 7))}</span>`);
+  if (p === 'woods') out.push(`<span data-k="grown" class="chip">The library’s grown, and everyone’s ×${by(groundSpeed(s))}</span>`);
   if (d.second && has(s, 'two_desks')) out.push(`<span data-k="two" class="chip two">Second desk: ${esc(ENDING[d.second.story]?.title ?? 'a story')}${bar(d.second.done.div(d.second.need).toNumber())}</span>`);
   if (canHalf(s)) out.push('<button data-k="half" class="chip act hot" data-act="half">Burn half the library</button>');
   const i = catSlot(s); if (i >= 0) out.push(canTempt(s) ? `<button data-k="cat" class="chip act catchip" data-act="tempt">${cat()}<span>${esc(catSays(s))}<small>Put a book down somewhere else, casually</small></span></button>` : `<span data-k="nap" class="chip catchip">${cat()}<span>${esc(catSays(s))}</span></span>`);

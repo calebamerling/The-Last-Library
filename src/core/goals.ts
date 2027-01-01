@@ -1,7 +1,7 @@
 import { ENDING } from '../content/endings';
 import { PAIRS } from '../content/pairs';
 import { BRANCHES, TREE } from '../content/tree';
-import { bookFill, openEndings, tierOpen, bookTarget, canHireKind, helperShown, nextMilestone, price, rates, canClose, thickness } from './engine';
+import { bookFill, openEndings, tierOpen, bookTarget, canHireKind, helperShown, nextMilestone, price, rates, canClose, thickness, written } from './engine';
 import { fmt } from './num';
 import { rulesOf } from './rules';
 import { bindingOpen, branchDone, burnNeed, canBurn, editionNeed, keepNeed, ownedIds } from './shelves';
@@ -115,7 +115,7 @@ function laterGoals(s: GameState, add: Add) {
   if (!a.ended && (c.forgets > 1 || w.unwrites)) add('long', 'unwrite', unwriteReady(s) ? 'A door has appeared' : 'There’s a door that wasn’t here before', count3(unwriteSigns(s)), best3(unwriteSigns(s)), 'characters');
   if (w.unwrites) {
     const open = CURSES.find(x => w.open.includes(x.id) && !w.beaten[x.id]);
-    if (open) add('today', `curse-${open.id}`, `Beat “${open.title}”`, `${d.books} of ${open.goal} books`, (d.books + bookFill(s)) / open.goal, d.books >= open.goal ? 'burn' : 'desk');
+    if (open) add('today', `curse-${open.id}`, `Beat “${open.title}”`, `${written(s)} of ${open.goal} books`, (written(s) + bookFill(s)) / open.goal, written(s) >= open.goal ? 'burn' : 'desk');
     const n = beatenCount(s), to = [1, 3, 5, 8, 10].find(t => t > n);
     if (to) add('week', `curses-${to}`, to === 1 ? 'Beat a cursed book' : `Beat ${to} cursed books`, `${n} so far`, n / to, 'wing');
     const wn = next(WING_TREE);
@@ -124,7 +124,7 @@ function laterGoals(s: GameState, add: Add) {
   }
   if (a.ended) {
     const t = decreeTarget(s);
-    add('today', `library-${a.library}`, `Write library ${a.library}`, `${d.books} of ${t} books`, (d.books + bookFill(s)) / t, d.books >= t ? 'burn' : 'desk');
+    add('today', `library-${a.library}`, `Write library ${a.library}`, `${written(s)} of ${t} books`, (written(s) + bookFill(s)) / t, written(s) >= t ? 'burn' : 'desk');
     const up = AUTHOR_TREE.filter(n => !n.max || (a.tree[n.id] ?? 0) < n.max).sort((x, y) => authorCost(s, x.id) - authorCost(s, y.id))[0];
     add('today', `author-${up.id}-${a.tree[up.id] ?? 0}`, `Claim “${up.title}”`, `${fmt(a.authority)} of ${fmt(authorCost(s, up.id))} Authority`, a.authority.div(authorCost(s, up.id)).min(1).toNumber(), 'author');
     const five = Math.floor(a.library / 5) * 5 + 5, far = a.library < 25 ? 25 : Math.floor(a.library / 50) * 50 + 50;
@@ -143,7 +143,7 @@ export function endingProgress(s: GameState, id: string): number {
     case 'dark_chapter': return b.litFor ? 0 : bookFill(s);
     case 'unfinished': return bookFill(s) / 0.9;
     case 'would_not_close': return (b.thick - 1) / 2.8;
-    case 'staff_of_one': return HELPER_IDS.filter(h => d.hired[h] > 0).length <= 1 ? d.books / 3 : 0;
+    case 'staff_of_one': return HELPER_IDS.filter(h => d.hired[h] > 0).length <= 1 ? written(s) / 3 : 0;
     case 'miser': return d.words.div(price(s, HELPER_IDS.find(h => helperShown(s, h)) ?? 'quill')).div(10).min(1).toNumber();
     default: return 0;
   }

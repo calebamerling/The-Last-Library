@@ -168,6 +168,18 @@ export function earn(s: GameState, id: string, emit: Emit) {
   s.desk.found.push(id);
   emit({ type: 'ending', id });
 }
+/** Books written in this library. Ones that came through the last fire don't count towards curses, endings or decrees. */
+export const written = (s: GameState) => s.desk.books - s.desk.kept;
+function milestones(s: GameState, emit: Emit) {
+  const d = s.desk, n = written(s);
+  if (n >= 8 && !d.hired.quill) earn(s, 'letter_never_sent', emit);
+  if (n >= 5 && Object.keys(s.characters.jobs).length >= 3) earn(s, 'borrowed_name', emit);
+  if (n >= 10 && s.wing.open.length) earn(s, 'polite_curse', emit);
+  if (n >= 15 && !d.presses) earn(s, 'silence', emit);
+  if (n >= 12 && s.shelves.slots.every(x => !x)) earn(s, 'understudy', emit);
+  if (n >= 5 && s.shelves.slots.filter(x => x && specialOf(x)).length >= 2) earn(s, 'mirror', emit);
+  for (const c of s.wing.open) if (!s.wing.beaten[c] && CURSE[c] && n >= CURSE[c].goal) { s.wing.beaten[c] = true; touch(s); emit({ type: 'curse', id: c }); }
+}
 function finishBook(s: GameState, emit: Emit) {
   const d = s.desk, b = d.book, r = rulesOf(s), w = worth(s), k = thickness(s);
   const spill = r.manual ? ZERO : b.done.minus(bookTarget(s)).max(0);
@@ -175,20 +187,14 @@ function finishBook(s: GameState, emit: Emit) {
   d.books++; s.stats.booksEver++;
   s.stats.longestBook = Math.max(s.stats.longestBook, k); s.shelves.eraBooks = Math.max(s.shelves.eraBooks, d.books); s.shelves.eraLongest = Math.min(1e300, Math.max(s.shelves.eraLongest, k));
   if (k >= 5000) earn(s, 'hungry_atlas', emit);
-  if (d.books >= 8 && !d.hired.quill) earn(s, 'letter_never_sent', emit);
-  if (d.books >= 5 && Object.keys(s.characters.jobs).length >= 3) earn(s, 'borrowed_name', emit);
-  if (d.books >= 10 && s.wing.open.length) earn(s, 'polite_curse', emit);
-  if (d.books >= 15 && !d.presses) earn(s, 'silence', emit);
-  if (d.books >= 12 && s.shelves.slots.every(x => !x)) earn(s, 'understudy', emit);
-  if (d.books >= 5 && s.shelves.slots.filter(x => x && specialOf(x)).length >= 2) earn(s, 'mirror', emit);
-  for (const c of s.wing.open) if (!s.wing.beaten[c] && CURSE[c] && d.books >= CURSE[c].goal) { s.wing.beaten[c] = true; touch(s); emit({ type: 'curse', id: c }); }
+  milestones(s, emit);
   if (b.presses === 0) earn(s, 'no_hands', emit);
   if (b.litFor === 0 && s.stats.reveal.candle) earn(s, 'dark_chapter', emit);
   if (STAGES.every(st => b.lit[st])) earn(s, 'restless_light', emit);
   if (k >= 3.8) earn(s, 'would_not_close', emit);
   if (d.placed && d.candleMoves === 0 && d.books - d.placedAtBook >= 3) earn(s, 'faithful_moth', emit);
   const kinds = HELPER_IDS.filter(h => d.hired[h] > 0).length; // only what you hire counts, or free helpers would make this impossible later
-  if (d.books >= 3 && (kinds === 1 || (!kinds && d.kinds === 1))) earn(s, 'staff_of_one', emit);
+  if (written(s) >= 3 && (kinds === 1 || (!kinds && d.kinds === 1))) earn(s, 'staff_of_one', emit);
   if (r.sprintExtends && d.clock < r.sprintFor + d.sprintExtra) d.sprintExtra += r.sprintExtends;
   deliver(s, d.books); slowPay(s, w); bookLetsOut(s, b.story, emit);
   emit({ type: 'book', story: b.story, worth: w, index: b.index });
@@ -205,7 +211,7 @@ function finishBook(s: GameState, emit: Emit) {
 function finishSecond(s: GameState, emit: Emit) {
   const d = s.desk, b = d.second!, w = worth(s, b, 1), spill = b.done.minus(b.need).max(0);
   d.ash = d.ash.plus(w); d.books++; d.side++; s.stats.booksEver++; s.shelves.eraBooks = Math.max(s.shelves.eraBooks, d.books);
-  deliver(s, d.books); slowPay(s, w); bookLetsOut(s, b.story, emit);
+  milestones(s, emit); deliver(s, d.books); slowPay(s, w); bookLetsOut(s, b.story, emit);
   emit({ type: 'book', story: b.story, worth: w, index: b.index });
   const story = pickStory(s); s.story.seen[story] = (s.story.seen[story] ?? 0) + 1;
   d.second = newBook(b.index + 1, story, rulesOf(s).length); d.second.done = spill;
@@ -252,6 +258,7 @@ function checkLive(s: GameState, emit: Emit) {
  */
 export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopAfterFire = false): number {
   if (s.phase !== 'writing' || !(seconds > 0)) return 0;
+  powersTick(s, emit); // so next door's clock starts when you do, not when a long stretch ends
   let left = seconds; const harbour = place(s).id === 'harbour';
   for (let guard = 0; left > 1e-9 && guard < 400000; guard++) {
     const fire = autoBurn(s, emit);

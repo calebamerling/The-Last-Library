@@ -315,6 +315,7 @@ Small changes made while building, and why.
 - The Last Page now needs three trips. The train keeps running afterwards (four libraries by decree instead of an Unwrite).
 - From the first trip, Forget needs four signs instead of three, each town's climb starts low and gets steeper, and the longer a town waits the less Forget asks for, so nobody gets stuck.
 - Simulated: about ten days a town for a casual player. The ending is at day 30 to 34 (active: about day 12), and powers are still arriving at day 60.
+- Books kept by the Fireproof Shelf are only books: they don't count towards cursed books, endings, editions or decrees.
 - Code: `core/rail.ts`, `core/powers.ts`, `content/rail.ts`, `ui/train.ts`, `ui/railart.ts`.
 
 Simulated month (several random seeds; `npm run sim` repeats it):

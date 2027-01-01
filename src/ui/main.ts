@@ -285,7 +285,7 @@ let halving = false;
 /** Twin Fire: a quick blaze along half the shelf, and back to work. */
 function halfFire() {
   const at = shelfRect() ?? $('page').getBoundingClientRect(), r = halfBurn(s, choice, onEvent);
-  if (!r) return;
+  if (!r) { if (!canHalf(s)) { closeDlg(); halving = false; } return; }
   const k = r.kept; closeDlg(); choice = null; halving = false; save(); draw();
   play(whoosh); const n = calmNow() ? 1 : 7; for (let i = 0; i < n; i++) setTimeout(() => fx.sparks(at.left + at.width * 0.5 * ((i + 0.5) / n), at.bottom - at.height * 0.3, 26, i % 2 ? '#ffb54d' : '#ff6a22', 1.5), i * 90);
   toast('Half of it’s still standing', `${fmt(r.ash)} ash${k ? `, and “${ENDING[k].title}” ${s.shelves.owned[k].edition > 1 ? 'is an edition stronger' : 'is saved'}` : ''}.`, 'pair', k ? cover(k, s.shelves.owned[k].edition) : powerArt('twin_fire'));

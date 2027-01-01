@@ -39,7 +39,7 @@ export function keepable(s: GameState): Keepable[] {
 function burnEndings(s: GameState): string[] {
   const out: string[] = [];
   if (s.shelves.burns === 0) out.push('ordinary_fire');
-  if (s.desk.clock <= 300 && s.desk.books >= 1) out.push('short_goodbye');
+  if (s.desk.clock <= 300 && s.desk.books - s.desk.kept >= 1) out.push('short_goodbye');
   if (bookFill(s) >= 0.9 && !rulesOf(s).manual) out.push('unfinished');
   return out;
 }
@@ -57,7 +57,7 @@ export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto
     if (sh.streak >= 3) earn(s, 'bonfire', emit);
     const out = HELPER_IDS.reduce((n, h) => n + Math.floor(d.helpers[h] * survivorShare(s)), 0);
     if (out >= 60) earn(s, 'inheritance', emit);
-    if (d.clock <= 90 && d.books >= 4) earn(s, 'rehearsal', emit);
+    if (d.clock <= 90 && d.books - d.kept >= 4) earn(s, 'rehearsal', emit);
   }
   for (const id of d.found) if (!sh.owned[id] && !sh.pile.includes(id)) sh.pile.push(id);
   if (pick?.fresh) { sh.owned[pick.id] = { edition: 1, at: sh.burns }; sh.pile = sh.pile.filter(i => i !== pick.id); }
@@ -67,7 +67,7 @@ export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto
   sh.ash = sh.ash.plus(ash); sh.totalAsh = sh.totalAsh.plus(ash); sh.bestBurn = sh.bestBurn.max(ash);
   sh.eraAsh = sh.eraAsh.plus(ash);
   sh.burns++;
-  judgeDecree(s, d.books, emit);
+  judgeDecree(s, d.books - d.kept, emit);
   const result = { ash, kept: pick?.id ?? null, books: d.books, words: drawWords(s, d.books - d.kept) };
   phoenixBurns(s, d.books - d.kept);
   const saved = Math.min(fireproofBooks(s), d.books), two = duo(s, 'carbon') ? d.second : null;

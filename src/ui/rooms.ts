@@ -1,3 +1,4 @@
+import { written } from '../core/engine';
 // The later rooms: Characters, the Forbidden Wing and The Author.
 import { AUTHOR_TREE, CLAUSE } from '../content/author';
 import { ENDING } from '../content/endings';
@@ -83,12 +84,12 @@ export function wingTab(s: GameState, v: View): string {
   const cards = cursesOpen(s).map(c => {
     const on = w.open.includes(c.id), won = w.beaten[c.id];
     return `<article class="cursed ${on ? 'on' : ''} ${won ? 'won' : ''}" data-k="${c.id}">${cover(c.id, 1, 'hex')}<h4>${esc(c.title)}</h4><p class="look">${esc(c.look)}</p><p class="like">${esc(c.good)}</p><p class="warn">${esc(c.bad)}</p>
-      <p>${won ? `<b>Beaten.</b> ${esc(c.reward)}` : `Finish ${c.goal} books with it open. ${esc(c.reward)}`}</p>${on && !won ? `${bar(s.desk.books / c.goal)}<small>${s.desk.books} of ${c.goal} books</small>` : ''}
+      <p>${won ? `<b>Beaten.</b> ${esc(c.reward)}` : `Finish ${c.goal} books with it open. ${esc(c.reward)}`}</p>${on && !won ? `${bar(written(s) / c.goal)}<small>${written(s)} of ${c.goal} books</small>` : ''}
       ${free ? `<button class="chip act" data-act="curse:${c.id}" aria-pressed="${on}" ${off(!on && w.open.length >= room)}>${on ? 'Close it' : 'Open it'}</button>` : on ? '<small>Open until you light a fire yourself</small>' : ''}</article>`;
   }).join('');
   return `<section><h3>Cursed books</h3><p class="sub">${free ? `You may open ${room === 1 ? 'one' : room === 2 ? 'two' : 'three'} before you begin the next library.` : 'You can open one between a fire and the next library.'} Each one you’ve beaten also makes ordinary bindings a little stronger.</p><div class="curses">${cards}</div>${w.unwrites < 2 && !s.author.ended ? '<p class="sub" style="margin-top:12px">Three more are chained up at the back. The chains look as if they might not survive another Unwrite.</p>' : ''}</section>
   ${tree(s, 'Whispers', w.whispers, 'whispers', 'They’d like you to come a little closer.', WING_BRANCHES, WING_TREE)}
-  ${s.author.ended ? '' : omen(lastReady(s) ? 'There is one page left' : 'The last page', 'It can be written when any three of these are true.', lastSigns(s), lastReady(s) ? '<button class="big wake" data-act="lastask">Turn to the last page</button>' : '')}`;
+  ${s.author.ended ? '' : omen(lastReady(s) ? 'There is one page left' : 'The last page', 'It needs the first of these, and any two of the others.', lastSigns(s), lastReady(s) ? '<button class="big wake" data-act="lastask">Turn to the last page</button>' : '')}`;
 }
 
 // ---------- the author ----------
@@ -98,7 +99,7 @@ export function authorTab(s: GameState, v: View): string {
   const say = a.decree.map(id => CLAUSE[id]).filter(Boolean);
   const list = clausesOpen(s), subjects = [...new Set(list.map(c => c.subject))];
   return `<section class="decree"><h3>Library ${a.library}</h3><p class="said">${say.length ? `Let it be written: ${say.map(c => `${c.subject} ${c.text}`).join('; ')}.` : 'Nothing has been decreed. The library will be ordinary, as far as it can manage.'}</p>
-    <p class="sub">${bad && free ? esc(bad) : `Finish ${target} books in one library, then burn it, for ${authorityFor(s)} Authority.${pts > 0 ? ` Hardship adds ${pts * 25}%.` : ''}`}</p>${free ? '' : `${bar(s.desk.books / target)}<small>${s.desk.books} of ${target} books</small>`}</section>
+    <p class="sub">${bad && free ? esc(bad) : `Finish ${target} books in one library, then burn it, for ${authorityFor(s)} Authority.${pts > 0 ? ` Hardship adds ${pts * 25}%.` : ''}`}</p>${free ? '' : `${bar(written(s) / target)}<small>${written(s)} of ${target} books</small>`}</section>
   <section><h3>${free ? 'Write the next decree' : 'Words you know'}</h3><p class="sub">Up to ${clauseRoom(s)} clauses, one for each subject. Kind ones cost points and harsh ones pay for them.${free ? '' : ' You can change it after a fire.'}</p>
     <div class="clauses">${subjects.map(sub => `<div data-k="${esc(sub)}"><h4>${esc(sub[0].toUpperCase() + sub.slice(1))}</h4>${list.filter(c => c.subject === sub).map(c => `<button class="clause ${c.points < 0 ? 'kind' : 'harsh'}" data-k="${c.id}" data-act="clause:${c.id}" aria-pressed="${a.decree.includes(c.id)}" ${off(!free)}><span>${esc(c.text)}</span><b>${c.points > 0 ? '+' : '−'}${Math.abs(c.points)}</b></button>`).join('')}</div>`).join('')}</div></section>
   <section><h3>Authority <span class="money">${fmt(a.authority)}</span></h3><div class="tree">${AUTHOR_TREE.map(n => { const lv = a.tree[n.id] ?? 0, full = !!n.max && lv >= n.max, cost = authorCost(s, n.id); return `<button class="node ${full ? 'got' : ''}" data-k="${n.id}" data-act="author:${n.id}" ${off(full || a.authority.lt(cost))}><b>${esc(n.title)}${lv ? ` ${lv}` : ''}</b><span>${esc(n.text)}</span>${full ? '' : `<small>${fmt(cost)} Authority</small>`}</button>`; }).join('')}</div></section>`;
