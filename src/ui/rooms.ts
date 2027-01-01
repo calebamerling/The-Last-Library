@@ -8,6 +8,7 @@ import { fmt, fmtTime, type Num } from '../core/num';
 import { feelingsAt, jobOpen, levelCost, offers, sceneNeed, skill } from '../core/people';
 import { authorCost, authorityFor, canBuyLater, clauseRoom, clausesOpen, cursesOpen, decreePoints, decreeProblem, decreeTarget, deepCost, deepOpen, forgetReady, forgetSigns, hasLater, lastReady, lastSigns, lecterns, memoryGain, unwriteReady, unwriteSigns, whisperGain, type Sign } from '../core/resets';
 import { STAGES, type GameState } from '../core/types';
+import { cover, portrait } from './art';
 import { esc } from './morph';
 import type { View } from './views';
 
@@ -36,7 +37,7 @@ export function shelvesLater(s: GameState): string {
   if (!deepOpen(s)) return '';
   const own = s.shelves.owned;
   return `<section><h3>Bank the embers</h3><p class="sub">There’s no end to this one. Each time, everyone works 40% faster and every book leaves a quarter more ash, until the next Forget.</p><button class="node wide" data-act="deep" ${off(s.shelves.ash.lt(deepCost(s)))}><b>Bank them ${s.shelves.deep ? 'again' : 'once'}</b><span>Banked ${s.shelves.deep} ${s.shelves.deep === 1 ? 'time' : 'times'}</span><small>${fmt(deepCost(s))} ash</small></button></section>
-  <section><h3>Story sets</h3><p class="sub">Bring every story in a set to its second edition and it pays you back for good.</p><div class="sets">${SETS.map(x => { const n = x.of.filter(i => (own[i]?.edition ?? 0) >= 2).length, done = n === x.of.length; return `<div class="set ${done ? 'done' : ''}" data-k="${x.id}"><h4>${esc(x.title)}</h4><p>${x.of.map(i => `<span class="${(own[i]?.edition ?? 0) >= 2 ? 'yes' : ''}">${own[i] ? esc(ENDING[i].title) : 'A story you don’t own'}</span>`).join('')}</p><b>${esc(x.reward)}</b>${bar(n / x.of.length)}</div>`; }).join('')}</div></section>`;
+  <section><h3>Story sets</h3><p class="sub">Bring every story in a set to its second edition and it pays you back for good.</p><div class="sets">${SETS.map(x => { const n = x.of.filter(i => (own[i]?.edition ?? 0) >= 2).length, done = n === x.of.length; return `<div class="set ${done ? 'done' : ''}" data-k="${x.id}"><div class="stand">${x.of.map(i => cover(i, own[i]?.edition ?? 1, (own[i]?.edition ?? 0) >= 2 ? '' : 'ghost')).join('')}</div><h4>${esc(x.title)}</h4><p>${x.of.map(i => `<span class="${(own[i]?.edition ?? 0) >= 2 ? 'yes' : ''}">${own[i] ? esc(ENDING[i].title) : 'A story you don’t own'}</span>`).join('')}</p><b>${esc(x.reward)}</b>${bar(n / x.of.length)}</div>`; }).join('')}</div></section>`;
 }
 
 // ---------- characters ----------
@@ -48,12 +49,12 @@ export function charactersTab(s: GameState, v: View): string {
     const set = j.id === 'fire' && p ? `<div class="setter"><button class="chip act" data-act="fireat:-1" aria-label="One book fewer">−</button><span>${c.fireAt ? `Burn at ${c.fireAt} books` : 'Hold the match'}</span><button class="chip act" data-act="fireat:1" aria-label="One book more">+</button></div>${c.jobs.shelves ? '' : '<p class="warn">Waiting for somebody in Shelves.</p>'}`
       : j.id === 'lights' && p ? `<div class="setter">${STAGES.map(t => `<button class="chip act" data-act="plan:${t}" aria-pressed="${c.plan.includes(t)}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>` : '';
     return `<div class="desk ${p ? '' : 'free'}" data-k="${j.id}"><h4>${j.title}</h4><p>${j.does}</p>
-      ${p ? `<p class="sits"><b>${esc(p.name)}</b> ${times(skill(s, j.id))}</p>${feelingsAt(s, j.id).map(f => `<p class="${f.factor > 1 ? 'like' : 'warn'}">${esc(f.text)}</p>`).join('')}${set}<button class="link" data-act="seat:${j.id}:">Send ${esc(p.name)} home</button>` : ''}
+      ${p ? `<p class="sits">${portrait(p.id)}<b>${esc(p.name)}</b> ${times(skill(s, j.id))}</p>${feelingsAt(s, j.id).map(f => `<p class="${f.factor > 1 ? 'like' : 'warn'}">${esc(f.text)}</p>`).join('')}${set}<button class="link" data-act="seat:${j.id}:">Send ${esc(p.name)} home</button>` : ''}
       ${who && id !== who ? `<button class="chip act hot" data-act="seat:${j.id}:${who}">${p ? 'Swap in' : 'Sit'} ${esc(PERSON[who].name)}${p ? '' : ' here'}</button>` : !p ? '<p class="sub">Empty. Choose somebody below.</p>' : ''}</div>`;
   }).join('');
   const people = PEOPLE.filter(p => c.met[p.id]).map(p => {
     const m = c.met[p.id], n = m.scene < 4 ? sceneNeed(m.scene) : null, job = JOBS.find(j => c.jobs[j.id] === p.id), cost = levelCost(m.level);
-    return `<article class="card person ${who === p.id ? 'picked' : ''}" data-k="${p.id}"><header><h4>${esc(p.name)}</h4><small>Level ${m.level}</small></header><p class="sub">${esc(p.role)}. ${job ? `Working in ${job.title}.` : 'Not working.'}</p><p>${esc(m.scene >= 4 ? p.after : p.habit)} Best at ${JOBS.find(j => j.id === p.best)!.title}.</p>
+    return `<article class="card person ${who === p.id ? 'picked' : ''}" data-k="${p.id}">${portrait(p.id)}<header><h4>${esc(p.name)}</h4><small>Level ${m.level}</small></header><p class="sub">${esc(p.role)}. ${job ? `Working in ${job.title}.` : 'Not working.'}</p><p>${esc(m.scene >= 4 ? p.after : p.habit)} Best at ${JOBS.find(j => j.id === p.best)!.title}.</p>
       ${m.scene ? (v.open === p.id ? p.scenes.slice(0, m.scene).map(t => `<blockquote>${esc(t)}</blockquote>`).join('') : `<blockquote>${esc(p.scenes[m.scene - 1])}</blockquote>`) : ''}
       ${n ? `<div class="tale">${bar(m.work / 3600 / n.hours)}<small>${m.level < n.level ? `The story continues at level ${n.level}, after ${n.hours}h of work` : m.work / 3600 < n.hours ? `The story continues after ${fmtTime((n.hours * 3600 - m.work))} more at work` : 'Any moment now'}</small></div>` : '<small>This story is complete.</small>'}
       <footer><button class="chip act" data-act="person:${p.id}" aria-pressed="${who === p.id}">${who === p.id ? 'Choose a desk above' : 'Give a job'}</button><button class="chip act" data-act="train:${p.id}" ${off(c.memories.lt(cost))}>Level up: ${cost}</button>${m.scene > 1 ? `<button class="link" data-act="read:${p.id}">${v.open === p.id ? 'Less' : 'From the start'}</button>` : ''}</footer></article>`;
@@ -67,7 +68,7 @@ export function charactersTab(s: GameState, v: View): string {
 export function forgetDialog(s: GameState, pick: string | null): string {
   const o = offers(s);
   return `<h2>Let the library forget?</h2><p>The ash goes, and everything you bought with it. Your stories, editions, pairs, scraps and people stay. You gain <b>${memoryGain(s)} memories</b>.</p>
-  ${o.length ? `<p class="sub">When it forgets, somebody can walk out of it. Who?</p><div class="cards">${o.map(id => { const p = PERSON[id]; return `<button class="card keep" data-k="${id}" data-act="meet:${id}" aria-pressed="${pick === id}"><h4>${esc(p.name)}</h4><p class="sub">${esc(p.role)}, from “${esc(ENDING[p.from].title)}”</p><p>${esc(p.habit)}</p></button>`; }).join('')}</div>` : ''}
+  ${o.length ? `<p class="sub">When it forgets, somebody can walk out of it. Who?</p><div class="cards">${o.map(id => { const p = PERSON[id]; return `<button class="card keep" data-k="${id}" data-act="meet:${id}" aria-pressed="${pick === id}">${portrait(id)}<h4>${esc(p.name)}</h4><p class="sub">${esc(p.role)}, from “${esc(ENDING[p.from].title)}”</p><p>${esc(p.habit)}</p></button>`; }).join('')}</div>` : ''}
   <div class="acts"><button class="link" data-act="cancel">Not yet</button><button class="big" data-act="forget" ${off(!!o.length && !pick)}>Forget</button></div>`;
 }
 export function unwriteDialog(s: GameState): string {
@@ -81,7 +82,7 @@ export function wingTab(s: GameState, v: View): string {
   const w = s.wing, free = s.phase === 'shelving', room = lecterns(s);
   const cards = cursesOpen(s).map(c => {
     const on = w.open.includes(c.id), won = w.beaten[c.id];
-    return `<article class="cursed ${on ? 'on' : ''}" data-k="${c.id}"><h4>${esc(c.title)}</h4><p class="look">${esc(c.look)}</p><p class="like">${esc(c.good)}</p><p class="warn">${esc(c.bad)}</p>
+    return `<article class="cursed ${on ? 'on' : ''} ${won ? 'won' : ''}" data-k="${c.id}">${cover(c.id, 1, 'hex')}<h4>${esc(c.title)}</h4><p class="look">${esc(c.look)}</p><p class="like">${esc(c.good)}</p><p class="warn">${esc(c.bad)}</p>
       <p>${won ? `<b>Beaten.</b> ${esc(c.reward)}` : `Finish ${c.goal} books with it open. ${esc(c.reward)}`}</p>${on && !won ? `${bar(s.desk.books / c.goal)}<small>${s.desk.books} of ${c.goal} books</small>` : ''}
       ${free ? `<button class="chip act" data-act="curse:${c.id}" aria-pressed="${on}" ${off(!on && w.open.length >= room)}>${on ? 'Close it' : 'Open it'}</button>` : on ? '<small>Open until you light a fire yourself</small>' : ''}</article>`;
   }).join('');

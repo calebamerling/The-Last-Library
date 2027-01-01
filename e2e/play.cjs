@@ -9,7 +9,7 @@ async function play(browser, name, options) {
   assert.equal(await p.locator('button:visible:not(#test button):not(#menu)').count(), 1, 'only the write button shows at the start');
   for (let i = 0; i < 5; i++) await p.click('#write');
   assert.equal(await p.evaluate(() => library.s.desk.totalWords.toNumber()), 1, 'five presses make a word');
-  assert.match(await p.textContent('.p-ink'), /^The f$/, 'the page shows the real story');
+  await p.waitForTimeout(200); assert.equal(await p.textContent('.p-ink'), 'The fi', 'the page shows the real story, one letter for each press');
   // holding keeps pressing, and letting go stops
   const n0 = await p.evaluate(() => library.s.desk.presses); await p.hover('#write'); await p.mouse.down(); await p.waitForTimeout(1500); await p.mouse.up();
   const n1 = await p.evaluate(() => library.s.desk.presses); assert(n1 - n0 >= 4, 'holding presses'); await p.waitForTimeout(500);

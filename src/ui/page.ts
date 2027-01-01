@@ -5,6 +5,7 @@ import { rates, thickness } from '../core/engine';
 import { BALANCE } from '../core/state';
 import { rulesOf } from '../core/rules';
 import type { GameState } from '../core/types';
+import { QUILL } from './art';
 
 const PER_PAGE = BALANCE.lettersPerWord * BALANCE.wordsPerPage;
 /** Text of page `n` of a book: the story first, then scraps, cut so each page holds exactly 300 letters. */
@@ -27,28 +28,39 @@ function firstLetters(t: string, n: number): number { let seen = 0; for (let i =
 
 export class PageView {
   private key = ''; private text = ''; private shown = -1;
-  private ink: HTMLElement; private head: HTMLElement; private foot: HTMLElement; private canvas: HTMLCanvasElement; private cx: CanvasRenderingContext2D;
-  private blur = 0; private scroll = 0; private w = 0; private h = 0;
+  private ink: HTMLElement; private wet: HTMLElement; private dry: Text; private head: HTMLElement; private foot: HTMLElement; private canvas: HTMLCanvasElement; private cx: CanvasRenderingContext2D; private pens: HTMLElement[];
+  private blur = 0; private scroll = 0; private w = 0; private h = 0; private flipped = 0; private lines: string[] = []; private linesFor = ''; private tipX = 40; private tipY = 70; private size = 21;
+  /** Called when a sheet turns. */
+  onFlip = () => {};
   constructor(public el: HTMLElement) {
-    el.innerHTML = '<div class="p-head"></div><p class="p-ink" aria-live="off"></p><canvas aria-hidden="true"></canvas><div class="p-foot"></div>';
+    el.innerHTML = `<div class="p-head"></div><p class="p-ink" aria-live="off"></p><canvas aria-hidden="true"></canvas><div class="p-foot"></div>${'<span class="quill"></span>'.repeat(3)}`;
     this.head = el.querySelector('.p-head')!; this.ink = el.querySelector('.p-ink')!; this.foot = el.querySelector('.p-foot')!;
+    this.dry = document.createTextNode(''); this.wet = document.createElement('span'); this.wet.className = 'wet'; this.ink.append(this.dry, this.wet);
+    this.pens = [...el.querySelectorAll<HTMLElement>('.quill')]; for (const q of this.pens) q.innerHTML = QUILL;
     this.canvas = el.querySelector('canvas')!; this.cx = this.canvas.getContext('2d')!;
-    new ResizeObserver(() => this.size()).observe(el); this.size();
+    new ResizeObserver(() => this.resize()).observe(el); this.resize(); void document.fonts?.ready.then(() => { this.linesFor = ''; this.shown = -1; });
   }
-  private size() { const r = this.el.getBoundingClientRect(), k = Math.min(2, devicePixelRatio); this.w = r.width; this.h = r.height; this.canvas.width = r.width * k; this.canvas.height = r.height * k; this.cx.setTransform(k, 0, 0, k, 0, 0); }
+  private resize() { const k = Math.min(2, devicePixelRatio); this.w = this.el.clientWidth; this.h = this.el.clientHeight; this.canvas.width = this.w * k; this.canvas.height = this.h * k; this.cx.setTransform(k, 0, 0, k, 0, 0); this.linesFor = ''; this.shown = -1; }
+  /** Where the nib is, in window pixels. */
+  tip() { const b = this.el.getBoundingClientRect(); return { x: b.left + this.tipX, y: b.top + this.tipY }; }
   update(s: GameState, dt: number, calm: boolean) {
     const b = s.desk.book, pages = b.done.toNumber(), speed = rates(s).books.toNumber();
     const target = speed > 0.5 ? 1 : speed > 0.25 ? 0.5 : 0;
     this.blur += (target - this.blur) * Math.min(1, dt * 3);
     const n = Math.floor(pages + 1e-9), part = Math.min(1, pages - n);
     const whole = !!s.shelves.owned[b.story] || s.desk.found.includes(b.story) || s.shelves.pile.includes(b.story);
-    const key = `${b.story}|${s.desk.books}|${Math.min(n, 1e6)}|${whole}`;
-    if (this.blur < 0.95) {
-      if (key !== this.key) { this.key = key; this.text = pageText(b.story, whole, s.desk.books + s.shelves.burns * 3, n % 40); this.shown = -1; }
+    const key = `${b.story}|${s.desk.books}|${Math.min(n, 1e6)}|${whole}`, busy = this.blur > 0.5;
+    if (!busy) {
+      if (key !== this.key) { if (this.key && this.shown > 40) this.turn(calm); this.key = key; this.text = pageText(b.story, whole, s.desk.books + s.shelves.burns * 3, n % 40); this.shown = -1; }
       const c = firstLetters(this.text, Math.round(part * PER_PAGE + 1e-6));
-      if (c !== this.shown) { this.shown = c; this.ink.textContent = this.text.slice(0, c); }
-    }
-    this.ink.style.opacity = String(Math.max(0, 1 - this.blur * 1.3));
+      if (c !== this.shown) {
+        const grew = c > this.shown && this.shown >= 0; this.shown = c; const cut = Math.max(0, c - 5); this.dry.nodeValue = this.text.slice(0, cut); this.wet.textContent = this.text.slice(cut, c);
+        const box = this.el.getBoundingClientRect(), q = this.wet.getClientRects(), r = q[q.length - 1];
+        if (r && c) { this.tipX = r.right - box.left; this.tipY = r.top - box.top + r.height * 0.72; } else { const i = this.ink.getBoundingClientRect(); this.tipX = i.left - box.left + 4; this.tipY = i.top - box.top + 22; }
+        this.pen(0, this.tipX, this.tipY, calm); if (grew && !calm) { const q0 = this.pens[0]; q0.classList.remove('dab'); void q0.offsetWidth; q0.classList.add('dab'); }
+      }
+    } else if ((this.flipped += dt) > 2.6) { this.flipped = 0; this.turn(calm); }
+    this.ink.style.opacity = busy ? '0' : '1'; this.canvas.style.opacity = busy ? '1' : '0';
     this.el.classList.toggle('blank', s.desk.totalWords.lt(1) && s.shelves.burns === 0);
     const title = ENDING[b.story]?.title ?? '';
     const head = s.desk.letters.gt(20) || s.shelves.burns ? title : '';
@@ -56,41 +68,48 @@ export class PageView {
     const total = Math.max(1, b.need.times(b.thick).toNumber());
     const foot = rulesOf(s).blind ? 'page unknown' : s.desk.books || s.shelves.burns ? (rulesOf(s).manual ? `page ${big(n + 1)}, ${fmt(thickness(s), 1)}× the usual length` : `page ${big(n + 1)} of ${big(Math.ceil(total))}`) : '';
     if (this.foot.textContent !== foot) this.foot.textContent = foot;
-    this.lines(dt, Math.min(speed, 12), calm);
+    const hands = busy ? Math.min(3, 1 + Math.floor(Math.log10(1 + s.desk.helpers.quill) / 0.95)) : 1;
+    for (let i = 0; i < 3; i++) this.pens[i].hidden = i >= hands || (!!rulesOf(s).dark && !s.desk.candle && i > 0);
+    if (busy) this.fast(b.story, dt, Math.min(speed, 12), hands, calm);
   }
-  /** Fast writing: lines of ink running up the page. */
-  private lines(dt: number, speed: number, calm: boolean) {
-    const c = this.cx;
-    c.clearRect(0, 0, this.w, this.h);
-    if (this.blur < 0.05) return;
-    this.scroll += dt * (calm ? 0.4 : 1.2 + speed * 0.5);
-    const gap = 21, left = this.w * 0.09, right = this.w * 0.91, top = 58, rows = Math.floor((this.h - 100) / gap);
-    c.strokeStyle = '#2b1a12'; c.lineWidth = 1.5; c.lineCap = 'round';
-    const base = Math.floor(this.scroll), frac = this.scroll - base;
+  private pen(i: number, x: number, y: number, calm: boolean) { const q = this.pens[i]; q.classList.toggle('glide', !calm && !(this.blur > 0.5)); q.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; }
+  /** A finished sheet lifts and turns over the spine. */
+  turn(calm: boolean) {
+    this.onFlip(); if (calm || document.hidden) return;
+    const leaf = document.createElement('div'); leaf.className = 'leaf'; if (this.blur < 0.5) { const t = document.createElement('p'); t.className = 'p-ink'; t.textContent = this.text; leaf.append(t); }
+    this.el.append(leaf); setTimeout(() => leaf.remove(), 720);
+  }
+  /** Fast writing: real lines from the book, with up to three quills finishing them at once. */
+  private fast(story: string, dt: number, speed: number, hands: number, calm: boolean) {
+    const c = this.cx, left = this.w * 0.09 + 8, room = this.w * 0.82 - 8, small = this.w < 480;
+    this.size = small ? 18 : 21; const gap = this.size * 1.42, font = `${this.size}px "IM Fell English", serif`, tag = `${story}|${Math.round(this.w)}`;
+    if (tag !== this.linesFor) {
+      this.linesFor = tag; this.lines = []; c.font = font; let line = '';
+      for (const w of `${STORIES[story]?.body ?? ''} ${FRAGMENTS.join(' ')}`.split(/\s+/)) { if (c.measureText(`${line} ${w}`).width > room) { this.lines.push(line); line = w; } else line = line ? `${line} ${w}` : w; }
+    }
+    this.scroll += dt * (calm ? 0.4 : 1.1 + speed * 0.4);
+    c.clearRect(0, 0, this.w, this.h); c.font = font; c.textBaseline = 'alphabetic';
+    const top = small ? 66 : 84, rows = Math.floor((this.h - top - 44) / gap) + 1, base = Math.floor(this.scroll), f = this.scroll - base, feed = gap * (1 - Math.min(1, f / 0.16)) ** 2;
     for (let r = 0; r < rows; r++) {
-      const line = base + r, end = r === rows - 1 ? left + (right - left) * frac : right - (hash(line, 99) < 0.14 ? (right - left) * hash(line, 7) * 0.6 : 0);
-      c.globalAlpha = this.blur * (0.5 + 0.35 * (r / rows));
-      c.beginPath();
-      let x = left, w = 0;
-      while (x < end) {
-        const word = 12 + hash(line, w++) * 46, y = top + r * gap;
-        c.moveTo(x, y);
-        for (let t = 0; t < word && x + t < end; t += 1.5) c.lineTo(x + t, y + (Math.sin((x + t) * 1.05 + line) * 2.3 + Math.sin((x + t) * 0.37 + line * 3) * 1.7));
-        x += word + 8;
-      }
-      c.stroke();
+      const text = this.lines[(base + r) % this.lines.length], back = rows - 1 - r, y = top + r * gap + feed, seen = back < hands ? Math.min(1, (f + back) / hands) : 1;
+      const cut = Math.round(text.length * seen), t = text.slice(0, cut);
+      c.globalAlpha = r === 0 ? Math.max(0, 1 - f * 1.4) : 0.72 + 0.28 * (r / rows); c.fillStyle = back < hands ? '#150e22' : '#332013'; c.fillText(t, left, y);
+      if (back < hands) { const x = left + c.measureText(t).width + 1; this.pen(back, x, y, calm); if (!back) { this.tipX = x; this.tipY = y; } this.pens[back].style.setProperty('--w', `${Math.sin(this.scroll * 47 + back * 2) * 5}deg`); }
     }
     c.globalAlpha = 1;
   }
   /** Where each visible letter sits, for the fire to lift. */
-  letters(): { ch: string; x: number; y: number }[] {
-    const node = this.ink.firstChild, out: { ch: string; x: number; y: number }[] = [], box = this.el.getBoundingClientRect();
-    if (node && this.blur < 0.5) {
-      const t = node.nodeValue ?? '', r = document.createRange();
-      for (let i = 0; i < t.length; i++) { if (/\s/.test(t[i])) continue; r.setStart(node, i); r.setEnd(node, i + 1); const q = r.getBoundingClientRect(); out.push({ ch: t[i], x: q.left - box.left + q.width / 2, y: q.top - box.top + q.height * 0.72 }); }
-    } else for (let i = 0; i < 260; i++) out.push({ ch: 'abcdefghiklmnoprstuwy'[Math.floor(Math.random() * 21)], x: this.w * (0.1 + Math.random() * 0.8), y: 60 + Math.random() * (this.h - 110) });
+  letters(): Glyph[] {
+    const out: Glyph[] = [], box = this.el.getBoundingClientRect();
+    if (this.blur <= 0.5) {
+      for (const node of [this.dry, this.wet.firstChild]) { const t = node?.nodeValue ?? '', r = document.createRange(); for (let i = 0; i < t.length; i++) { if (/\s/.test(t[i])) continue; r.setStart(node!, i); r.setEnd(node!, i + 1); const q = r.getBoundingClientRect(); out.push({ ch: t[i], x: q.left - box.left, y: q.top - box.top + q.height * 0.72, size: parseFloat(getComputedStyle(this.ink).fontSize) }); } }
+      return out;
+    }
+    const c = this.cx, small = this.w < 480, left = this.w * 0.09 + 8, gap = this.size * 1.42, top = small ? 66 : 84, rows = Math.floor((this.h - top - 44) / gap) + 1, base = Math.floor(this.scroll); c.font = `${this.size}px "IM Fell English", serif`;
+    for (let r = 0; r < rows; r++) { const t = this.lines[(base + r) % this.lines.length] ?? ''; for (let i = 0; i < t.length; i++) if (t[i] !== ' ') out.push({ ch: t[i], x: left + c.measureText(t.slice(0, i)).width, y: top + r * gap, size: this.size }); }
     return out;
   }
+  title() { return this.head.textContent ?? ''; }
 }
+export interface Glyph { ch: string; x: number; y: number; size: number }
 const big = (n: number) => (n < 1e4 ? String(n) : n < 1e6 ? `${Math.floor(n / 1000)}K` : n < 1e9 ? `${(n / 1e6).toFixed(1)}M` : n.toExponential(1).replace('+', ''));
-const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };

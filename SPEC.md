@@ -284,6 +284,8 @@ Small changes made while building, and why.
 - **A cursed or decreed library can always be burned after five minutes,** and opens with a little money if you couldn't otherwise start.
 - **New: "Bank the embers",** an ash upgrade with no end, from the first Forget.
 
+- **Everything on screen is drawn in code:** covers, portraits, rooms, textures and the fire, with no image files. "Calmer fire" in the menu, or a device set to reduce motion, turns the moving parts down. Slow phones get a softer fire instead of a jerky one.
+
 Simulated month (several random seeds; `npm run sim` repeats it):
 
 | | Casual | Active |

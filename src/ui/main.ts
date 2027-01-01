@@ -20,12 +20,15 @@ import { SaveError, SaveFile, exportCode, importCode } from '../core/save';
 import { rulesOf } from '../core/rules';
 import { newGame } from '../core/state';
 import type { GameEvent, GameState, HelperId, Stage } from '../core/types';
+import { cover, portrait } from './art';
 import { burnPage } from './fire';
+import * as fx from './fx';
 import { ICON } from './icons';
 import { esc, paint } from './morph';
 import { PageView } from './page';
 import { authorTab, charactersTab, forgetDialog, unwriteDialog, wingTab } from './rooms';
-import { scratch, thump } from './sound';
+import { Scene, textures } from './scene';
+import { bell, chime, clink, flip, scratch, thump, whoosh } from './sound';
 import { bulkBar, burnBar, burnDialog, extras, nextPanel, rows, shelvesTab, spines, type View } from './views';
 
 const q = new URLSearchParams(location.search), test = q.has('test');
@@ -47,26 +50,30 @@ document.getElementById('app')!.innerHTML = `
 </main>
 <div id="toasts" role="status" aria-live="polite"></div>
 <dialog id="dlg"></dialog>${test ? '<div id="test"></div>' : ''}`;
+textures(); const scene = new Scene();
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const page = new PageView($('page')), dlg = $<HTMLDialogElement>('dlg');
 
 // ---------- telling the player things ----------
-function toast(title: string, text: string, cls = '') {
+const play = (f: () => void) => { if (s.settings.sound && document.visibilityState === 'visible') f(); };
+const calmNow = () => s.settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
+let flipAt = 0; page.onFlip = () => { if (performance.now() - flipAt > 1500 && view.tab === 'desk') { flipAt = performance.now(); play(flip); } };
+function toast(title: string, text: string, cls = '', art = '') {
   const el = document.createElement('div');
-  el.className = `toast ${cls}`; el.innerHTML = `<b>${esc(title)}</b><span>${esc(text)}</span>`;
+  el.className = `toast ${cls}`; el.innerHTML = `${art}<b>${esc(title)}</b><span>${esc(text)}</span>`;
   const box = $('toasts'); box.append(el);
   while (box.children.length > 3) box.firstChild!.remove();
   setTimeout(() => el.classList.add('out'), 6500); setTimeout(() => el.remove(), 7200);
 }
 function onEvent(e: GameEvent) {
-  if (e.type === 'ending') toast(ENDING[e.id].title, `The ending came: ${STORIES[e.id].end}`, 'ending');
-  if (e.type === 'pair') toast(PAIR[e.id].title, `These two belong together. ${PAIR[e.id].rule}`, 'pair');
+  if (e.type === 'ending') toast(ENDING[e.id].title, `The ending came: ${STORIES[e.id].end}`, 'ending', cover(e.id)), play(chime);
+  if (e.type === 'pair') toast(PAIR[e.id].title, `These two belong together. ${PAIR[e.id].rule}`, 'pair', cover(PAIR[e.id].of[0])), play(chime);
   if (e.type === 'clue') toast('A scrap that wouldn’t burn', CLUES.find(c => c.id === e.id)!.title, 'clue');
-  if (e.type === 'scene') { const p = PERSON[e.id]; toast(p.name, p.scenes[e.scene - 1], 'scene'); }
-  if (e.type === 'curse') toast(`${CURSE[e.id].title}, beaten`, CURSE[e.id].reward, 'curse');
+  if (e.type === 'scene') { const p = PERSON[e.id]; toast(p.name, p.scenes[e.scene - 1], 'scene', portrait(e.id)); play(bell); }
+  if (e.type === 'curse') toast(`${CURSE[e.id].title}, beaten`, CURSE[e.id].reward, 'curse', cover(e.id, 1, 'hex')), play(bell);
   if (e.type === 'set') toast(`${SET[e.id].title}, complete`, SET[e.id].reward, 'pair');
   if (e.type === 'decree') toast(`Library ${e.library} is written`, `${fmt(e.authority)} Authority.`, 'pair');
-  if (e.type === 'book' && s.settings.sound && document.visibilityState === 'visible') thump();
+  if (e.type === 'book') landed++;
 }
 function letterFromAway(a: AwayReport) {
   const lines = a.banked ? ['The library was still ash, so nobody could start. They will make up the time as soon as you begin.']
@@ -80,6 +87,42 @@ const closeDlg = () => { if (dlg.open) dlg.close(); };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 
 // ---------- drawing ----------
+const mid = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+let landed = 0, flewAt = 0, lastStory = '';
+/** A finished book closes, leaves the desk and slots into the shelf above it. */
+function flyBook(story: string) {
+  const to = $('spines').querySelector('.spines i:last-child')?.getBoundingClientRect(), now = performance.now();
+  if (!to || now - flewAt < 900 || busy) return;
+  flewAt = now; const land = mid(to), calm = calmNow();
+  if (!calm && !dlg.open) {
+    const a = $('page').getBoundingClientRect(), w = Math.min(190, a.width * 0.5), h = w / 0.7, el = document.createElement('div'); el.className = 'flybook'; el.innerHTML = cover(story, 3); el.style.cssText = `width:${w}px;height:${h}px;left:${a.left + (a.width - w) / 2}px;top:${a.top + (a.height - h) / 2}px`; document.body.append(el);
+    const dx = land.x - a.left - a.width / 2, dy = land.y - a.top - a.height / 2, k = to.height / h;
+    el.animate([{ transform: 'perspective(900px) scale(1.15) rotateX(28deg)', opacity: 0 }, { transform: 'perspective(900px) translateY(-14px) scale(1) rotateX(0deg)', opacity: 1, offset: 0.3, easing: 'cubic-bezier(.6,0,.7,.4)' }, { transform: `perspective(900px) translate(${dx}px, ${dy - 26}px) scale(${k}) rotateY(72deg)`, opacity: 1, offset: 0.9 }, { transform: `perspective(900px) translate(${dx}px, ${dy}px) scale(${k}) rotateY(80deg)`, opacity: 0 }], { duration: 620, fill: 'forwards' }).onfinish = () => { el.remove(); fx.dust(land.x, to.bottom, 14); };
+  }
+  setTimeout(() => play(thump), calm ? 0 : 560);
+}
+/** What a tap feels like: each kind of action answers in its own way. */
+function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; sock?: DOMRect }) {
+  const p = mid(at);
+  if (act === 'hire') {
+    const now = helpersNow(), gain = now - was.helpers; if (gain <= 0) return;
+    play(clink); const tens = Math.floor(now / 10) > Math.floor(was.helpers / 10), x = at.right - 26;
+    fx.sparks(x, p.y, tens ? 26 : 9, '#ffcf70', tens ? 1.3 : 0.8); fx.rise(x, at.top + 4, `+${fmt(gain)}`); if (tens) { fx.ring(p.x, p.y, '#ffd98a', at.width * 0.55); play(chime); }
+  } else if (act === 'candle') { play(whoosh); if (was.sock) { const a = mid(was.sock); if (Math.abs(a.y - p.y) > 9) fx.carry(a.x, a.y - 14, p.x, p.y - 14); } fx.sparks(p.x, p.y - 16, 8, '#ffb54d', 0.6); }
+  else if (['node', 'later', 'author', 'deep'].includes(act)) { play(whoosh); const col = act === 'later' && view.tab === 'wing' ? '#d3a2ff' : '#ff9d45'; fx.sparks(p.x, p.y, 30, col, 1.3); fx.ring(p.x, p.y, col, at.width * 0.6); }
+  else if (['pick', 'slot', 'take'].includes(act)) { if (JSON.stringify(s.shelves.slots) !== was.slots) { play(thump); const t = act === 'pick' ? [...document.querySelectorAll('.slot:not(.empty)')].pop()?.getBoundingClientRect() ?? at : at; fx.dust(mid(t).x, t.bottom, t.width / 3); } else play(clink); }
+  else if (act === 'train' || act === 'meet') { play(chime); fx.sparks(p.x, p.y, 18, '#bfe3a8'); }
+  else if (act === 'curse') { play(bell); fx.sparks(p.x, p.y, 26, '#c084f5'); fx.ring(p.x, p.y, '#c084f5', 120); }
+  else if (act === 'seat' || act === 'clause' || act === 'keep') play(clink);
+  else if (act === 'begin' || act === 'go' || act === 'read') play(flip);
+  else if (act === 'close') { play(thump); fx.sparks(p.x, p.y, 16); }
+}
+const helpersNow = () => Object.values(s.desk.helpers).reduce((a, b) => a + b, 0);
+/** The room is lit from wherever the candle stands. */
+function lightRoom() {
+  const k = view.tab === 'desk' ? document.querySelector('.sock.on') ?? $('page') : null, r = k?.getBoundingClientRect();
+  scene.calm = fx.fx.calm = s.settings.calm; scene.set(view.tab, s.phase === 'shelving'); scene.light(...(r ? [r.left + r.width / 2, r.top + r.height * 0.3] : [innerWidth / 2, innerHeight * 0.24]) as [number, number]);
+}
 let lastTab = '';
 function draw() {
   const R = s.stats.reveal;
@@ -89,15 +132,16 @@ function draw() {
   hideNumbers(blind); document.body.classList.toggle('blind', blind);
   document.body.dataset.room = view.tab;
   const desk = view.tab === 'desk';
-  if (lastTab !== view.tab) { lastTab = view.tab; $('desk').hidden = !desk; $('room').hidden = desk; window.scrollTo(0, 0); $('tabs').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  if (lastTab !== view.tab) { lastTab = view.tab; $('desk').hidden = !desk; $('room').hidden = desk; window.scrollTo(0, 0); $('tabs').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); const r = $(desk ? 'desk' : 'room'); r.classList.remove('enter'); void r.offsetWidth; r.classList.add('enter'); setTimeout(() => r.classList.remove('enter'), 900); }
   document.body.classList.toggle('opening', !R.quill);
   document.body.classList.toggle('dark', !s.desk.candle && !!R.candle && !s.desk.wander);
   if (desk) {
     paint($('rows'), rows(s, view)); paint($('chips'), extras(s)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s));
+    if (landed && s.desk.books) flyBook(lastStory || s.desk.book.story); landed = 0; lastStory = s.desk.book.story;
     $('write').textContent = R.words ? 'Write' : 'Write a letter';
   } else paint($('room'), (view.tab === 'shelves' ? shelvesTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
   paint($('next'), nextPanel(s, view));
-  hideNumbers(false);
+  hideNumbers(false); lightRoom();
   if (test) paint($('test'), `<b>Test save</b>${[1, 10, 60, 600].map(x => `<button data-act="speed:${x}" aria-pressed="${view.speed === x}">×${x}</button>`).join('')}<button data-act="skip:1">+1h away</button><button data-act="skip:8">+8h away</button>${['day2', 'day4', 'day10', 'day20', 'day27', 'day30'].map(d => `<button data-act="jump:${d}">${d.replace('day', 'Day ')}</button>`).join('')}<button data-act="fresh">Start over</button>`);
 }
 
@@ -148,29 +192,33 @@ document.addEventListener('click', e => {
   const b = (e.target as Element).closest?.('[data-act]');
   if (!b || b.getAttribute('aria-disabled') === 'true' || busy) return;
   const [name, a = '', ...rest] = b.getAttribute('data-act')!.split(':');
-  acts[name]?.(a, rest.join(':')); draw();
+  const at = b.getBoundingClientRect(), was = { helpers: helpersNow(), slots: JSON.stringify(s.shelves.slots), sock: document.querySelector('.sock.on')?.getBoundingClientRect() };
+  acts[name]?.(a, rest.join(':')); draw(); feel(name, at, was);
 });
 
+function shelfRect(): DOMRect | null { const a = $('spines').querySelectorAll('.spines i'); if (!a.length) return null; const x = a[0].getBoundingClientRect(), y = a[a.length - 1].getBoundingClientRect(); return new DOMRect(x.left, y.top, y.right - x.left, y.height); }
 async function ignite() {
   const opts = keepable(s).filter(o => o.ok);
   if (opts.length && !choice) return;
   closeDlg(); busy = true; view.tab = 'desk'; letGo(); draw();
   const first = s.shelves.burns === 0, calm = s.settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('page').scrollIntoView({ block: 'center' });
-  await burnPage(page, { seconds: calm ? 1.6 : first ? 6.5 : s.shelves.burns < 6 ? 5 : 4, calm, sound: s.settings.sound });
+  await burnPage(page, { seconds: calm ? 1.6 : first ? 6.5 : s.shelves.burns < 6 ? 5 : 4, calm, sound: s.settings.sound, spines: shelfRect() });
   const r = burn(s, choice, onEvent);
   busy = false; choice = null; view.picked = null;
   if (!r) return;
   view.tab = 'shelves'; save(); draw();
   const k = r.kept;
-  show(`<h2>${k ? 'One story stayed whole' : 'Everything went'}</h2>${k ? `<blockquote class="saved"><b>${esc(ENDING[k].title)}</b>${esc(STORIES[k].end)}</blockquote><p>${esc(ENDING[k].rule(1 + 0.2 * (s.shelves.owned[k].edition - 1)))}</p>` : ''}<p class="sub">${fmt(r.ash)} ash from ${r.books} ${r.books === 1 ? 'book' : 'books'}.</p><div class="acts"><button class="big" data-act="cancel">Go to the shelves</button></div>`, 'note');
+  show(`<h2>${k ? 'One story stayed whole' : 'Everything went'}</h2>${k ? `${cover(k, s.shelves.owned[k].edition, 'hero')}<blockquote class="saved"><b>${esc(ENDING[k].title)}</b>${esc(STORIES[k].end)}</blockquote><p>${esc(ENDING[k].rule(1 + 0.2 * (s.shelves.owned[k].edition - 1)))}</p>` : ''}<p class="sub haul"><strong id="haul">${fmt(r.ash)}</strong> ash from ${r.books} ${r.books === 1 ? 'book' : 'books'}.</p><div class="acts"><button class="big" data-act="cancel">Go to the shelves</button></div>`, 'note after');
+  const h = document.getElementById('haul'); if (!h || calm) return;
+  const t0 = performance.now(), up = (t: number) => { const q = Math.min(1, (t - t0) / 1000); h.textContent = fmt(r.ash.times(1 - (1 - q) ** 3).floor()); if (q < 1 && h.isConnected) requestAnimationFrame(up); else if (h.isConnected) { const c = mid(h.getBoundingClientRect()); fx.sparks(c.x, c.y, 24); play(clink); } }; requestAnimationFrame(up);
 }
 
 /** Forget and Unwrite: the page goes white (or black), and something else is there afterwards. */
 async function wash(kind: string, change: () => { tab: string; say: string } | null) {
   closeDlg(); busy = true; letGo();
   const el = document.createElement('div'); el.className = `wash ${kind}`; document.body.append(el);
-  if (kind === 'forget') for (let i = 0; i < 60; i++) { const g = document.createElement('i'); g.textContent = 'the library forgets its words'[i % 29]; g.style.cssText = `left:${(i * 37) % 100}%;top:${(i * 53) % 100}%;animation-delay:${(i % 12) * 0.08}s`; el.append(g); }
+  play(kind === 'forget' ? whoosh : bell); for (let i = 0; i < 60; i++) { const g = document.createElement('i'); g.textContent = 'the library forgets its words'[i % 29]; g.style.cssText = `left:${(i * 37) % 100}%;top:${(i * 53) % 100}%;animation-delay:${(i % 12) * 0.08}s`; el.append(g); }
   await new Promise(r => setTimeout(r, s.settings.calm ? 500 : 1900));
   const r = change(); busy = false;
   el.classList.add('gone'); setTimeout(() => el.remove(), 900);
@@ -223,7 +271,10 @@ function onePress() {
   if (busy || asleep || s.phase !== 'writing') { if (s.phase === 'shelving') { view.tab = 'shelves'; draw(); } return; }
   press(s, onEvent);
   if (s.settings.sound) scratch();
-  write.classList.remove('tap'); void write.offsetWidth; write.classList.add('tap');
+  write.classList.remove('tap'); void write.offsetWidth; write.classList.add('tap'); navigator.vibrate?.(6);
+  if (view.tab !== 'desk') return;
+  const b = write.getBoundingClientRect(), t = page.tip(), word = ENDING[s.desk.book.story]?.title.replace(/\W/g, '').toLowerCase() || 'ink';
+  for (let i = 0; i < (s.desk.candle === 'letters' ? 3 : 1); i++) fx.letter(b.left + b.width * (0.3 + Math.random() * 0.4), b.top + 6, t.x, t.y, word[(s.desk.presses + i) % word.length]);
 }
 function letGo() { holding = false; }
 write.addEventListener('pointerdown', e => { if (e.button) return; onePress(); holding = true; nextAuto = performance.now() + 320; });
@@ -246,6 +297,7 @@ function loop(t: number) {
   if (!busy) catchUp(); else last = Date.now();
   if (holding && t >= nextAuto) { nextAuto = t + 200; onePress(); }
   if (!busy && view.tab === 'desk') page.update(s, Math.min(0.1, (last - before) / 1000), s.settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches);
+  scene.frame(t);
   if (!busy && t - drawn > 100) { drawn = t; draw(); }
   if (Date.now() - savedAt > 10000 && !busy) { savedAt = Date.now(); save(); }
   requestAnimationFrame(loop);

@@ -24,3 +24,12 @@ export function crackle(seconds: number): () => void {
   const pops = setInterval(() => { if (Math.random() < 0.7) puff(a.currentTime, 0.02 + Math.random() * 0.03, 900 + Math.random() * 3200, 0.14, 2); }, 70);
   return () => { clearInterval(pops); try { g.gain.cancelScheduledValues(a.currentTime); g.gain.setTargetAtTime(0, a.currentTime, 0.08); src.stop(a.currentTime + 0.4); } catch { /* already over */ } };
 }
+/** A struck note: a few decaying partials, so it rings like metal or glass instead of beeping. */
+function strike(at: number, freq: number, len: number, vol: number, parts = [1, 2.76, 5.4]) {
+  const a = ac!; parts.forEach((m, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = freq * m; const v = vol / (1 + i * 1.8), l = len / (1 + i * 0.9); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + l); o.connect(g).connect(a.destination); o.start(at); o.stop(at + l + 0.02); });
+}
+export function clink() { const a = ready(); if (a) { strike(a.currentTime, 1150 + Math.random() * 160, 0.16, 0.035); puff(a.currentTime, 0.05, 900, 0.1); } }
+export function chime() { const a = ready(); if (a) [523, 659, 784, 1046].forEach((f, i) => strike(a.currentTime + i * 0.085, f, 1.3, 0.045, [1, 2, 3.01])); }
+export function bell() { const a = ready(); if (a) strike(a.currentTime, 196, 3.2, 0.11, [1, 2.01, 2.4, 3.9, 5.2]); }
+export function flip() { const a = ready(); if (a) { puff(a.currentTime, 0.2, 1500, 0.1, 0.6); puff(a.currentTime + 0.13, 0.07, 500, 0.12, 0.8); } }
+export function whoosh() { const a = ready(); if (a) { puff(a.currentTime, 0.32, 420, 0.22, 0.6); puff(a.currentTime + 0.06, 0.2, 1100, 0.05, 0.7); } }
