@@ -1,0 +1,275 @@
+# The Last Library: Spec
+
+Status: **waiting for approval**. No code is written until this is approved.
+
+Decisions marked **(you)** came from the brief or the interview. Decisions marked **(my call)** were filled in to complete the design; change any of them. All numbers are starting values that the simulator will tune. The pacing targets in section 9 are what stay fixed.
+
+## 1. What it is
+
+A single-player browser incremental game about writing, burning and rewriting a library. It opens on a blank page with one button that writes a letter. It takes about a month of short visits to finish, then continues as an endless mode.
+
+**The heart of the game (you):** choosing and combining story endings that change how you play.
+
+**It has failed if:**
+- an ending is only a bigger number
+- the best thing to do is wait
+- a new tab adds chores instead of removing them
+- an update damages a save
+- missing a day feels like a punishment
+
+**Not included:** accounts, cloud saves, multiplayer, purchases, ads, leaderboards, streaks, analytics.
+
+## 2. The Desk
+
+### Writing
+- Each press writes one letter of a real story onto the page. Holding the button presses about 5 times a second, so nobody has to hammer it. (my call)
+- 5 letters make a word, words fill a page, pages fill a book. Each book in a library is longer than the last.
+- Totals are never drained. Finished words also collect as **Words, the Desk's only spending currency**. (my call)
+- Words hire helpers, who add to their own stage: Quills (letters), Typesetters (words), Scribes (pages), Binders (books).
+- As writing speeds up, the text blurs into lines of ink and finished pages stack up. Finished stories can be reread in Shelves.
+
+### The candle (you)
+You have one candle. The stage it lights runs about 3 times faster, and the other stages continue at normal speed. Simply lighting the slowest stage would become automatic, so each position also has its own purpose (my call):
+
+| Candle on | Extra effect | Good for |
+|---|---|---|
+| Letters | Each press is worth far more | Active bursts |
+| Words | Builds Vocabulary, a bonus that grows until you burn | Long libraries and time away |
+| Pages | Books grow thicker: slower, but worth more Ash | A rich burn |
+| Books | Books close sooner | Reaching endings and story goals quickly |
+
+The candle can also be snuffed out.
+
+### Stories show their own hints (my call)
+A story whose ending you haven't earned appears on the page with its last lines missing. The story itself hints at what will finish it. After you've seen it three times, Shelves adds a plainer hint.
+
+## 3. Burn and Shelves
+
+**Opens:** when the first library holds 5 books, at about 20 minutes. After that, you can burn any library that has at least one finished book. **Currency:** Ash, from the number and thickness of books burned.
+
+### What a burn does
+1. The library burns. Words, helpers, Vocabulary and books are lost.
+2. You keep **one** story. Any other endings you earned wait in the Scorched Pile, so a solved puzzle never has to be solved twice. (my call)
+3. If there is nothing new to keep, you reinforce an ending you own with a new edition, up to 5, which strengthens its rule. No burn is wasted. (my call)
+4. You rearrange the shelf. It stays fixed until the next burn.
+
+### Slots and binding
+- The shelf starts with 1 slot and grows to about 5 through the Ash skill tree.
+- **Binding (you)** opens the first time the shelf is full and you own a spare ending. Two books share one slot.
+  - Ordinary pair: both rules work at 60% strength.
+  - Special pair: both work at full strength, **plus a new rule** and a short story.
+- You can undo a binding at any burn. Both books come back.
+- A bound volume cannot be bound again.
+- The first 12 endings have 11 special pairs (one in six). The full game has about 30. Keeping one in six for all 30 endings would mean over 70 hand-written pairs, which is too many to do well.
+
+### The first 12 endings
+
+| # | Story | Earned by | Rule |
+|---|---|---|---|
+| 1 | The Ordinary Fire | Burning for the first time | Some of your helpers walk out of each fire with you |
+| 2 | The Insistent Hand | 500 presses in one library | Each press also pushes the lit stage forward |
+| 3 | The House With No Hands | Finishing a book without pressing | Helpers speed up while you don't press; one press breaks the spell |
+| 4 | The Faithful Moth | Writing 3 books without moving the candle | The candle can't move, but burns brighter every minute |
+| 5 | The Restless Light | Finishing one book after lighting all four stages | The candle is dimmer, but each stage it leaves keeps glowing for a while |
+| 6 | The Dark Chapter | Finishing a book with the candle out | Unlit stages run fast and the lit one slows |
+| 7 | Unfinished | Burning with a book at least 90% written | Your open book survives the fire and gains value with each one it survives |
+| 8 | The Short Goodbye | Burning within 5 minutes of starting a library | The first 5 minutes race; after that everything drags |
+| 9 | The Book That Would Not Close | Finishing a book 4 times the usual thickness | Books never close by themselves; you choose when, and longer ones pay extra |
+| 10 | The Miser's Dictionary | Holding 10 times the price of your cheapest helper | Unspent Words speed up writing |
+| 11 | A Staff of One | Finishing 3 books with one kind of helper | You can hire only one kind, but they work at every stage |
+| 12 | The Locked Door | Returning after at least an hour away | Time away also fills a lamp with oil, which you spend on bursts |
+
+Every rule has one number that editions raise and ordinary binding lowers.
+
+Three sample special pairs; the rest stay secret:
+- **Moth + Restless Light:** two candles, one fixed and one that wanders.
+- **Insistent Hand + House With No Hands:** something presses the button for you while you sit still.
+- **Unfinished + The Book That Would Not Close:** one book, left open through many libraries.
+
+**Ash skill tree:** about 15 nodes in three branches: Kindling (faster starts), Spines (slots and binding) and Embers (Ash and editions). Refunds are free at a burn.
+
+## 4. Forget and Characters
+
+**Opens:** about day 3. **Currency:** Memories.
+
+- Each Forget offers two or three people from stories you've kept, and you take one. There are about 10 in all.
+- They fill jobs that automate earlier tabs: hiring helpers, moving the candle by a plan you set, burning when a condition you set is met, and restoring saved shelf layouts.
+- **Habits and pairings (you):** each person has one habit that helps in some jobs and hurts in others, and some react to whoever works beside them.
+- Each has a 4-part storyline that advances through work. Finishing it changes their habit.
+- No moods, tiredness or upkeep.
+- Automatic burns never make a choice for you. New endings go to the Scorched Pile.
+
+## 5. Unwrite and the Forbidden Wing
+
+**Opens:** about day 10. **Currency:** Whispers.
+
+- About 10 cursed books, chosen during a burn and active **until the next burn (you)**. Burning early always gets you out.
+- Each has a big bonus, a real drawback and a challenge. Beating the challenge gives a permanent reward and a mystery clue.
+- Up to 3 can be open together, which multiplies both bonuses and trouble.
+- The Wing takes over Characters chores: after later resets, staff return to their jobs by themselves.
+
+## 6. Last Page and The Author
+
+**Opens:** about day 30. **Currency:** Authority.
+
+- The Last Page resolves the mystery and ends the story. Endless mode follows.
+- **Decrees (you):** you write each new library's rules as a sentence built from clauses. Example: "In this library, *candles* *never move*, but *books* *write in pairs*."
+- Helpful clauses must be paid for with harsh ones. Impossible or contradictory decrees are refused, with a reason.
+- Each finished library raises the difficulty and unlocks clauses, from about 30. Difficulty has no upper limit.
+
+## 7. Rules shared by all resets
+
+**What survives (you).** Endings, editions, special pairs, stories, clues and storylines are never lost. Currencies, skill trees and extra shelf slots from tabs *below* the reset return to zero, then recover much faster because the new tab automates them.
+
+**How often (my call).** In the first month, about 50-80 burns, 6-10 Forgets, 3-4 Unwrites and one Last Page.
+
+**No single locked door (my call).** Each big reset opens when you meet **any 3 of 5** conditions, such as total Ash, endings collected, special pairs found, a complete story set or one giant book. If one route stalls, another works.
+
+**Tabs help each other:**
+
+| Finishing this | Helps with |
+|---|---|
+| A new ending | A new person to meet, and progress on a story set |
+| A story set | A Desk shortcut, or a cursed book found early |
+| A character storyline | A hint for a special pair |
+| A cursed book challenge | More binding strength, and a clue |
+| A mystery clue | A new ending condition |
+
+**What you see (you).** Only what is usable now, plus one hint of the next reset. Tabs don't appear until they're earned.
+
+## 8. The "Next up" panel
+
+- One row for each size: Minutes, Today, This week, Long term. Each shows a name, a progress bar and a tap that takes you there.
+- It appears after your first purchase, so the opening screen stays one page and one button.
+- It suggests the goal nearest completion and prefers a different tab when the current one is slowing.
+- You can pin one goal per row. A pin stays until it's done or removed.
+- "Today" and "This week" describe size only. Nothing expires.
+- If a goal is out of reach at the current speed, the panel suggests a different approach, such as an untried pair.
+
+## 9. Pacing
+
+- **Casual:** 4 visits a day of 6 minutes. **Active:** 2 hours a day, as 4 visits of 30 minutes.
+
+| Milestone | Casual | Active |
+|---|---|---|
+| First Burn | 15-25 minutes of play | 15-25 minutes of play |
+| Forget | day 2.5-4 | day 1-2 |
+| Unwrite | day 9-12 | day 4-6 |
+| Last Page | day 26-34 | day 12-15 |
+
+**Time away (you):** 50% speed for the first 8 hours, 25% until 24 hours, then 10% with no limit. You return to a short letter about what happened and always something to decide. If the device clock goes backwards, no time is added and nothing is lost.
+
+**Combo limit (you):** a great combo may be about 10 times faster than an ordinary shelf at the same point, or save about a day. Anything stronger, or any loop that feeds itself, is a bug.
+
+### Content by days, for a casual player
+
+| | Days 1-3 | Days 3-10 | Days 10-30 | Total |
+|---|---|---|---|---|
+| Endings | 10 | 8 | 12 | 30 |
+| Special pairs | 3 | 9 | 18 | 30 |
+| Character scenes | 0 | 12 | 28 | 40 |
+| Cursed books | 0 | 0 | 10 | 10 |
+| Story sets | 0 | 2 | 6 | 8 |
+| Mystery clues | 2 | 3 | 11 | 16 |
+
+Days 10-30 average about four new things a day, and a clue about every two days. Progress unlocks clues, not the calendar.
+
+## 10. Story, look and sound
+
+- Original stories of 40-120 words, with endings of one or two sentences. About 125 written pieces in all. Short, strange, funny, a bit eerie.
+- **The mystery (you: "surprise me").** The answer and clue trail will be fixed before any clue is written, in `docs/SPOILERS.md`. It will be fair, solvable before the reveal and not a dream. **Don't open that file.** Chat and commit messages will stay spoiler-free.
+- Warm paper, dark ink, candlelight that visibly falls on the lit stage.
+- **Burning:** 4-6 seconds. Fire crosses the page, letters lift off as sparks and the saved story stays whole. It can be skipped, and is shorter on later burns.
+- Soft pen and fire sounds, off until you turn them on. (my call)
+- Works on phone and computer, by touch, mouse or keyboard. Respects the device's reduced-motion setting, and never relies on colour alone.
+
+## 11. Saves
+
+Designed for every tab from the first release (you).
+
+- One save with a version number and a section for each tab, including tabs not built yet.
+- Every ending, person, book and clue has a permanent ID that is never reused. Unknown IDs are kept, not deleted.
+- Each format change ships with an upgrade step. A sample save from **every** published version is kept, and tests must load them all.
+- Autosaves every 10 seconds, on important actions and when you leave. Three rolling backups, plus one before each upgrade.
+- A damaged save falls back to the newest good backup and says so.
+- Export gives a code to copy or a file. Import checks it, shows what's inside and backs up the current save first.
+- If the game is open in two browser tabs, only the newest one saves.
+- The test save is stored separately and can never overwrite the real one.
+
+**Risk:** saves live in the browser. Safari, including on iPhone, can delete a site's data after about 7 days of browser use without visiting it. The game will ask for protected storage, suggest adding it to the Home Screen, and occasionally offer a backup. Clearing browser data still deletes the save, so an export is the only full protection. Phone and computer saves don't sync.
+
+## 12. How it's built
+
+| Approach | For | Against |
+|---|---|---|
+| **TypeScript, plain web page, canvas for page and fire (chosen, my call)** | Small and quick to load; the simulator can run the real rules | More interface code by hand |
+| React or similar | Handy for panels | Extra weight for constantly changing numbers; the page still needs canvas |
+| Game engine such as Phaser | Strong effects | Poor for text and accessibility; heavy on phones |
+
+- **Rules are separate from the screen.** One rules engine serves the game, time away and the simulator.
+- **Rules are small reusable pieces,** each with an adjustable strength. Endings, habits, curses and decrees all use them, so the Author can recombine them.
+- **Big numbers:** `break_infinity.js`, which handles numbers up to about 10^(9 quadrillion), behind one small module so it can be replaced. Saved as text.
+- **Tools:** Vite to build, Vitest for rules, Playwright for the real page at phone and computer sizes.
+- **Publishing:** GitHub Pages, updated only when a stage passes its tests.
+
+## 13. The simulator
+
+It plays the real rules as a casual and an active player, at three skill levels: careless, sensible and combo-hunting.
+
+It reports:
+- when each milestone in section 9 happens
+- any stretch over **10 minutes of active play** with nothing to buy, finish or decide
+- any day with nothing new: an ending, pair, scene, curse, clue, set or skill branch
+- combos over the limit, and self-feeding loops
+- endings, people or curses that are never worth choosing
+- walls with fewer than two ways past them
+
+To stop it cheating, repeat purchases of the same helper don't count as "something to decide", and a choice counts only if at least two options are reasonable.
+
+**What it can't tell us:** whether a hint is clear, a story lands or the game is fun. Its guess at how quickly people solve endings is an assumption until you playtest.
+
+It runs after each stage for the days that exist so far, and for the full month once all tabs are built.
+
+## 14. Build order
+
+Each step is tested before the next one starts. **Every stage ends with a stop for your playtest**, and the next starts only when you say so.
+
+**Stage 1: Desk and Shelves**
+1. Rules engine, big numbers, saves, time away
+2. The Desk: writing, helpers, candle
+3. Burn, Shelves, 12 endings, Ash tree
+4. Binding and 11 special pairs
+5. "Next up" panel
+6. Stories, first 2 clues, look, burning, sound
+7. Simulator for days 1-4, then tuning
+8. Publish with the test panel. **Stop.**
+
+In this stage, Forget appears only as a hint. Endings 11 and 12 are expected after day 3 for a casual player.
+
+**Stage 2: Characters**, with 8 more endings and days 3-10. **Stop.**
+**Stage 3: Forbidden Wing**, with the last 10 endings and days 10-30. **Stop.**
+**Stage 4: The Author**, the ending and endless mode. **Stop.**
+**Stage 5: Full-month simulation**, fixes and final polish.
+
+**Test panel (you):** a special link opens a separate test save with faster time and jumps to key days. Your real save carries on through every stage.
+
+### Stage 1 is done when
+- a new player sees one page and one button, and writes a word within 10 seconds
+- all 12 endings and 11 special pairs can be earned in the real rules, and each changes the best way to play
+- the first burn lands at 15-25 minutes for both simulated players
+- there is no dead stretch over 10 minutes in days 1-4, and no combo over the limit
+- saves survive reload, export and import, damage, and an upgrade from a sample older save
+- a long absence gives nearly the same result (within 2%) whether calculated in large or small steps
+- it runs smoothly at phone and computer sizes
+
+## 15. Main risks
+
+| Risk | Response |
+|---|---|
+| Endings turn into multipliers | Each must change the simulator's best strategy, or it's redesigned |
+| Conditions feel obscure | Incomplete stories hint first; plainer hints follow |
+| The candle has one right answer | The simulator checks that every position is best some of the time |
+| Combos multiply beyond testing | Test every pair, then search for strong full shelves |
+| Days 10-30 run thin | Content counts above are minimums; the simulator lists empty days |
+| The reader gets tired | Stories stay short, can be skipped, and are kept for later |
+| The month takes too long to test | Test panel for speed, real save for feel |
