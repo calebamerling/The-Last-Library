@@ -17,10 +17,15 @@ import { fmt, fmtTime, hideNumbers } from '../core/num';
 import { assign, train } from '../core/people';
 import { buyAuthor, buyDeep, buyLater, decreeProblem, endStory, forget, lastReady, toggleClause, toggleCurse, unwrite } from '../core/resets';
 import { SaveError, SaveFile, exportCode, importCode } from '../core/save';
-import { rulesOf } from '../core/rules';
+import { rulesOf, storyStrength } from '../core/rules';
 import { newGame } from '../core/state';
 import type { GameEvent, GameState, HelperId, Stage } from '../core/types';
 import { cover, portrait } from './art';
+import { tome } from './charredart';
+import { doorStrip, foundWords, readerDialog } from './door';
+import { titleText } from '../content/words';
+import { swapTitle, toggleWord } from '../core/charred';
+import { lend, readerFor, sendAway } from '../core/readers';
 import { burnPage } from './fire';
 import * as fx from './fx';
 import { ICON } from './icons';
@@ -28,7 +33,7 @@ import { esc, paint } from './morph';
 import { PageView } from './page';
 import { authorTab, charactersTab, forgetDialog, unwriteDialog, wingTab } from './rooms';
 import { Scene, textures } from './scene';
-import { bell, chime, clink, flip, scratch, thump, whoosh } from './sound';
+import { bell, chime, clink, creak, flip, knock, scratch, thump, whoosh } from './sound';
 import { bulkBar, burnBar, burnDialog, extras, nextPanel, rows, shelvesTab, spines, type View } from './views';
 
 const q = new URLSearchParams(location.search), test = q.has('test');
@@ -43,7 +48,7 @@ document.getElementById('app')!.innerHTML = `
   <section id="desk">
     <div class="stage"><div id="spines"></div><div id="page" class="page"></div>
       <div class="press"><button id="write" type="button">Write a letter</button><div id="burnbar"></div></div></div>
-    <div class="side"><div id="chips" class="chips"></div><div id="rows"></div><div id="bulk"></div></div>
+    <div class="side"><div id="door"></div><div id="chips" class="chips"></div><div id="rows"></div><div id="bulk"></div></div>
   </section>
   <section id="room" hidden></section>
   <aside id="next" aria-label="Next up"></aside>
@@ -73,13 +78,18 @@ function onEvent(e: GameEvent) {
   if (e.type === 'curse') toast(`${CURSE[e.id].title}, beaten`, CURSE[e.id].reward, 'curse', cover(e.id, 1, 'hex')), play(bell);
   if (e.type === 'set') toast(`${SET[e.id].title}, complete`, SET[e.id].reward, 'pair');
   if (e.type === 'decree') toast(`Library ${e.library} is written`, `${fmt(e.authority)} Authority.`, 'pair');
+  if (e.type === 'title') { const [a, b] = e.id.split(' '); toast(titleText(a, b), 'It was always a book. Both words speak at full voice, and the whole tale is on your shelves.', 'pair tomed', tome(a, b, 'mini')); play(bell); }
+  if (e.type === 'knock') { play(knock); news.push(`${readerFor(e.want, s.readers.visit?.who).who} knocked, and is waiting at the door.`); }
+  if (e.type === 'returned') { const r = readerFor(e.want, e.who), [a, b] = e.want.split(' '), name = b ? titleText(a, b) : ENDING[a].title; news.push(`“${name}” came back with a note in the margin: “${r.note}”`);
+    toast(`“${name}” is back`, `In the margin: “${r.note}”${e.ash.gt(0) ? ` They left ${fmt(e.ash)} ash in an envelope.` : ' It’s a tenth stronger.'}`, b ? 'ending tomed' : 'ending', b ? tome(a, b, 'mini') : cover(a)); play(chime); }
   if (e.type === 'book') landed++;
 }
+let news: string[] = [];
 function letterFromAway(a: AwayReport) {
   const lines = a.banked ? ['The library was still ash, so nobody could start. They will make up the time as soon as you begin.']
     : [a.books ? `${fmt(a.books)} ${a.books === 1 ? 'book was' : 'books were'} finished and ${fmt(a.words)} words written.` : `${fmt(a.words)} words were written.`,
       ...(a.ash.gte(1) ? [a.burnt ? `Your people burned libraries while you were gone, for ${fmt(a.ash)} ash in all.` : `There are ${fmt(a.ash)} more ash in it, if it came to that.`] : []), ...(a.oil > 1 ? [`The lamp gained ${fmtTime(a.oil)} of oil.`] : []),
-      ...a.endings.map(e => `“${ENDING[e].title}” found its ending.`)];
+      ...a.endings.map(e => `“${ENDING[e].title}” found its ending.`), ...news.slice(-4)]; news = [];
   show(`<h2>While you were away</h2><p class="sub">${fmtTime(a.real)}</p>${lines.map(l => `<p>${esc(l)}</p>`).join('')}<div class="acts"><button class="big" data-act="cancel">Back to the desk</button></div>`, 'note');
 }
 function show(html: string, cls = '') { dlg.className = cls; dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
@@ -113,6 +123,8 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   else if (['pick', 'slot', 'take'].includes(act)) { if (JSON.stringify(s.shelves.slots) !== was.slots) { play(thump); const t = act === 'pick' ? [...document.querySelectorAll('.slot:not(.empty)')].pop()?.getBoundingClientRect() ?? at : at; fx.dust(mid(t).x, t.bottom, t.width / 3); } else play(clink); }
   else if (act === 'train' || act === 'meet') { play(chime); fx.sparks(p.x, p.y, 18, '#bfe3a8'); }
   else if (act === 'curse') { play(bell); fx.sparks(p.x, p.y, 26, '#c084f5'); fx.ring(p.x, p.y, '#c084f5', 120); }
+  else if (act === 'word' || act === 'swapwords') { const t = document.querySelector('.plinth .tome:not(.none)')?.getBoundingClientRect(); play(thump); if (t) { const m = mid(t); fx.sparks(m.x, m.y, 22, '#ff9d45', 1.1); } else fx.sparks(p.x, p.y, 8, '#ff9d45', 0.6); }
+  else if (act === 'door') play(creak);
   else if (act === 'seat' || act === 'clause' || act === 'keep') play(clink);
   else if (act === 'begin' || act === 'go' || act === 'read') play(flip);
   else if (act === 'close') { play(thump); fx.sparks(p.x, p.y, 16); }
@@ -136,7 +148,7 @@ function draw() {
   document.body.classList.toggle('opening', !R.quill);
   document.body.classList.toggle('dark', !s.desk.candle && !!R.candle && !s.desk.wander);
   if (desk) {
-    paint($('rows'), rows(s, view)); paint($('chips'), extras(s)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s));
+    paint($('door'), doorStrip(s)); paint($('rows'), rows(s, view)); paint($('chips'), extras(s)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s));
     if (landed && s.desk.books) flyBook(lastStory || s.desk.book.story); landed = 0; lastStory = s.desk.book.story;
     $('write').textContent = R.words ? 'Write' : 'Write a letter';
   } else landed = 0, paint($('room'), (view.tab === 'shelves' ? shelvesTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
@@ -155,13 +167,23 @@ const acts: Record<string, (a: string, b: string) => void> = {
     else moveCandle(s, d.candle === stage ? null : stage);
   },
   close: () => { closeBook(s, onEvent); }, lamp: () => { toggleLamp(s); },
-  go: tab => { if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; } },
+  go: tab => { if (tab === 'door') { view.tab = 'desk'; acts.door('', ''); } else if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; } },
   pin: (size, id) => { if (s.goals.pins[size] === id) delete s.goals.pins[size]; else s.goals.pins[size] = id; },
   read: id => { view.open = view.open === id ? null : id; },
   pick: id => { view.picked = view.picked === id ? null : id; if (view.picked) { const i = s.shelves.slots.findIndex(x => !x); if (i >= 0 && placeEnding(s, id, i)) view.picked = null; } },
   slot: i => { if (view.picked && placeEnding(s, view.picked, Number(i))) view.picked = null; },
   take: id => { takeEnding(s, id); },
   node: id => { if (buyNode(s, id)) save(); }, refund: () => { refundTree(s); },
+  word: id => { if (toggleWord(s, id)) save(); }, swapwords: () => { if (swapTitle(s)) save(); },
+  door: () => { if (!s.readers.visit) return; choice = null; show(readerDialog(s, null, false), 'reader'); },
+  lendpick: id => { choice = choice === id ? null : id; paint(dlg, readerDialog(s, choice, false)); if (choice) dlg.querySelector('.peek')?.scrollIntoView({ block: 'nearest', behavior: calmNow() ? 'auto' : 'smooth' }); },
+  lend: () => {
+    const v = s.readers.visit, id = choice; if (!v || !id) return;
+    const r = readerFor(v.want, v.who), got = lend(s, id); choice = null; save();
+    if (got === 'wrong') { paint(dlg, readerDialog(s, null, true)); dlg.scrollTop = 0; play(thump); }
+    if (got === 'right') { show(`<div class="gift">${cover(id, s.shelves.owned[id].edition, 'hero')}</div><h2>“That’s it. That’s the one.”</h2><p>${esc(r.who)} puts “${esc(ENDING[id].title)}” inside a coat and goes back out into the weather.</p><p class="sub">It’ll be back in about ${fmtTime(s.readers.loan!.back - s.stats.totalTime)}. Borrowed books don’t always come back the same.</p><div class="acts"><button class="big" data-act="cancel">Close the door</button></div>`, 'note'); play(chime); }
+  },
+  sendaway: () => { sendAway(s); closeDlg(); save(); }, towords: () => { closeDlg(); view.tab = 'shelves'; view.person = null; draw(); document.querySelector('.charred')?.scrollIntoView({ block: 'start' }); },
   deep: () => { buyDeep(s); }, later: id => { if (buyLater(s, id)) save(); }, author: id => { if (buyAuthor(s, id)) save(); },
   person: id => { view.person = view.person === id ? null : id; if (view.person) $('room').scrollIntoView({ block: 'start' }); }, train: id => { train(s, id); },
   seat: (job, id) => { if (id) assign(s, id, job as Job); else assign(s, s.characters.jobs[job], null); view.person = null; save(); },
@@ -185,7 +207,7 @@ const acts: Record<string, (a: string, b: string) => void> = {
   wipe: () => show('<h2>Start from a blank page?</h2><p>This erases your whole library. Copy a save first if there’s any chance you’ll want it back.</p><div class="acts"><button class="link" data-act="menu">Go back</button><button class="big fire-go" data-act="fresh">Erase everything</button></div>'),
   fresh: () => { file.wipe(); s = newGame(Date.now()); view.tab = 'desk'; closeDlg(); save(); },
   wake: () => { claim(); location.reload(); },
-  speed: x => { view.speed = Number(x); }, skip: h => { const a = goAway(s, Number(h) * 3600, onEvent); if (a) letterFromAway(a); },
+  speed: x => { view.speed = Number(x); }, skip: h => { news = []; const a = goAway(s, Number(h) * 3600, onEvent); if (a) letterFromAway(a); },
   jump: d => { void fetch(`./jumps/${d}.txt`).then(r => r.text()).then(t => { s = importCode(t); s.stats.lastSeen = Date.now(); view.tab = s.phase === 'shelving' ? 'shelves' : 'desk'; save(); }); },
 };
 document.addEventListener('click', e => {
@@ -209,7 +231,7 @@ async function ignite() {
   if (!r) return;
   view.tab = 'shelves'; save(); draw();
   const k = r.kept;
-  show(`<h2>${k ? 'One story stayed whole' : 'Everything went'}</h2>${k ? `${cover(k, s.shelves.owned[k].edition, 'hero')}<blockquote class="saved"><b>${esc(ENDING[k].title)}</b>${esc(STORIES[k].end)}</blockquote><p>${esc(ENDING[k].rule(1 + 0.2 * (s.shelves.owned[k].edition - 1)))}</p>` : ''}<p class="sub haul"><strong id="haul">${fmt(r.ash)}</strong> ash from ${r.books} ${r.books === 1 ? 'book' : 'books'}.</p><div class="acts"><button class="big" data-act="cancel">Go to the shelves</button></div>`, 'note after');
+  show(`<h2>${k ? 'One story stayed whole' : 'Everything went'}</h2>${k ? `${cover(k, s.shelves.owned[k].edition, 'hero')}<blockquote class="saved"><b>${esc(ENDING[k].title)}</b>${esc(STORIES[k].end)}</blockquote><p>${esc(ENDING[k].rule(storyStrength(s, k)))}</p>` : ''}<p class="sub haul"><strong id="haul">${fmt(r.ash)}</strong> ash from ${r.books} ${r.books === 1 ? 'book' : 'books'}.</p>${foundWords(s, r.words)}<div class="acts"><button class="big" data-act="cancel">Go to the shelves</button></div>`, 'note after');
   const h = document.getElementById('haul'); if (!h || calm) return;
   const t0 = performance.now(), up = (t: number) => { const q = Math.min(1, (t - t0) / 1000); h.textContent = fmt(r.ash.times(1 - (1 - q) ** 3).floor()); if (q < 1 && h.isConnected) requestAnimationFrame(up); else if (h.isConnected) { const c = mid(h.getBoundingClientRect()); fx.sparks(c.x, c.y, 24); play(clink); } }; requestAnimationFrame(up);
 }
@@ -289,7 +311,7 @@ function catchUp() {
   const now = Date.now(), gap = (now - last) / 1000; last = now;
   if (gap <= 0 || asleep) return;
   if (gap < 5) { advance(s, Math.min(gap, 5) * view.speed, onEvent); if (!dlg.open) s.stats.playTime += gap; return; }
-  const a = goAway(s, gap, onEvent);
+  news = []; const a = goAway(s, gap, onEvent);
   if (a && gap > 300 && !busy && !dlg.open) letterFromAway(a);
 }
 function loop(t: number) {

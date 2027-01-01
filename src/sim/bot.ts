@@ -11,6 +11,8 @@ import { advance, affordable, awayWork, bookFill, openEndings, canClose, canHire
 import { beginLibrary, bindingOpen, burn, buyNode, canBurn, canBuy, editionNeed, keepable, ownedIds, placeEnding, slotCount } from '../core/shelves';
 import { deserialize, serialize } from '../core/save';
 import { rulesOf, touch } from '../core/rules';
+import { ownedWords } from '../core/charred';
+import { canLend, isTitle, lend } from '../core/readers';
 import { BALANCE, HELPERS } from '../core/state';
 import { HELPER_IDS, type GameEvent, type GameState, type ShelfSlot, type Stage } from '../core/types';
 
@@ -28,6 +30,7 @@ export class Bot {
     if (e.type === 'book') this.log('book');
     else if (e.type === 'autoburn') this.log('autoburn');
     else if (e.type === 'decree') this.log(`decree ${e.library} +${e.authority}`, true);
+    else if (e.type === 'knock' || e.type === 'returned') this.log(`${e.type} ${e.want}`, true);
     else this.log(`${e.type} ${e.id}${e.type === 'scene' ? ` ${e.scene}` : ''}`, e.type !== 'reveal');
   };
   constructor(public s: GameState, public skill: Skill, seed = 7, public evaluating = false) { this.rand = rng(seed); }
@@ -62,7 +65,7 @@ export class Bot {
     if (s.shelves.oil > 30 && r.lamp && !d.lampOn) toggleLamp(s);
     if (!this.evaluating) {
       if (this.bigReset()) return;
-      this.nodes(); this.people(); if (canBurn(s) && this.wantBurn()) this.doBurn(); }
+      this.nodes(); this.people(); this.reader(); if (canBurn(s) && this.wantBurn()) this.doBurn(); }
   }
 
   candle() {
@@ -242,8 +245,27 @@ export class Bot {
     if (!this.evaluating) this.chooseTarget();
     const shelf = this.chooseShelf();
     applyShelf(s, shelf);
-    if (!this.evaluating) { this.people(); this.curses(); this.decree(); }
+    if (!this.evaluating) { this.title(); this.people(); this.curses(); this.decree(); }
     beginLibrary(s, this.emit);
+  }
+  /** Two charred words: a reader's request first, then whatever earns best of a few tries. */
+  title() {
+    const s = this.s, own = ownedWords(s), want = s.readers.visit?.want;
+    if (globalThis.process?.env.NOWORDS || own.length < 2) return;
+    if (want && isTitle(want) && want.split(' ').every(x => own.includes(x)) && this.rand() < 0.6) { s.charred.title = want.split(' '); touch(s); return; }
+    const pick = () => [...own].sort(() => this.rand() - 0.5).slice(0, 2);
+    let best = pick(), top = -1;
+    if (this.skill !== 'careless') for (let i = 0; i < 5; i++) {
+      const t = i ? pick() : s.charred.title.length === 2 ? s.charred.title : best, c = clone(s); c.charred.title = t; touch(c);
+      const v = evaluate(c, s.shelves.slots, 240, 3600); if (v > top) { top = v; best = t; }
+    }
+    s.charred.title = best; touch(s);
+  }
+  reader() {
+    const s = this.s, v = s.readers.visit;
+    if (!v || !canLend(s)) return;
+    const left = v.shown.filter(x => !v.wrong.includes(x));
+    lend(s, this.rand() < 0.6 ? v.want : left[Math.floor(this.rand() * left.length)]);
   }
   chooseTarget() {
     const s = this.s, r = rulesOf(s);

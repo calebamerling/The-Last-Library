@@ -57,7 +57,11 @@ export type Piece =
   | { kind: 'collector'; gain: number }
   | { kind: 'headstart'; books: number }
   | { kind: 'amplify'; gain: number }
-  | { kind: 'tens'; gain: number };
+  | { kind: 'tens'; gain: number }
+  // brought only by charred titles
+  | { kind: 'echo'; share: number }                   // every second book leaves the next partly written
+  | { kind: 'lastWords'; gain: number }               // a half-written book makes the fire richer
+  | { kind: 'toll'; every: number; seconds: number }; // every so many presses, work for the lit stage
 
 export interface OpenBook {
   story: string;
@@ -117,6 +121,11 @@ export interface Characters {
 }
 export interface Wing { unwrites: number; whispers: Num; tree: Record<string, boolean>; open: string[]; beaten: Record<string, boolean> }
 export interface Author { ended: boolean; authority: Num; tree: Record<string, number>; library: number; decree: string[]; best: number }
+/** Words pulled from fires, and the title made from two of them. */
+export interface Charred { words: Record<string, number>; title: string[]; made: Record<string, number>; last: string[] }
+/** `want` is a story, or two words with a space between for a title that has to be made. */
+export interface Visit { want: string; shown: string[]; wrong: string[]; wait: number; who: number }
+export interface Readers { visit: Visit | null; loan: { want: string; back: number; who: number } | null; next: number; helped: number; notes: Record<string, number> }
 export interface GameState {
   version: number;
   phase: 'writing' | 'shelving';
@@ -126,6 +135,8 @@ export interface GameState {
   characters: Characters;
   wing: Wing;
   author: Author;
+  charred: Charred;
+  readers: Readers;
   goals: { pins: Record<string, string> };
   story: { seen: Record<string, number>; clues: string[]; readClues: number };
   settings: { sound: boolean; calm: boolean };
@@ -143,5 +154,8 @@ export type GameEvent =
   | { type: 'scene'; id: string; scene: number }
   | { type: 'curse'; id: string }
   | { type: 'set'; id: string }
+  | { type: 'title'; id: string }
+  | { type: 'knock'; want: string }
+  | { type: 'returned'; want: string; who: number; ash: Num }
   | { type: 'decree'; library: number; authority: number }
   | { type: 'autoburn'; ash: Num; times?: number };

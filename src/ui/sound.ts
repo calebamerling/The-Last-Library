@@ -33,3 +33,5 @@ export function chime() { const a = ready(); if (a) [523, 659, 784, 1046].forEac
 export function bell() { const a = ready(); if (a) strike(a.currentTime, 196, 3.2, 0.11, [1, 2.01, 2.4, 3.9, 5.2]); }
 export function flip() { const a = ready(); if (a) { puff(a.currentTime, 0.2, 1500, 0.1, 0.6); puff(a.currentTime + 0.13, 0.07, 500, 0.12, 0.8); } }
 export function whoosh() { const a = ready(); if (a) { puff(a.currentTime, 0.32, 420, 0.22, 0.6); puff(a.currentTime + 0.06, 0.2, 1100, 0.05, 0.7); } }
+export function knock() { const a = ready(); if (a) [0, 0.19, 0.38].forEach((d, i) => { puff(a.currentTime + d, 0.09, 210, 0.5 - i * 0.06, 2.2); puff(a.currentTime + d, 0.03, 950, 0.12, 1); }); }
+export function creak() { const a = ready(); if (a) for (let i = 0; i < 9; i++) puff(a.currentTime + i * 0.055 + Math.random() * 0.02, 0.05, 330 + i * 38, 0.09, 9); }

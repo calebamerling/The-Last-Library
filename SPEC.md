@@ -286,6 +286,19 @@ Small changes made while building, and why.
 
 - **Everything on screen is drawn in code:** covers, portraits, rooms, textures and the fire, with no image files. "Calmer fire" in the menu, or a device set to reduce motion, turns the moving parts down. Slow phones get a softer fire instead of a jerky one.
 
+### Charred words (added later)
+- From the third fire on, words survive the flames: 24 in all, one to three a fire depending on the library's size. Copies burn a word in deeper, up to five levels.
+- Any two words make a title, in either order (552 in all). The first word's rule is strong and the second's is quiet, so "The Patient Fire" and "The Fire, Patient" play differently. Each title has its own two-part tale and its own burnt cover.
+- One title is active at a time. It can change only between fires, like the shelf.
+- Twelve titles "were always books": both words speak at full voice, and a whole story appears.
+- Words stay through every reset. `npx vite-node src/sim/titles.ts day10` measures how strong titles are.
+
+### Readers (added later)
+- From the fourth fire, with four stories saved, strangers knock and describe a story without naming it. There is one for each story.
+- The right story comes back after 20 minutes of library time with a note in its margin, and is a tenth stronger for good. A wrong guess earns a hint and a short wait, until the next book is finished.
+- Every third caller wants a title that isn't written yet. Opening a library under it sends them home happy, and they leave ash. They ask for the twelve true titles first.
+- Nobody leaves unless sent away, so nothing can be missed.
+
 Simulated month (several random seeds; `npm run sim` repeats it):
 
 | | Casual | Active |
@@ -293,7 +306,7 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 | First Burn | 14-24 min | 21-26 min |
 | First Forget | day 2.3-4.5 | day 1.3-1.5 |
 | First Unwrite | day 12-16 (careless: 30) | day 4-6 |
-| Last Page | day 27-32 (careless: after 36) | day 8-12 |
-| Quiet stretches over 10 min | none | 0-1 |
+| Last Page | day 26-31 (careless: after 34) | day 7-10 |
+| Quiet stretches over 10 min | none | 0-2 |
 
 **Known gaps.** Active players finish earlier than the day 12-15 target. The best of 220 random shelves makes more ash than a typical one by about 2 times on day 4, 25 on day 10, 80 on day 20 and 16 on day 27, so a great find can be worth more than the 10 times planned. `npx vite-node src/sim/combos.ts day10` repeats the check.

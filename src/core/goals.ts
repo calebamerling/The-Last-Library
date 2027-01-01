@@ -12,6 +12,9 @@ import { PERSON } from '../content/people';
 import { SETS } from '../content/sets';
 import { levelCost, sceneNeed, scenesSeen } from './people';
 import { authorCost, beatenCount, decreeTarget, deepCost, forgetReady, forgetSigns, hasLater, lastReady, lastSigns, unwriteReady, unwriteSigns, type Sign } from './resets';
+import { ownedWords } from './charred';
+import { canLend, isTitle } from './readers';
+import { TRUE_TITLES, WORDS } from '../content/words';
 import { HELPERS } from './state';
 import { HELPER_IDS, type GameState } from './types';
 
@@ -44,6 +47,9 @@ export function goals(s: GameState): Goal[] {
   const pool = openEndings(s);
   const unearned = pool.filter(e => !sh.owned[e.id] && !waiting.includes(e.id) && (s.story.seen[e.id] ?? 0) > 0).sort((a, b) => (s.story.seen[b.id] ?? 0) - (s.story.seen[a.id] ?? 0));
   if (sh.burns > 0 && unearned[0]) { const e = unearned[0]; add('today', `ending-${e.id}`, `Find how “${e.title}” ends`, (s.story.seen[e.id] ?? 0) >= 3 ? e.hint : 'Read it on the page for a clue', endingProgress(s, e.id), 'shelves'); }
+  const v = s.readers.visit, words = ownedWords(s), ch = s.charred;
+  if (v) add('minutes', `reader-${s.readers.helped}`, 'Somebody’s at the door', isTitle(v.want) ? 'They want a title that isn’t written yet' : 'They want to borrow a story, but can’t name it', canLend(s) || isTitle(v.want) ? 0.97 : 0.4, 'door');
+  if (words.length > 1 && !Object.keys(ch.made).length) add('today', 'first-title', 'Make a title from charred words', s.phase === 'shelving' ? 'Any two, in either order' : 'You can change it after the next fire', s.phase === 'shelving' ? 0.95 : 0.6, 'shelves');
   const node = TREE.filter(n => !sh.tree[n.id] && (!n.needs || sh.tree[n.needs])).sort((a, b) => a.cost - b.cost)[0];
   if (sh.burns > 0 && node) add('today', `node-${node.id}`, `Learn “${node.title}”`, `${fmt(sh.ash.plus(d.ash))} of ${fmt(node.cost)} ash, counting this library`, sh.ash.plus(d.ash).div(node.cost).min(1).toNumber(), 'shelves');
   const ed = ownedIds(s).filter(id => ENDING[id] && sh.owned[id].edition < 5).sort((a, b) => editionNeed(s, a) - editionNeed(s, b))[0];
@@ -54,6 +60,12 @@ export function goals(s: GameState): Goal[] {
   const own = ownedIds(s).filter(id => ENDING[id]).length;
   if (own < pool.length) add('week', 'all-endings', sh.burns ? 'Collect every ending' : 'Find out how the first story ends', sh.burns ? `${own} of ${pool.length}` : 'It is missing its last lines', sh.burns ? own / pool.length : d.books / 5, sh.burns ? 'shelves' : 'desk');
   if (bindingOpen(s)) { const n = Object.keys(sh.pairs).length, to = [3, 7, 11, 16, 22, 30].filter(t => t <= PAIRS.filter(p => p.of.every(i => tierOpen(s, ENDING[i].tier))).length).find(t => t > n); if (to) add('week', `pairs-${to}`, `Discover ${to} special pairs`, `${n} so far`, n / to, 'shelves'); }
+
+  if (words.length) {
+    const made = Object.keys(ch.made), real = made.filter(k => k in TRUE_TITLES).length, all = Object.keys(TRUE_TITLES).length;
+    if (words.length < WORDS.length) add('week', `words-${Math.ceil((words.length + 1) / 6) * 6}`, 'Pull more words from the fire', `${words.length} of ${WORDS.length} words`, words.length / (Math.ceil((words.length + 1) / 6) * 6), 'shelves');
+    if (made.length && real < all) add('long', 'true-titles', 'Find the titles that were always books', `${real} of ${all}`, real / all, 'shelves');
+  }
 
   // ---- long term
   if (sh.burns === 0) add('long', 'fire', 'The shelf looks dry', 'Something happens when it is full', (d.books + bookFill(s)) / 5);

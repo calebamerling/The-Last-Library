@@ -1,5 +1,6 @@
 import { ENDING, ENDINGS } from '../content/endings';
 import { autoBurn, clerkHires, skill, staffed, work as peopleWork } from './people';
+import { readersTick } from './readers';
 import { N, ZERO, type Num } from './num';
 import { rulesOf, specialOf, touch, type Rules } from './rules';
 import { CURSE } from '../content/curses';
@@ -186,6 +187,7 @@ function finishBook(s: GameState, emit: Emit) {
   s.story.seen[story] = (s.story.seen[story] ?? 0) + 1;
   d.book = newBook(b.fires ? Math.max(0, d.books - 1) : d.books, story, r.length);
   if (spill.gt(0)) d.book.done = spill;
+  if (r.echo && !r.manual && d.books % 2 === 0) d.book.done = d.book.done.max(d.book.need.times(r.echo));
   if (d.candle) d.book.lit[d.candle] = true;
   if (d.wander) d.book.lit[d.wander] = true;
 }
@@ -283,6 +285,7 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopA
   }
   checkLive(s, emit);
   reveal(s, emit);
+  readersTick(s, emit);
   return 0;
 }
 /**
@@ -327,6 +330,7 @@ export function press(s: GameState, emit: Emit = quiet) {
   pour(s, 'letters', q.press, q.light);
   const st = d.candle ?? d.wander;
   if (r.pressPush && st) pour(s, st, q[st].times(r.pressPush), q.light);
+  if (r.toll && st && d.presses % r.tollEvery === 0) pour(s, st, q[st].times(r.toll), q.light);
   if (r.recruit) {
     const kind = HELPER_IDS.find(h => d.helpers[h] > 0);
     if (kind && ++d.recruitCount >= recruitNeed(s)) { d.recruitCount = 0; d.helpers[kind]++; }

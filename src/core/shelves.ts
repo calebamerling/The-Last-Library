@@ -3,6 +3,8 @@ import { pairKey } from '../content/pairs';
 import { NODE, TREE, type Branch } from '../content/tree';
 import { CLUES } from '../content/clues';
 import { advance, bookFill, cheapest, earn, openEndings, pickStory, thickness, type Emit } from './engine';
+import { drawWords, recordTitle } from './charred';
+import { titleServed } from './readers';
 import { autoAsh, decreeProblem, judgeDecree } from './resets';
 import { skill, staffed } from './people';
 import { SETS } from '../content/sets';
@@ -40,7 +42,7 @@ function burnEndings(s: GameState): string[] {
   if (bookFill(s) >= 0.9 && !rulesOf(s).manual) out.push('unfinished');
   return out;
 }
-export interface BurnResult { ash: Num; kept: string | null; books: number }
+export interface BurnResult { ash: Num; kept: string | null; books: number; words: string[] }
 export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto = false): BurnResult | null {
   if (!canBurn(s)) return null;
   const options = keepable(s);
@@ -60,12 +62,12 @@ export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto
   if (pick?.fresh) { sh.owned[pick.id] = { edition: 1, at: sh.burns }; sh.pile = sh.pile.filter(i => i !== pick.id); }
   else if (pick) sh.owned[pick.id].edition++;
   if (s.characters.forgets) SETS.forEach((x, i) => { if (!setsBefore[i] && setDone(s, x.of)) emit({ type: 'set', id: x.id }); });
-  const ash = d.ash.floor();
+  const ash = d.ash.times(bookFill(s) > 0.5 ? 1 + rulesOf(s).lastWords : 1).floor();
   sh.ash = sh.ash.plus(ash); sh.totalAsh = sh.totalAsh.plus(ash); sh.bestBurn = sh.bestBurn.max(ash);
   sh.eraAsh = sh.eraAsh.plus(ash);
   sh.burns++;
   judgeDecree(s, d.books, emit);
-  const result = { ash, kept: pick?.id ?? null, books: d.books };
+  const result = { ash, kept: pick?.id ?? null, books: d.books, words: drawWords(s, d.books) };
   // What walks out of the fire is decided by the rules you burned with.
   const book = survivingBook(s), vocab = sh.tree.e2 ? d.vocab * 0.25 : 0;
   s.stats.reveal.shelves = true;
@@ -136,6 +138,7 @@ export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
     const sp = specialOf(x);
     if (sp && !(sp.id in sh.pairs)) { sh.pairs[sp.id] = Object.keys(sh.pairs).length; emit({ type: 'pair', id: sp.id }); }
   }
+  recordTitle(s, emit); titleServed(s);
   const r = rulesOf(s);
   if (sh.tree.k1) { d.words = d.words.plus(100); d.totalWords = d.totalWords.plus(100); }
   let staff = HELPER_IDS;

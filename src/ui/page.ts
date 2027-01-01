@@ -5,16 +5,17 @@ import { rates, thickness } from '../core/engine';
 import { BALANCE } from '../core/state';
 import { rulesOf } from '../core/rules';
 import type { GameState } from '../core/types';
+import { titleTale } from '../content/words';
 import { QUILL } from './art';
 
 const PER_PAGE = BALANCE.lettersPerWord * BALANCE.wordsPerPage;
 /** Text of page `n` of a book: the story first, then scraps, cut so each page holds exactly 300 letters. */
-function pageText(story: string, whole: boolean, seed: number, n: number): string {
+function pageText(story: string, whole: boolean, seed: number, n: number, tale = ''): string {
   const st = STORIES[story] ?? STORIES.ordinary_fire;
   const pick = (i: number) => FRAGMENTS[(seed * 7 + i * 5) % FRAGMENTS.length];
-  const parts = [whole ? `${st.body} ${st.end}` : `${st.body} . . .`];
+  const parts = [whole ? `${st.body} ${st.end}` : `${st.body} . . .`, ...(tale ? [tale] : [])];
   const count = (t: string) => t.replace(/\s/g, '').length;
-  let total = count(parts[0]), i = 0;
+  let total = parts.reduce((a, p) => a + count(p), 0), i = 0;
   while (total < (n + 1) * PER_PAGE) { const f = pick(i++); parts.push(f); total += count(f); }
   return slice(parts.join('\n'), n * PER_PAGE, PER_PAGE);
 }
@@ -51,7 +52,7 @@ export class PageView {
     const whole = !!s.shelves.owned[b.story] || s.desk.found.includes(b.story) || s.shelves.pile.includes(b.story);
     const key = `${b.story}|${s.desk.books}|${Math.min(n, 1e6)}|${whole}`, busy = this.blur > 0.5;
     if (!busy) {
-      if (key !== this.key) { if (this.key && this.shown > 40) this.turn(calm); this.key = key; this.text = pageText(b.story, whole, s.desk.books + s.shelves.burns * 3, n % 40); this.shown = -1; }
+      if (key !== this.key) { if (this.key && this.shown > 40) this.turn(calm); this.key = key; this.text = pageText(b.story, whole, s.desk.books + s.shelves.burns * 3, n % 40, s.charred.title.length === 2 ? titleTale(s.charred.title[0], s.charred.title[1]).trim() : ''); this.shown = -1; }
       const c = firstLetters(this.text, Math.round(part * PER_PAGE + 1e-6));
       if (c !== this.shown) {
         const grew = c > this.shown && this.shown >= 0; this.shown = c; const cut = Math.max(0, c - 5); this.dry.nodeValue = this.text.slice(0, cut); this.wet.textContent = this.text.slice(cut, c);

@@ -43,6 +43,8 @@ export const newGame = (now = 0): GameState => ({
   characters: { forgets: 0, eraForgets: 0, memories: N(0), eraMemories: N(0), tree: {}, met: {}, jobs: {}, last: { ash: N(0), books: 0, deep: 0 }, plan: ['words', 'books'], fireAt: 12, nextHire: 0, nextLight: 0 },
   wing: { unwrites: 0, whispers: N(0), tree: {}, open: [], beaten: {} },
   author: { ended: false, authority: N(0), tree: {}, library: 1, decree: [], best: 0 },
+  charred: { words: {}, title: [], made: {}, last: [] },
+  readers: { visit: null, loan: null, next: 0, helped: 0, notes: {} },
   goals: { pins: {} },
   story: { seen: { ordinary_fire: 1 }, clues: [], readClues: 0 },
   settings: { sound: false, calm: false },

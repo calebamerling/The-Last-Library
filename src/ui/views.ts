@@ -7,8 +7,10 @@ import { BRANCHES, TREE } from '../content/tree';
 import { OIL_MAX, affordable, canClose, canHire, canHireKind, canMoveCandle, helperShown, nextMilestone, price, rates, recruitNeed, thickness, worth } from '../core/engine';
 import { nextUp, nudge, secondsToBook, SIZES } from '../core/goals';
 import { fmt, fmtTime } from '../core/num';
-import { MAX_EDITION, bindShare, rulesOf, specialOf, strengthIn, editionStrength } from '../core/rules';
+import { MAX_EDITION, bindShare, rulesOf, specialOf, strengthIn, storyStrength } from '../core/rules';
 import { bindingOpen, burnNeed, canBurn, canBuy, keepNeed, keepable, ownedIds, shelved } from '../core/shelves';
+import { titleSection } from './door';
+import { READERS } from '../content/readers';
 import { forgetOmen, shelvesLater } from './rooms';
 import { HELPERS } from '../core/state';
 import { HELPER_IDS, STAGES, type GameState, type HelperId, type Stage } from '../core/types';
@@ -93,9 +95,9 @@ export function shelvesTab(s: GameState, v: View): string {
   }).join('');
   const card = (id: string) => {
     const e = ENDING[id], st = STORIES[id], o = sh.owned[id], opened = v.open === id, placed = on.includes(id);
-    return `<article class="card ${placed ? 'placed' : ''} ${v.picked === id ? 'picked' : ''}" data-k="${id}">${cover(id, o.edition)}
-      <header><h4>${esc(e.title)}</h4>${stars(o.edition)}</header><p>${esc(e.rule(editionStrength(o.edition, s)))}</p>
-      ${opened ? `<blockquote>${esc(st.body)} <b>${esc(st.end)}</b></blockquote>` : ''}
+    return `<article class="card ${placed ? 'placed' : ''} ${v.picked === id ? 'picked' : ''}" data-k="${id}">${cover(id, o.edition)}${id in s.readers.notes ? '<i class="ribbon"></i>' : ''}
+      <header><h4>${esc(e.title)}</h4>${stars(o.edition)}</header><p>${esc(e.rule(storyStrength(s, id)))}</p>
+      ${opened ? `<blockquote>${esc(st.body)} <b>${esc(st.end)}</b></blockquote>${id in s.readers.notes && READERS[id] ? `<p class="margin"><span>${esc(READERS[id].note)}</span><small>${esc(READERS[id].who)}. The story is a tenth stronger for it.</small></p>` : ''}` : ''}
       <footer>${free && !placed ? `<button class="chip act" data-act="pick:${id}" aria-pressed="${v.picked === id}">${v.picked === id ? 'Put back' : 'Choose'}</button>` : placed ? '<small>On the shelf</small>' : ''}<button class="link" data-act="read:${id}">${opened ? 'Close' : 'Read it'}</button></footer></article>`;
   };
   const unknown = ENDINGS.filter(e => !sh.owned[e.id] && (s.story.seen[e.id] ?? 0) > 0);
@@ -106,6 +108,7 @@ export function shelvesTab(s: GameState, v: View): string {
   const found = PAIRS.filter(p => p.id in sh.pairs);
   return `${free ? `<div class="begin"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">Begin a new library</button></div>` : ''}
   <section><h3>The shelf</h3><p class="sub">${free ? 'Changes stay until the next fire.' : 'These rules hold until you burn this library.'}${bind ? ' Two stories can be bound into one place. Some belong together.' : ''}</p><div class="slots">${slots}</div></section>
+  ${titleSection(s)}
   <section><h3>Stories you saved</h3><div class="cards">${own.map(card).join('')}</div>${lost ? `<h3>Stories without endings</h3><ul class="lost">${lost}</ul>` : ''}</section>
   ${ashTree(s)}
   ${found.length ? `<section><h3>Special pairs</h3><div class="cards">${found.map(p => `<article class="card pairc" data-k="${p.id}"><div class="stand">${p.of.map(i => cover(i, sh.owned[i]?.edition ?? 1)).join('')}</div><header><h4>${esc(p.title)}</h4></header><p class="sub">${p.of.map(i => esc(ENDING[i].title)).join(' + ')}</p><p>${esc(p.rule)}</p><blockquote>${esc(PAIR[p.id].tale)}</blockquote></article>`).join('')}</div></section>` : ''}
@@ -128,6 +131,6 @@ export function burnDialog(s: GameState, choice: string | null): string {
   const opts = keepable(s), any = opts.some(o => o.ok), fresh = opts.some(o => o.fresh);
   return `<h2>${any ? 'You can carry one story out' : 'Let it burn?'}</h2>
   <p class="sub">${any ? (fresh ? 'Its ending becomes a rule in every library you put it in. The others will wait in the Scorched Pile.' : 'Nothing new this time, so one you own can gain an edition and grow stronger.') : fresh ? `This library is too small to save a story whole (${keepNeed(s)} books needed). New endings will wait in the Scorched Pile.` : 'Nothing to carry out this time. You will still have the ash.'}</p>
-  <div class="cards">${opts.filter(o => o.ok || (o.fresh && !any)).map(o => { const e = ENDING[o.id], st = STORIES[o.id]; return `<button class="card keep" data-k="${o.id}" data-act="keep:${o.id}" ${o.ok ? '' : 'aria-disabled="true"'} aria-pressed="${choice === o.id}">${cover(o.id, o.edition)}<h4>${esc(e.title)}</h4>${o.fresh ? `<blockquote>. . . ${esc(st.end)}</blockquote>` : stars(o.edition)}<p>${esc(e.rule(editionStrength(o.edition, s)))}</p></button>`; }).join('')}</div>
+  <div class="cards">${opts.filter(o => o.ok || (o.fresh && !any)).map(o => { const e = ENDING[o.id], st = STORIES[o.id]; return `<button class="card keep" data-k="${o.id}" data-act="keep:${o.id}" ${o.ok ? '' : 'aria-disabled="true"'} aria-pressed="${choice === o.id}">${cover(o.id, o.edition)}<h4>${esc(e.title)}</h4>${o.fresh ? `<blockquote>. . . ${esc(st.end)}</blockquote>` : stars(o.edition)}<p>${esc(e.rule(storyStrength(s, o.id, o.edition)))}</p></button>`; }).join('')}</div>
   <div class="acts"><button class="link" data-act="cancel">Not yet</button><button class="big fire-go" data-act="ignite" ${any && !choice ? 'aria-disabled="true"' : ''}>Burn it all for ${fmt(s.desk.ash.floor())} ash</button></div>`;
 }

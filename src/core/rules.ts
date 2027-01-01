@@ -3,6 +3,7 @@ import { ENDING } from '../content/endings';
 import { SETS } from '../content/sets';
 import { CLAUSE, AUTHOR_TREE } from '../content/author';
 import { PAIR_BY_KEY, pairKey, type SpecialPair } from '../content/pairs';
+import { titleVoices } from '../content/words';
 import type { GameState, HelperId, Piece, ShelfSlot } from './types';
 
 export const MAX_EDITION = 5;
@@ -11,9 +12,11 @@ export const bindShare = (s: GameState) => Math.min(1, (s.wing.tree.b1 ? 1 : s.s
 export const setDone = (s: GameState, of: string[]) => of.every(id => (s.shelves.owned[id]?.edition ?? 0) >= 2);
 export const specialOf = (slot: ShelfSlot): SpecialPair | undefined => (slot.b ? PAIR_BY_KEY[pairKey(slot.a, slot.b)] : undefined);
 
+/** A story somebody borrowed and brought back is a little stronger, for good. */
+export const storyStrength = (s: GameState, id: string, edition = s.shelves.owned[id]?.edition ?? 1) => editionStrength(edition, s) * (id in s.readers.notes ? 1.1 : 1);
 /** Strength of one ending where it sits on the shelf. */
 export function strengthIn(s: GameState, slot: ShelfSlot, id: string): number {
-  const e = editionStrength(s.shelves.owned[id]?.edition ?? 1, s);
+  const e = storyStrength(s, id);
   return slot.b && !specialOf(slot) ? e * bindShare(s) : e;
 }
 
@@ -34,6 +37,7 @@ export interface Rules {
   noCandle: boolean; noPress: boolean; noStaff: boolean; oneShelf: boolean; blind: boolean; rot: number;
   away: number; here: number; balance: number; crowd: number; patience: number; ashSpeed: number; staffBoost: number;
   curseFeed: number; thicker: number; empty: number; tide: number; collector: number; headstart: number; amplify: number; tens: number;
+  echo: number; lastWords: number; toll: number; tollEvery: number;
 }
 const blank = (): Rules => ({
   survivors: 0, pressPush: 0, still: 0, stillDelay: 20, fixed: false, grow: 0, dim: 1, glowFor: 0, glowGain: 0,
@@ -43,6 +47,7 @@ const blank = (): Rules => ({
   all: 1, who: { quill: 1, typesetter: 1, scribe: 1, binder: 1 }, prices: 1, ash: 1, length: 1, bright: 0,
   noCandle: false, noPress: false, noStaff: false, oneShelf: false, blind: false, rot: 0,
   away: 1, here: 1, balance: 0, crowd: 0, patience: 0, ashSpeed: 0, staffBoost: 0, curseFeed: 0, thicker: 0, empty: 0, tide: 0, collector: 0, headstart: 0, amplify: 0, tens: 0,
+  echo: 0, lastWords: 0, toll: 0, tollEvery: 25,
 });
 function add(r: Rules, p: Piece, s: number) {
   switch (p.kind) {
@@ -52,7 +57,7 @@ function add(r: Rules, p: Piece, s: number) {
     case 'candleFixed': r.fixed = true; break;
     case 'candleGrow': r.grow += p.gain * s; break;
     case 'candleDim': r.dim *= p.factor; break;
-    case 'afterglow': r.glowFor = p.seconds; r.glowGain += p.gain * s; break;
+    case 'afterglow': r.glowFor = Math.max(r.glowFor, p.seconds); r.glowGain += p.gain * s; break;
     case 'darkness': r.dark += p.gain * s; r.darkLit *= p.lit; break;
     case 'bookSurvives': r.bookSurvives += p.gain * s; break;
     case 'sprint': r.sprintFor = Math.max(r.sprintFor, p.seconds); r.sprint += p.gain * s; r.sprintAfter *= p.after; break;
@@ -95,6 +100,9 @@ function add(r: Rules, p: Piece, s: number) {
     case 'collector': r.collector += p.gain * s; break;
     case 'headstart': r.headstart += Math.round(p.books * s); break;
     case 'amplify': r.amplify += p.gain * s; break;
+    case 'echo': r.echo = Math.min(0.9, r.echo + p.share); break;
+    case 'lastWords': r.lastWords += p.gain; break;
+    case 'toll': r.toll += p.seconds; r.tollEvery = p.every; break;
     case 'tens': r.tens += p.gain * s; break;
   }
 }
@@ -103,6 +111,8 @@ function* otherPieces(s: GameState): Generator<Piece> {
   for (const id of s.wing.open) yield* CURSE[id]?.pieces ?? [];
   for (const id of Object.keys(s.wing.beaten)) yield* CURSE[id]?.prize ?? [];
   if (s.characters.forgets) for (const st of SETS) if (setDone(s, st.of)) yield* st.prize;
+  const [a, b] = s.charred.title;
+  if (a && b) for (const v of titleVoices(a, b, s.charred.words)) yield* v.pieces;
   if (s.author.ended) {
     for (const id of s.author.decree) yield* CLAUSE[id]?.pieces ?? [];
     for (const n of AUTHOR_TREE) { const lv = s.author.tree[n.id] ?? 0; if (lv) yield* n.pieces(lv); }
