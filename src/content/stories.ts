@@ -37,6 +37,60 @@ export const STORIES: Record<string, Story> = {
   locked_door: {
     body: 'The door had been locked for so long that the family had stopped calling it a door. It was the place where the coats went. Then the key turned up in a cake. They drew lots. The youngest turned it, and the lock said a word nobody had heard for ninety years, and behind it there was',
     end: 'the same hall, the same coats, and the same family, looking back at them, holding a cake.' },
+  night_shift: {
+    body: 'The museum hired a man to watch it at night. He was good at it. He watched the bones and the bones behaved. In the thirtieth year he fell asleep, only for a minute, beside the long case with the whale in it, and when he woke his coat had been hung up, and his tea was hot, and the whale',
+    end: 'said: “Go back to sleep, love. We’ve got it.”' },
+  two_clerks: {
+    body: 'They had shared a desk for thirty years and never agreed. If one sharpened a pencil, so did the other. If one stayed late, both did. Their output was astonishing. When the first one died the second came in on the Monday, sat down, and looked at the empty chair for some time. Then he leaned across and',
+    end: 'moved its pencil slightly to the left. By the afternoon it had been moved back.' },
+  letter_never_sent: {
+    body: 'Dear sir, it began, and then there was nothing for eleven years. She took it out on birthdays. She had the envelope, and the stamp, and the address by heart. All it wanted was the middle. One evening she gave up, and sealed it empty, and walked it to the corner, and there was the postman, who looked at the envelope and',
+    end: 'handed her the reply. “Dear madam,” it said. “I know. Me too.”' },
+  census: {
+    body: 'The census man was thorough, so he asked the house as well. How many living? Four. How many otherwise? There was a pause, and then from upstairs came the sound of a great many people shuffling into a line. He licked his pencil. Name, he said. It took until Thursday. At the very end of the line stood a man with a pencil, who',
+    end: 'looked just as tired as he was. “Occupation?” they both said.' },
+  clockmaker: {
+    body: 'On his one day off the clockmaker stopped every clock in the shop, so as not to be reminded. It was very quiet. He had a sandwich. He had another, and it was the same sandwich. Outside, a bird was in the middle of the air. He began to suspect that he had been more important than they paid him for, and he',
+    end: 'took another day. He has had nine thousand of them so far. He starts them all again for a moment, now and then, when he wants a new sandwich.' },
+  bonfire: {
+    body: 'Dear Bonfire, wrote the children, thank you for last year. This year we have brought you a chair. They wrote every autumn and the bonfire, being a bonfire, answered in smoke, which nobody could read. Then a girl from the coast came to stay, whose grandfather had been a signalman, and she stood and looked up at it and began to laugh. It said',
+    end: '“Dear children. Please stop sending chairs. I would so love a visit.” So they sat down.' },
+  borrowed_name: {
+    body: 'He lent his name to a friend who had none, just for the weekend. The friend was careful with it. He took it to a dance. He signed it on a hotel register, in a better hand than it was used to. On the Monday he brought it back, brushed and folded, and the owner put it on and found that it',
+    end: 'had been happy. It took him years to grow into it.' },
+  second_copy: {
+    body: 'The forger made one perfect copy of the painting and then could not tell them apart. He hung both. He asked his wife, who pointed at one. He asked her again on the Tuesday and she pointed at the other. That night he heard the two of them talking, low, in the hall, and he crept down, and one was saying to the other',
+    end: '“Don’t worry. He’s only the second one himself.”' },
+  polite_curse: {
+    body: 'The curse knocked before coming in. It was sorry to bother them. It was to be seven generations, if that was convenient, and it had brought its own slippers. They gave it the back bedroom. It took their luck and some of their hair and always, always rinsed the bath. When the seventh generation was grown, the curse stood in the hall with its little case, and',
+    end: 'nobody would let it through the door. “Eight,” said the youngest. “Call it eight.”' },
+  hungry_atlas: {
+    body: 'The atlas ate the almanac first, and nobody minded, for it was last year’s. Then it ate the dictionary, and its rivers had names nobody could pronounce. By spring it had the whole reference section and had started on the chairs. An expert was sent for. He opened it at the index and ran his finger down, and there, between Esker and Estuary, he found',
+    end: 'Expert, page 412. It was a good likeness. He could see himself from there, leaning in.' },
+  silence: {
+    body: 'The monks had been silent for two hundred years, and were good at it, and a little proud. Then a new one came who was better. His sandals made no noise. His soup made no noise. In the evenings they gathered to not hear him. At last the abbot, who could bear it no longer, wrote on a slate: HOW? And the new monk took the chalk and wrote',
+    end: '“I left in March.”' },
+  understudy: {
+    body: 'In forty years the great man never missed a night, and in forty years she never went on. She knew every line. She knew his cough. On the last night of the last season she stood in the wings in full costume, as always, and he came off for the interval and looked at her, and for the first time, he',
+    end: 'forgot his words. She gave him them. “No,” he said. “Yours.” And he took her place in the dark, and watched.' },
+  tide_table: {
+    body: 'The town was poor and could only afford to rent the sea. It came at six and went back at noon. They were careful with it. When the payments stopped two men came with a van, and stood on the front, and looked at how much there was, and at the van. The whole town was watching. The older man took off his hat, and',
+    end: 'wrote “not at home” on his form. It still comes in twice a day, in case anyone is checking.' },
+  inheritance: {
+    body: 'To my nephew, the house. To my niece, the silver. To the cat, an apology. And to whoever is reading this aloud, the lawyer read aloud, I leave the thing on the top of the wardrobe, which has been so patient. The family looked at the lawyer. The lawyer looked at the page. He had a wardrobe at home. He had sometimes wondered about the',
+    end: 'creak. He went home and said, to the top of it, “I believe you’re mine.” “Other way round,” it said kindly. “But come up.”' },
+  umbrella: {
+    body: 'Every umbrella ever left on a train comes in the end to a long room under the city. There are four million. One woman looks after them. She opens each of them once a year, so that they do not forget. In the dry summer, when the river failed, the mayor himself came down to her with his hat in his hands, and asked, and she nodded, and',
+    end: 'had them all opened at once, indoors. It rained for a month.' },
+  rehearsal: {
+    body: 'The funeral was rehearsed on the Wednesday, with the deceased helping. He thought the hymn was slow. He thought his brother could cry more. They ran it again from the coffin. It went so well, and there was such a good feeling in the church, that at the end everybody looked at one another, and nobody quite liked to say it, until the vicar said',
+    end: '“Shall we leave it there?” He lived another thirty years. They still do it every Wednesday.' },
+  mirror: {
+    body: 'The index had been printed backwards, so that to find a thing you had to start from what you wanted it for. Under Comfort it said: see Soup. Under Soup it said: see Mother. Scholars disliked it. A man came in from the rain one day and looked up his own name, as anyone would, and read the entry, and sat down. It said: see',
+    end: 'You, the woman at the next table, who has looked up hers, and is staring at you.' },
+  last_proof: {
+    body: 'The proofreader found one mistake in the world. It was small. It was in a hedge outside Lowick, where a leaf had been attached the wrong way round. She marked it in the margin of the sky, in blue, and waited. All summer nothing happened. In October a man in overalls came down the lane with a ladder, and looked at the leaf, and at her, and',
+    end: 'said, “We’d left that in so you’d have something to do.” He fixed it. She has been looking, happily, ever since.' },
 };
 /** Scraps that fill the rest of a book once its story has been told. */
 export const FRAGMENTS = [

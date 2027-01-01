@@ -34,7 +34,30 @@ export type Piece =
   | { kind: 'moveBurst'; seconds: number; cooldown: number }
   | { kind: 'lampStill'; rate: number }
   | { kind: 'darkPrices'; factor: number }
-  | { kind: 'recruit'; presses: number };
+  | { kind: 'recruit'; presses: number }
+  // general tools, shared by later endings, curses, rewards and decrees
+  | { kind: 'all'; gain: number }                     // everyone faster
+  | { kind: 'who'; who: HelperId; factor: number }
+  | { kind: 'prices'; factor: number }
+  | { kind: 'ash'; gain: number }
+  | { kind: 'length'; factor: number }                // longer or shorter books
+  | { kind: 'bright'; gain: number }
+  | { kind: 'noCandle' } | { kind: 'noPress' } | { kind: 'noStaff' } | { kind: 'oneShelf' } | { kind: 'blind' }
+  | { kind: 'rot'; perSecond: number }                // unspent words fade
+  | { kind: 'awayBoost'; gain: number; here: number }
+  | { kind: 'balance'; gain: number }
+  | { kind: 'crowd'; gain: number }
+  | { kind: 'patience'; gain: number }
+  | { kind: 'ashSpeed'; gain: number }
+  | { kind: 'staffBoost'; gain: number }
+  | { kind: 'curseFeed'; gain: number }
+  | { kind: 'thicker'; share: number }
+  | { kind: 'emptySlots'; gain: number }
+  | { kind: 'tide'; gain: number }
+  | { kind: 'collector'; gain: number }
+  | { kind: 'headstart'; books: number }
+  | { kind: 'amplify'; gain: number }
+  | { kind: 'tens'; gain: number };
 
 export interface OpenBook {
   story: string;

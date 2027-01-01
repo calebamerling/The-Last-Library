@@ -4,6 +4,8 @@ import { fmtTime } from '../core/num';
 export interface Ending {
   id: string;
   title: string;
+  /** 2 appears after the first Forget, 3 after the first Unwrite. */
+  tier?: 2 | 3;
   /** Plain hint, shown once the story has been seen three times. */
   hint: string;
   how: string;
@@ -52,5 +54,61 @@ export const ENDINGS: Ending[] = [
   { id: 'locked_door', title: 'The Locked Door', hint: 'Go away. Come back.', how: 'Return after at least an hour away.',
     pieces: [{ kind: 'lamp', perHour: 60, gain: 3 }],
     rule: s => `Each hour away fills a lamp with ${fmtTime(60 * s)} of oil. While it burns, everyone works ${x(1 + 3 * s)} as fast.` },
+  // ---- after the first Forget
+  { id: 'night_shift', tier: 2, title: 'The Night Shift', hint: 'They do their best work when you are asleep.', how: 'Have 10 books finished in one absence.',
+    pieces: [{ kind: 'awayBoost', gain: 1, here: 0.7 }],
+    rule: s => `While you are away the library works ${x(1 + s)} as fast. While you are here, at 70%.` },
+  { id: 'two_clerks', tier: 2, title: 'The Two Clerks', hint: 'Neither will allow the other to get ahead.', how: 'Have exactly as many of one helper as another, 25 or more of each.',
+    pieces: [{ kind: 'balance', gain: 2 }],
+    rule: s => `The more evenly you hire, the faster everyone works. Perfectly even: ${x(1 + 2 * s)}.` },
+  { id: 'letter_never_sent', tier: 2, title: 'The Letter Never Sent', hint: 'Get a long way without a single quill.', how: 'Finish 8 books in a library without hiring a quill.',
+    pieces: [{ kind: 'who', who: 'quill', factor: 0 }, { kind: 'who', who: 'scribe', factor: 3 }, { kind: 'who', who: 'binder', factor: 3 }],
+    rule: s => `Quills refuse to write. Scribes and binders work ${x(1 + 2 * s)} as fast.` },
+  { id: 'census', tier: 2, title: 'The Census of Ghosts', hint: 'Fill the building.', how: 'Have 200 helpers at once.',
+    pieces: [{ kind: 'crowd', gain: 0.2 }],
+    rule: s => `Everyone works ${pc(0.2 * s)} faster for every 50 helpers in the building.` },
+  { id: 'clockmaker', tier: 2, title: "The Clockmaker's Day Off", hint: 'Keep one library going for a long while.', how: 'Keep one library going for 3 hours of work.',
+    pieces: [{ kind: 'patience', gain: 0.3 }],
+    rule: s => `The longer a library stands, the faster it works: ${x(1 + 0.3 * s * Math.log2(13))} after an hour.` },
+  { id: 'bonfire', tier: 2, title: 'Letters to a Bonfire', hint: 'Each fire bigger than the last.', how: 'Burn 3 libraries in a row, each leaving more ash than the one before.',
+    pieces: [{ kind: 'ashSpeed', gain: 0.25 }],
+    rule: s => `The more ash this library would leave, the faster it works. At a million ash: ${x(1 + 0.25 * s * 6)}.` },
+  { id: 'borrowed_name', tier: 2, title: 'The Borrowed Name', hint: 'Nobody’s desk should be empty.', how: 'Finish 5 books with at least 3 people at work.',
+    pieces: [{ kind: 'staffBoost', gain: 0.3 }],
+    rule: s => `Every person at work makes all the helpers ${pc(0.3 * s)} faster.` },
+  { id: 'second_copy', tier: 2, title: 'The Second Copy', hint: 'Print one of them again, and again.', how: 'Own a third edition of any story.',
+    pieces: [{ kind: 'ash', gain: 1.2 }, { kind: 'length', factor: 1.6 }],
+    rule: s => `Books are 60% longer, and every one leaves ${x(1 + 1.2 * s)} the ash.` },
+  // ---- after the first Unwrite
+  { id: 'polite_curse', tier: 3, title: 'A Polite Curse', hint: 'Write with something forbidden open on the desk.', how: 'Finish 10 books with a cursed book open.',
+    pieces: [{ kind: 'curseFeed', gain: 0.6 }],
+    rule: s => `Everyone works ${pc(0.6 * s)} faster for each cursed book that is open.` },
+  { id: 'hungry_atlas', tier: 3, title: 'The Hungry Atlas', hint: 'Let one book swallow a thousand.', how: 'Write a book 5,000 times its usual length.',
+    pieces: [{ kind: 'thicker', share: 0.15 }],
+    rule: s => `By candlelight on Pages, books can grow to ${x(1 / (1 - Math.min(0.93, 0.75 + 0.15 * s)))} their length instead of ×4.` },
+  { id: 'silence', tier: 3, title: 'An Hour of Silence', hint: 'A whole library, and you never touch the button.', how: 'Finish 15 books in a library without pressing the button once.',
+    pieces: [{ kind: 'all', gain: 1.8 }, { kind: 'noPress' }],
+    rule: s => `The button does nothing. Everyone works ${x(1 + 1.8 * s)} as fast.` },
+  { id: 'understudy', tier: 3, title: 'The Understudy', hint: 'Go on with an empty shelf.', how: 'Finish 12 books with nothing on the shelf.',
+    pieces: [{ kind: 'emptySlots', gain: 1 }],
+    rule: s => `Everyone works ${x(1 + s)} as fast for each empty place on the shelf.` },
+  { id: 'tide_table', tier: 3, title: 'The Tide Table', hint: 'In and out, in and out.', how: 'Move the candle 40 times in one library.',
+    pieces: [{ kind: 'tide', gain: 2 }],
+    rule: s => `Each minute a tide lifts a different stage, which then works ${x(1 + 2 * s)} as fast.` },
+  { id: 'inheritance', tier: 3, title: 'The Inheritance', hint: 'Send a crowd out of the fire.', how: 'Have 60 helpers walk out of one fire.',
+    pieces: [{ kind: 'prices', factor: 0.3 }],
+    rule: s => `Helpers cost ${pc(0.3 ** s)} of their price.` },
+  { id: 'umbrella', tier: 3, title: 'The Umbrella Department', hint: 'Somebody has to look after all of these.', how: 'Own 24 endings.',
+    pieces: [{ kind: 'collector', gain: 0.06 }],
+    rule: s => `Everyone works ${pc(0.06 * s)} faster for every ending you own.` },
+  { id: 'rehearsal', tier: 3, title: 'The Dress Rehearsal', hint: 'Burn it almost before it starts.', how: 'Burn a library of at least 4 books within 90 seconds.',
+    pieces: [{ kind: 'headstart', books: 3 }],
+    rule: s => `Each library opens with ${Math.round(3 * s)} books already on its shelf.` },
+  { id: 'mirror', tier: 3, title: 'The Mirror Index', hint: 'Two perfect couples, side by side.', how: 'Write 5 books with two special pairs on the shelf.',
+    pieces: [{ kind: 'amplify', gain: 0.25 }],
+    rule: s => `Every other story on the shelf is ${pc(0.25 * s)} stronger.` },
+  { id: 'last_proof', tier: 3, title: 'The Last Proof', hint: 'A hundred of everyone.', how: 'Have 100 of each kind of helper.',
+    pieces: [{ kind: 'tens', gain: 0.06 }],
+    rule: s => `Every tenth helper of a kind makes them ${pc(0.35 + 0.06 * s)} better instead of 35%.` },
 ];
 export const ENDING: Record<string, Ending> = Object.fromEntries(ENDINGS.map(e => [e.id, e]));
