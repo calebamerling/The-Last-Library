@@ -13,7 +13,7 @@ import { titleSection } from './door';
 import { place } from '../core/rail';
 import { skyline } from './railart';
 import { townNews } from './town';
-import { flameLine, perch } from './pets';
+import { flameLine, lunchChip, perch } from './pets';
 import { carried, catNap, deskNews } from './train';
 import { READERS } from '../content/readers';
 import { forgetOmen, shelvesLater } from './rooms';
@@ -57,7 +57,7 @@ export function bulkBar(s: GameState, v: View): string {
   return `<div class="bulk" role="group" aria-label="How many to hire">${([1, 10, 'max'] as const).map(b => `<button data-act="bulk:${b}" aria-pressed="${v.bulk === b}">${b === 'max' ? 'Most' : `×${b}`}</button>`).join('')}</div>`;
 }
 export function extras(s: GameState): string {
-  const r = rulesOf(s), d = s.desk, out: string[] = [];
+  const r = rulesOf(s), d = s.desk, out: string[] = [lunchChip(s)];
   if (townNews(s)) out.push('<button data-k="town" class="chip act hot" data-act="go:town">The town has unfolded</button>');
   out.push(...deskNews(s));
   if (d.vocab > 0.5) out.push(`<span data-k="vocab" class="chip">Vocabulary ×${r.blind ? '▒▒' : ((1 + d.vocab) ** 0.35).toFixed(2)}</span>`);

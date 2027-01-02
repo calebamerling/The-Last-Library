@@ -5,7 +5,7 @@ import { CLAUSE, AUTHOR_TREE } from '../content/author';
 import { PAIR_BY_KEY, pairKey, type SpecialPair } from '../content/pairs';
 import { titleVoices } from '../content/words';
 import { CAT_WARMTH, blankCopy, catOn, duo, phoenixStrength, powerPieces } from './powers';
-import { petPieces, petTaste } from './pets';
+import { petPieces, petTastes } from './pets';
 import { townPieces } from './town';
 import type { GameState, HelperId, Piece, ShelfSlot } from './types';
 
@@ -147,7 +147,7 @@ export function rulesOf(s: GameState): Rules {
   }
   const copy = blankCopy(s), from = copy && slots.find(x => x && (x.a === copy || x.b === copy)); // the copy is as strong as the story is where it stands
   if (copy && from) for (const p of ENDING[copy]?.pieces ?? []) if (p.kind !== 'amplify') add(r, p, strengthIn(s, from, copy) * (1 + r.amplify) * (duo(s, 'loaf') && !catOn(s, from) ? CAT_WARMTH : 1));
-  const ate = petTaste(s); if (ate) for (const p of ENDING[ate.story]?.pieces ?? []) if (p.kind !== 'amplify') add(r, p, ate.strength);
+  for (const ate of petTastes(s)) for (const p of ENDING[ate.story]?.pieces ?? []) if (p.kind !== 'amplify') add(r, p, ate.strength);
   if (s.wing.open.length && s.wing.tree.b3) r.all *= 1.5 ** s.wing.open.length;
   cache.set(s, r);
   return r;

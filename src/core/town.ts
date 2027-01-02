@@ -25,6 +25,7 @@ export function deliver(s: GameState, light: number, again = false) {
 
 export const plotOf = (s: GameState, id: string) => s.town.plots.indexOf(id);
 export const levelOf = (s: GameState, id: string) => (plotOf(s, id) < 0 ? 0 : Math.max(1, Math.min(MAX_LEVEL, Math.floor(s.town.levels[id] ?? 1))));
+export const townLevels = (s: GameState) => BUILDINGS.reduce((n, b) => n + levelOf(s, b.id), 0);
 export const unbuilt = (s: GameState) => BUILDINGS.filter(b => plotOf(s, b.id) < 0);
 /** The stories whose houses stand behind a plot: the first place on the shelf is the first plot, and so on. */
 export function storiesAt(s: GameState, plot: number): string[] {

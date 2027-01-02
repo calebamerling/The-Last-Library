@@ -1,4 +1,5 @@
-// Fused creatures: drawn and planned, but not in the game yet. See “Fusions” in SPEC.md.
+// Fused creatures. Ten pairs have a body of their own; any other two ride on one another.
+import { fusionOf } from '../content/fusions';
 import { ART } from './petart';
 
 const eye = (x: number, y: number, r = 5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#1d1009"/><circle cx="${x + r * .35}" cy="${y - r * .35}" r="${r * .36}" fill="#fff6dd"/>`;
@@ -20,16 +21,10 @@ export const FUSION_ART: Record<string, string> = {
   squid: sh(72) + `<g stroke="#5f6b2e" stroke-width="13" fill="none" stroke-linecap="round"><path d="M70 120c-10 20-28 24-46 18M90 126c-2 12-12 18-24 18M110 126c2 12 12 18 24 18M130 118C154 122 168 108 166 84M68 104C44 104 32 92 34 70"/></g><path d="M52 96c-4-44 20-62 48-62s52 18 48 62c-2 24-22 34-48 34S54 120 52 96Z" fill="#7d8a3d"/><path d="M66 104c6-10 20-14 34-14s28 4 34 14c-4 14-18 20-34 20s-30-6-34-20Z" fill="#d8cf94"/><g fill="#476ca6"><circle cx="64" cy="78" r="5"/><circle cx="136" cy="78" r="5"/><circle cx="128" cy="62" r="3.500"/><circle cx="72" cy="62" r="3.500"/></g><circle cx="78" cy="42" r="17" fill="#7d8a3d"/><circle cx="122" cy="42" r="17" fill="#7d8a3d"/><circle cx="78" cy="41" r="11" fill="#fff0c0"/><circle cx="122" cy="41" r="11" fill="#fff0c0"/><ellipse cx="78" cy="42" rx="7" ry="4.500" fill="#1d1009"/><ellipse cx="122" cy="42" rx="7" ry="4.500" fill="#1d1009"/><path d="M68 84q32 14 64 0" stroke="#3f4a1c" stroke-width="4" fill="none" stroke-linecap="round"/><g transform="translate(34 62) rotate(-14)"><path d="M-7-36a9 9 0 0 1 14 0L5-14H-5Z" fill="#7a4522"/><path d="M-16-14h32V-4h-32Z" fill="#a8301f"/></g><g transform="translate(166 78) rotate(10)"><path d="M-7-36a9 9 0 0 1 14 0L5-14H-5Z" fill="#7a4522"/><path d="M-16-14h32V-4h-32Z" fill="#3b5a8c"/></g><path d="M8 124h26v16H8Z" fill="#f3e6c4"/><path d="M12 129h12M12 134h16" stroke="#a8301f" stroke-width="2"/><path d="M128 136h26v10h-26Z" fill="#f3e6c4"/>`,
   smokeworm: sh(70) + `<g opacity=".55" fill="#b9b4cc"><path d="M22 60c-10-10 2-26 14-18 2-12 22-10 20 4 10 2 8 18-4 18H34c-6 2-10 0-12-4Z"/><path d="M150 40c-6-8 4-18 12-12 4-8 18-4 16 6 8 2 6 14-4 13h-16c-4 0-7-3-8-7Z"/></g><path d="M44 130C14 118 30 78 60 90c22 10 24 34 52 30 22-4 26-24 24-44" stroke="#76708f" stroke-width="30" fill="none" stroke-linecap="round"/><path d="M40 112l18-10M60 96l2 18M88 114l10-18M114 112l14 10M128 90l18-2" stroke="#5c5675" stroke-width="5" stroke-linecap="round"/><path d="M44 130c-18-4-28-18-30-34 10 4 14 8 20 16 0-8 2-12 8-18 2 14 8 22 16 28Z" fill="#b9b4cc"/><path d="M98 26l10 28 22-8ZM168 26l-10 28-22-8Z" fill="#5c5675"/><path d="M104 36l6 15 10-4ZM162 36l-6 15-10-4Z" fill="#d98a7a"/><path d="M96 56c8-12 24-16 37-16s29 4 37 16c-4 16-20 28-37 38-17-10-33-22-37-38Z" fill="#8f8aa6"/><path d="M98 58c12 0 26 6 35 36-17-8-32-20-35-36ZM168 58c-12 0-26 6-35 36 17-8 32-20 35-36Z" fill="#e6e1ee"/><g fill="none" stroke="#c9964a" stroke-width="3.500"><circle cx="119" cy="60" r="11" fill="#fff6dd"/><circle cx="147" cy="60" r="11" fill="#fff6dd"/><path d="M130 60h6"/></g>${eye(120, 61)}${eye(146, 61)}<ellipse cx="133" cy="89" rx="5" ry="4" fill="#1d1420"/><path d="M140 132l34-14 8 20-34 12Z" fill="#7c2f22"/><path d="M146 133l27-11 5 13-27 10Z" fill="#f3e6c4"/>`,
 };
-/** id, name, its two halves, and what it does that neither could alone. */
-export const FUSIONS: [string, string, string, string, string][] = [
-  ['lantern', 'Lantern crab', 'crab', 'moth', 'The books it carries out are still lit, so they help light the next library.'],
-  ['sunmoth', 'Sun moth', 'moth', 'phoenix', 'Every blaze leaves its glow behind: the whole next library is brightly lit.'],
-  ['everlight', 'Everlight snail', 'phoenix', 'snail', 'A candle that can’t burn down. The library keeps its age through the fire.'],
-  ['archive', 'Archive snail', 'snail', 'toad', 'Files every book it stamps. The longer a library stands, the more each is worth.'],
-  ['squid', 'Stamping octotoad', 'toad', 'octopus', 'Stamps with every arm. Each thing you write by hand earns a little lamplight.'],
-  ['kraken', 'Paper kraken', 'octopus', 'crab', 'Goes on writing in the books it carries out, so they grow while you choose a shelf.'],
-  ['wildfire', 'Wildfire fox', 'fox', 'mouse', 'In the rush, everyone it hires brings a friend for nothing.'],
-  ['post', 'Night post', 'mouse', 'owl', 'Hires all night, and brings you a letter every morning with something in it.'],
-  ['professor', 'Professor hoot', 'owl', 'worm', 'Eats the dull books while you’re out, so every book you come home to is a good one.'],
-  ['smokeworm', 'Smoke wyrm', 'worm', 'fox', 'Every book it eats sets off a fresh rush.'],
-];
+/** Where a rider sits: the top of each carrier's head. */
+const SEAT: Record<string, [number, number]> = { mouse: [104, 42], crab: [100, 48], moth: [100, 14], octopus: [88, 30], worm: [128, 28], snail: [82, 62], fox: [92, 50], owl: [100, 30], toad: [100, 44], phoenix: [100, 40] };
+export function fused(a: string, b: string): string {
+  const f = fusionOf(a, b), [x, y] = SEAT[a] ?? [100, 40], big = a === 'moth' || a === 'owl' ? 0.72 : 0.84, k = big * 0.6, rider = (ART[b] ?? '').replace(/<ellipse[^>]*fill="#0005"\/>/, '');
+  const art = f ? FUSION_ART[f.id] : `<g transform="translate(${100 - 100 * big} ${148 - 148 * big}) scale(${big})">${ART[a] ?? ''}</g><g transform="translate(${100 - 100 * big + x * big - 100 * k} ${148 - 148 * big + y * big - 146 * k}) scale(${k})">${rider}</g>`;
+  return `<svg viewBox="0 0 200 164" aria-hidden="true" class="pet fused"><g class="breathe">${art}</g></svg>`;
+}

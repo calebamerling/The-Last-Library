@@ -4,8 +4,8 @@ import { NODE, TREE, type Branch } from '../content/tree';
 import { CLUES } from '../content/clues';
 import { advance, bookFill, cheapest, earn, openEndings, pickStory, thickness, type Emit } from './engine';
 import { drawWords, recordTitle } from './charred';
-import { canHalf, catSettles, duo, has, fireproofBooks, phoenixBurns, smallBooks } from './powers';
-import { petsAtFire, type PetFire } from './pets';
+import { canHalf, catSettles, duo, fireproofBooks, phoenixBurns, smallBooks } from './powers';
+import { carriedAsh, crabBooks, nourish, petsAtFire, third, type PetFire } from './pets';
 import { titleServed } from './readers';
 import { autoAsh, decreeProblem, judgeDecree } from './resets';
 import { skill, staffed } from './people';
@@ -71,14 +71,16 @@ export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto
   judgeDecree(s, d.books - d.kept, emit);
   const pet = petsAtFire(s, ash, auto, emit);
   const result = { pet, ash, kept: pick?.id ?? null, books: d.books, words: drawWords(s, d.books - d.kept) };
+  nourish(s, 'crab', Math.min(d.books, crabBooks(s)) * (d.kept ? 2 : 1) * Math.min(1, (d.books - d.kept) / 5) * (auto ? 0.1 : 1), emit);
   phoenixBurns(s, d.books - d.kept);
-  const saved = Math.min(fireproofBooks(s), d.books), two = duo(s, 'carbon') ? d.second : null;
+  const saved = Math.min(fireproofBooks(s), d.books), share = carriedAsh(s, saved), age = third(s, 'everlight') ? Math.min(86400, d.age + d.clock) : 0, two = duo(s, 'carbon') ? d.second : null;
   // What walks out of the fire is decided by the rules you burned with.
   const book = survivingBook(s), vocab = sh.tree.e2 ? d.vocab * 0.25 : 0;
   s.stats.reveal.shelves = true;
   s.desk = newDesk(pickStory(s));
   if (book) s.desk.book = book;
-  if (saved) { s.desk.books = s.desk.side = s.desk.kept = saved; s.desk.ash = ash.times(has(s, 'fireproof') ? 0.25 : 0.08 * saved).floor(); }
+  if (saved) { s.desk.books = s.desk.side = s.desk.kept = saved; s.desk.ash = ash.times(share).floor(); }
+  s.desk.age = age;
   if (two) { const full = bookNeed(0); s.desk.second = { ...two, index: 0, need: full, done: full.times(Math.min(0.99, two.done.div(two.need).toNumber())) }; }
   s.desk.vocab = vocab;
   for (const h of HELPER_IDS) s.desk.helpers[h] = Math.floor(d.helpers[h] * keptShare + 1e-9);
@@ -101,7 +103,7 @@ export function halfBurn(s: GameState, keep: string | null, emit: Emit = quiet):
   else if (pick) sh.owned[pick.id].edition++;
   if (s.characters.forgets) SETS.forEach((x, i) => { if (!sets[i] && setDone(s, x.of)) emit({ type: 'set', id: x.id }); });
   sh.ash = sh.ash.plus(ash); sh.totalAsh = sh.totalAsh.plus(ash); sh.eraAsh = sh.eraAsh.plus(ash); sh.bestBurn = sh.bestBurn.max(ash);
-  d.ash = N(0); d.halved = d.books; phoenixBurns(s, 5);
+  d.ash = N(0); d.last = null; d.halved = d.books; phoenixBurns(s, 5);
   if (!duo(s, 'ember')) for (const h of HELPER_IDS) d.helpers[h] = Math.ceil(d.helpers[h] / 2);
   touch(s); checkClues(s, emit);
   return { ash, kept: pick?.id ?? null, books: d.books, words: [] };
@@ -164,6 +166,7 @@ export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
     if (sp && !(sp.id in sh.pairs)) { sh.pairs[sp.id] = Object.keys(sh.pairs).length; emit({ type: 'pair', id: sp.id }); }
   }
   recordTitle(s, emit); titleServed(s); catSettles(s);
+  if (d.kept && third(s, 'kraken')) d.ash = d.ash.times(1.5).floor();
   const r = rulesOf(s);
   if (sh.tree.k1) { d.words = d.words.plus(100); d.totalWords = d.totalWords.plus(100); }
   let staff = HELPER_IDS;

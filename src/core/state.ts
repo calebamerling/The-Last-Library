@@ -31,7 +31,7 @@ export const newDesk = (story: string): Desk => ({
   helpers: { quill: 0, typesetter: 0, scribe: 0, binder: 0 },
   hired: { quill: 0, typesetter: 0, scribe: 0, binder: 0 },
   candle: null, wander: null, placed: false, placedAtBook: 0, candleMoves: 0, litClock: 0, vocab: 0, glow: {}, sinceBurst: 1e9,
-  presses: 0, still: 0, recruitCount: 0, sprintExtra: 0, lampOn: false, book: newBook(0, story), found: [], kinds: 0, second: null, side: 0, kept: 0, halved: 0, thickest: 0, slept: false,
+  presses: 0, still: 0, recruitCount: 0, sprintExtra: 0, lampOn: false, book: newBook(0, story), found: [], kinds: 0, second: null, side: 0, kept: 0, halved: 0, thickest: 0, slept: false, last: null, fed: {}, age: 0,
 });
 export const newGame = (now = 0): GameState => ({
   version: SAVE_VERSION, phase: 'writing', seed: 1,
@@ -47,7 +47,7 @@ export const newGame = (now = 0): GameState => ({
   readers: { visit: null, loan: null, next: 0, helped: 0, notes: {} },
   town: { light: 0, total: 0, plots: [null, null, null, null, null, null, null, null], levels: {}, seen: 0 },
   rail: { trips: 0, powers: [], offer: [], cards: [], eraUnwrites: 0, helpedAt: 0, libraryAt: 0, postAt: 0, since: 0, phoenix: '', rises: {}, blank: '', next: ['', ''], nextAt: 0, cat: { slot: 0, mood: 0, tempted: false }, runaways: [], run: 0 },
-  pets: { met: {}, eggs: [], out: '', lit: 0, litAt: 0, dry: 0, bites: 0, hoard: N(0), fires: 0, blazes: 0 },
+  pets: { met: {}, eggs: [], out: '', lit: 0, litAt: 0, dry: 0, bites: 0, hoard: N(0), fires: 0, blazes: 0, bonds: [], made: [], sun: 0, letters: 0 },
   goals: { pins: {} },
   story: { seen: { ordinary_fire: 1 }, clues: [], readClues: 0 },
   settings: { sound: false, calm: false },

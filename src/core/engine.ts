@@ -1,9 +1,9 @@
 import { ENDING, ENDINGS } from '../content/endings';
 import { autoBurn, clerkHires, skill, staffed, work as peopleWork } from './people';
 import { readersTick } from './readers';
-import { deliver, townTick } from './town';
+import { deliver, townLevels, townTick } from './town';
 import { bookLetsOut, deskTwoPace, has, helpfulBooks, powersTick, slowPay } from './powers';
-import { inkHands, mothLight, mouseSkill, petTime, wormShare } from './pets';
+import { freshRush, inkHands, mothLight, mouseSkill, nightPost, nourish, petTime, sunlit, third, wormShare } from './pets';
 import { place, postTick } from './rail';
 import { N, ZERO, type Num } from './num';
 import { rulesOf, specialOf, touch, type Rules } from './rules';
@@ -60,7 +60,7 @@ export function generalBonus(s: GameState, r: Rules): number {
   if (r.curseFeed) g *= 1 + r.curseFeed * w.open.length;
   if (r.balance) g *= 1 + r.balance * evenness(s, r);
   if (r.crowd) g *= 1 + r.crowd * HELPER_IDS.reduce((n, h) => n + d.helpers[h], 0) / 50;
-  if (r.patience) g *= 1 + r.patience * Math.log2(1 + d.clock / 300);
+  if (r.patience) g *= 1 + r.patience * Math.log2(1 + (d.clock + d.age) / 300);
   if (r.ashSpeed) g *= 1 + r.ashSpeed * Math.max(0, d.ash.plus(1).log10());
   if (r.empty) g *= (1 + r.empty) ** s.shelves.slots.filter(x => !x).length;
   if (s.author.ended) g /= AUTHOR_DRAG ** (s.author.library - 1);
@@ -90,6 +90,7 @@ export function rates(s: GameState): Rates {
   if (d.candle) light[d.candle] *= bright;
   if (d.wander) light[d.wander] *= Math.max(1, 1 + lamp * r.dim * r.darkLit);
   const moth = mothLight(s); if (moth) light[d.candle === 'books' || d.wander === 'books' ? 'pages' : 'books'] *= 1 + moth;
+  const sun = sunlit(s); if (sun > 1) for (const st of STAGES) light[st] *= sun;
   const allDark = !d.candle && !d.wander;
   const made = {} as Record<Stage, Num>;
   const high = r.tide ? STAGES[Math.floor(d.clock / 60) % 4] : null;
@@ -148,6 +149,7 @@ export function worth(s: GameState, b = s.desk.book, k = thickness(s)): Num {
   if (t.e1) w = w.times(1.5);
   if (t.e5) w = w.times(2);
   w = w.times(r.ash * (staffed(s, 'fire') ? 1 + 0.25 * skill(s, 'fire') : 1) * (s.characters.tree.r3 ? 3 : 1) * resetAsh(s));
+  if (third(s, 'archive')) w = w.times(1 + 0.06 * Math.log2(1 + s.desk.clock / 300));
   if (t.e3) w = w.times(1 + 0.05 * Object.keys(s.shelves.owned).length);
   return w;
 }
@@ -183,10 +185,14 @@ function milestones(s: GameState, emit: Emit) {
   for (const c of s.wing.open) if (!s.wing.beaten[c] && CURSE[c] && n >= CURSE[c].goal) { s.wing.beaten[c] = true; touch(s); emit({ type: 'curse', id: c }); }
 }
 function finishBook(s: GameState, emit: Emit) {
-  const d = s.desk, b = d.book, r = rulesOf(s), k = thickness(s), w = worth(s).times(wormShare(s));
+  const d = s.desk, b = d.book, r = rulesOf(s), k = thickness(s), full = worth(s), share = wormShare(s), w = full.times(share), size = Math.sqrt((1 + b.index) * Math.min(k, 100));
   d.thickest = Math.max(d.thickest, k);
   const spill = r.manual ? ZERO : b.done.minus(bookTarget(s)).max(0);
   d.ash = d.ash.plus(w);
+  d.last = share ? { story: b.story, worth: w, size } : null; if (!share) { nourish(s, 'worm', size, emit); freshRush(s); }
+  if (d.candle !== 'books' && d.wander !== 'books') nourish(s, 'moth', d.placed && !d.candleMoves ? 2 : 1, emit);
+  if (inRush(s)) nourish(s, 'fox', 1, emit);
+  nourish(s, 'toad', 1 + townLevels(s) / 20, emit);
   d.books++; s.stats.booksEver++;
   s.stats.longestBook = Math.max(s.stats.longestBook, k); s.shelves.eraBooks = Math.max(s.shelves.eraBooks, d.books); s.shelves.eraLongest = Math.min(1e300, Math.max(s.shelves.eraLongest, k));
   if (k >= 5000) earn(s, 'hungry_atlas', emit);
@@ -219,6 +225,7 @@ function finishSecond(s: GameState, emit: Emit) {
   const story = pickStory(s); s.story.seen[story] = (s.story.seen[story] ?? 0) + 1;
   d.second = newBook(b.index + 1, story, rulesOf(s).length); d.second.done = spill;
 }
+export const inRush = (s: GameState) => { const r = rulesOf(s); return r.sprintFor > 0 && s.desk.clock < r.sprintFor + s.desk.sprintExtra; };
 export const canClose = (s: GameState) => s.phase === 'writing' && rulesOf(s).manual > 0 && s.desk.book.done.gte(s.desk.book.need);
 export function closeBook(s: GameState, emit: Emit = quiet): boolean {
   if (!canClose(s)) return false;
@@ -359,7 +366,7 @@ const flowToBook = (q: Rates, st: Stage): Num => {
 export function press(s: GameState, emit: Emit = quiet) {
   if (s.phase !== 'writing' || rulesOf(s).noPress) return;
   const d = s.desk, r = rulesOf(s);
-  d.presses++; d.book.presses++; d.still = 0;
+  d.presses++; d.book.presses++; d.still = 0; nourish(s, 'octopus', 1, emit); if (third(s, 'squid')) deliver(s, 0.02 * (1 + d.books));
   const q = rates(s);
   pour(s, 'letters', q.press, q.light);
   const st = d.candle ?? d.wander;
@@ -382,7 +389,7 @@ export function hire(s: GameState, id: HelperId, count = 1, emit: Emit = quiet):
   if (!canHire(s, id, count)) return false;
   const d = s.desk;
   d.words = d.words.minus(price(s, id, count)).max(0);
-  d.helpers[id] += count; d.hired[id] += count;
+  d.helpers[id] += count * (third(s, 'wildfire') && inRush(s) ? 2 : 1); d.hired[id] += count; nourish(s, 'mouse', count, emit);
   d.kinds = HELPER_IDS.filter(h => d.helpers[h] > 0).length;
   reveal(s, emit);
   return true;
@@ -453,11 +460,12 @@ export function goAway(s: GameState, real: number, emit: Emit = quiet): AwayRepo
     if (e.type === 'ending') endings.push(e.id); emit(e); };
   if (real >= 3600) earn(s, 'locked_door', tell);
   if (r.lampPerHour) s.shelves.oil = Math.min(OIL_MAX, s.shelves.oil + (real / 3600) * r.lampPerHour);
+  nourish(s, 'owl', real / 3600, tell);
   let secs = awaySeconds(real, r.awayFull);
   if (s.shelves.burns === 0) secs = Math.min(secs, FIRST_LIBRARY_AWAY); // the opening is meant to be played
   d.lampOn = false;
   if (s.phase === 'shelving') s.stats.bankedAway += secs;
-  else { s.stats.away = true; try { awayWork(s, secs, tell); } finally { s.stats.away = false; } if (real >= 21600) s.desk.slept = true; }
+  else { s.stats.away = true; try { awayWork(s, secs, tell); } finally { s.stats.away = false; } if (real >= 21600) s.desk.slept = true; nightPost(s, real, tell); }
   if (count >= 10) earn(s, 'night_shift', tell);
   return { real, books: count, words: s.desk === d ? d.totalWords.minus(before.words) : s.desk.totalWords, ash: burnt.gt(0) ? burnt : d.ash.minus(before.ash), burnt: burnt.gt(0), oil: s.shelves.oil - before.oil, endings, banked: s.phase === 'shelving' };
 }

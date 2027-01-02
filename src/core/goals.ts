@@ -1,5 +1,5 @@
 import { PET, PETS } from '../content/pets';
-import { EMBERS, GROW, petMet, petsMet, petsOpen, stageOf, warmFor } from './pets';
+import { EMBERS, TOP, levelPart, petLevel, petMet, petsMet, petsOpen, warmFor } from './pets';
 import { ENDING } from '../content/endings';
 import { PAIRS } from '../content/pairs';
 import { BRANCHES, TREE } from '../content/tree';
@@ -97,7 +97,7 @@ function petGoals(s: GameState, add: Add) {
   if (!petsOpen(s)) return;
   const t = s.pets, e = t.eggs.find(x => PET[x.id]), id = t.out, m = petMet(s, id), n = petsMet(s).length;
   if (e) { const need = e.id === 'phoenix' ? EMBERS : warmFor(s); add(need - e.warm > 7200 ? 'week' : 'today', `egg-${e.id}`, 'Hatch the egg', e.id === 'phoenix' ? `${e.warm} of ${EMBERS} fires` : 'It’s keeping warm by the candle', e.warm / need, 'pets'); }
-  if (m) { const st = stageOf(s, id); if (st < 3) add('today', `grow-${id}-${st}`, `Raise the ${PET[id].title.toLowerCase()}`, 'It grows while it’s on the desk', m.age / GROW[st], 'pets'); }
+  if (m) { const l = petLevel(s, id), to = [10, 20, 30, 40, TOP].find(n => n > l); if (to) add(to > 20 ? 'week' : 'today', `grow-${id}-${to}`, `Raise the ${PET[id].title.toLowerCase()} to level ${to}`, `Level ${l}. It grows from: ${PET[id].food[0].toLowerCase()}${PET[id].food.split('.')[0].slice(1)}`, levelPart(s, id, to), 'pets'); }
   if (n < PETS.length) add('long', 'creatures', 'Meet every ash creature', `${n} of ${PETS.length}`, n / PETS.length, 'pets');
 }
 type Add = (size: Size, id: string, title: string, detail: string, progress: number, tab?: string) => void;

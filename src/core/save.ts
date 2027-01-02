@@ -1,7 +1,8 @@
 import { N, isNum } from './num';
 import { newGame, SAVE_VERSION } from './state';
 import { fitSlots } from './shelves';
-import type { GameState } from './types';
+import { xpFor } from './pets';
+import type { GameState, PetMet } from './types';
 
 // Big numbers are stored as "#1.5e30" so they survive JSON at any size.
 function pack(v: unknown): unknown {
@@ -40,6 +41,15 @@ export const UPGRADES: Record<number, (raw: Raw) => Raw> = {
   // Version 0 never shipped; it keeps this path tested from the first release.
   0: raw => ({ ...raw, version: 1, shelves: { ...(raw.shelves as Raw), slots: (raw.shelves as Raw)?.slots ?? [null] } }),
 };
+/** Creatures raised before there were levels start at the one that matches their size and rarity. */
+function grownBefore(m: PetMet & { age?: number; deeds?: number }) {
+  if (!isFinite(m.xp)) {
+    const h = (m.age ?? 0) / 3600, d = m.deeds ?? 0, [c, from, to] = d >= 30 ? [3, 30, 31] : d >= 12 ? [2, 12, 30] : d >= 4 ? [1, 4, 12] : [0, 0, 4];
+    const age = h < 6 ? 1 + 1.5 * h : Math.min(20, 10 + (h - 6) / 2.4);
+    m.xp = xpFor(c || age >= 20 ? 20 + 10 * Math.min(3, c + Math.min(0.99, (d - from) / (to - from))) : age) + 1e-6;
+  }
+  delete m.age; delete m.deeds;
+}
 export class SaveError extends Error {}
 export function serialize(s: GameState): string { return JSON.stringify(pack(s)); }
 export function deserialize(text: string): GameState {
@@ -53,6 +63,7 @@ export function deserialize(text: string): GameState {
     raw = up(raw);
   }
   const s = merge(newGame(), raw) as GameState;
+  for (const m of Object.values(s.pets.met)) grownBefore(m);
   fitSlots(s);
   return s;
 }

@@ -335,17 +335,20 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 - Ten creatures. Each has one way to be found for certain (`CALL` in `core/pets.ts`), shown as a riddle on the Pets page and as plain words after 12 fires. Any fire can also leave one by luck, and the odds rise with every fire that doesn't.
 - When one is nearly or fully earned, the flame changes to that creature's colour on the burn button, in the burn question and in the fire.
 - There's room for one egg at a time, and each takes longer to hatch than the last (3 minutes to 50 hours of work). The phoenix's egg is separate and hatches in the third fire around it.
-- One creature sits on the desk and helps. It can be swapped between libraries. It has three ages, reached by time on the desk (6 and 30 hours).
-- Rarity is climbed by lighting that creature's own kind of fire with it on the desk (4, 12 and 30 times). Each step makes it 15% stronger, and at Rare it learns a second trick.
+- One creature sits on the desk and helps. It can be swapped between libraries. Only creatures on the desk grow.
+- Each has one level bar, up to 50, and levels up from its own thing (`FOOD` in `core/pets.ts`), plus a little for every hour on the desk:
+  mouse, helpers hired; crab, books carried out of fires; moth, books finished while the candle isn't on Books; octopus, presses; worm, books eaten; snail, how long the library stood; fox, books in the rush; owl, hours away; toad, books stamped; phoenix, fires and train trips.
+- Things that come in hundreds count by the square root within a library, so no creature runs away from the others.
+- It gets bigger at level 10 and is grown at 20. Levels 30, 40 and 50 each climb one rarity. Every level makes it a little stronger: 50% at 1, 100% at 20, 145% at 50. At Rare it learns a second trick.
+- With the worm on the desk you can hand it your newest book. It loses that book's ash.
+- Saves from before levels are converted to the level that matches their size and rarity.
 - A grown creature can eat a fifth-edition story, which you keep, and then obeys that story's rule at half strength, or three quarters for its four favourites.
 - Creatures survive every reset. They're never hungry, sad or lost.
 - Code: `content/pets.ts`, `core/pets.ts`, `ui/pets.ts`, `ui/petart.ts`. Tests: `tests/pets.test.ts`, `e2e/pets.cjs`.
 
-### Fusions (planned, not built)
-- Opens after the first train trip, for two grown creatures that are both Rare or better. They curl up by the candle between libraries and wake as one. They can be parted between any two libraries, and nothing is lost.
-- A fused creature takes one place on the desk and has both halves' abilities at 80%, both second tricks, and one eaten story from each half.
-- Ten pairs are special: they have their own body, name and a third ability (`ui/fusionart.ts`). Each creature is in exactly two of them, so nobody is left out and every creature gives you a choice. They're found by trying, with a hint once both halves are grown.
-- The other 35 pairs still work, with both abilities and no third. They're drawn as one creature carrying the other.
-- Both halves go on growing and climbing. Fires of either kind count.
-- Balance to aim for: an ordinary fusion is worth about 1.5 creatures, and a special one about 2.
-
+### Fusions (added later)
+- They open after the first train trip, for any two creatures at level 20. Between libraries they can be put together or parted, and nothing is lost.
+- A pair takes one place on the desk. Each half works at 80% strength and keeps its second trick and its eaten story. Both halves grow from either one's thing.
+- Ten pairs are special, with their own body, name and a third ability that wakes when both halves are Rare (`content/fusions.ts`). Each creature is in exactly two. They show as shapes with hints once both halves are grown.
+- The other 35 pairs ride on one another and take their name from both: whoever is chosen first does the carrying.
+- Code: `content/fusions.ts`, `core/pets.ts`, `ui/fusionart.ts`, `ui/pets.ts`.

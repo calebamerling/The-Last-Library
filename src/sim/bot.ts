@@ -1,5 +1,6 @@
 // A scripted player. It uses only the actions a person has.
 import { PAIR_BY_KEY, pairKey } from '../content/pairs';
+import { FUSIONS } from '../content/fusions';
 import { TREE } from '../content/tree';
 import { CURSES } from '../content/curses';
 import { AUTHOR_TREE } from '../content/author';
@@ -16,7 +17,7 @@ import { canLend, isTitle, lend } from '../core/readers';
 import { build, buildCost, canRaise, levelOf, moveBuilding, raise, spirits, townOpen, unbuilt, upCost } from '../core/town';
 import { BUILDINGS } from '../content/town';
 import { depart, departReady, offer } from '../core/rail';
-import { bringOut, canFeed, feed, menuFor, petMet, petsMet, stageOf } from '../core/pets';
+import { bringOut, canFeed, canFuse, feed, fuse, onDesk, menuFor, petMet, petsMet, stageOf } from '../core/pets';
 import { canHalf, canTempt, seatChoices, sit, tempt } from '../core/powers';
 import { BALANCE, HELPERS } from '../core/state';
 import { HELPER_IDS, type GameEvent, type GameState, type ShelfSlot, type Stage } from '../core/types';
@@ -33,6 +34,7 @@ export class Bot {
   log: (what: string, big?: boolean) => void = () => {};
   emit = (e: GameEvent) => {
     if (e.type === 'book') this.log('book');
+    else if (e.type === 'nightpost' || e.type === 'petlevel') return;
     else if (e.type === 'autoburn') this.log('autoburn');
     else if (e.type === 'decree') this.log(`decree ${e.library} +${e.authority}`, true);
     else if (e.type === 'nextdoor' || e.type === 'post' || e.type === 'blaze') return;
@@ -273,7 +275,8 @@ export class Bot {
     const s = this.s, met = petsMet(s); if (!met.length || globalThis.process?.env.NOPETS) return;
     const young = met.filter(p => stageOf(s, p.id) < 3), pool = young.length ? young : met;
     if (!petMet(s, s.pets.out) || (stageOf(s, s.pets.out) >= 3 && this.rand() < 0.5)) bringOut(s, pool[Math.floor(this.rand() * pool.length)].id);
-    const id = s.pets.out; if (canFeed(s, id) && !s.pets.met[id].taste) feed(s, id, menuFor(s, id)[0] ?? '');
+    if (!globalThis.process?.env.NOFUSE) for (const f of [...FUSIONS].sort(() => this.rand() - 0.5)) if (canFuse(s, f.of[0], f.of[1])) { fuse(s, f.of[0], f.of[1]); this.log?.(`first fusion ${f.id}`, true); bringOut(s, f.of[0]); }
+    for (const id of onDesk(s)) if (canFeed(s, id) && !s.pets.met[id].taste) feed(s, id, menuFor(s, id)[0] ?? '');
   }
   powers() {
     const s = this.s, ed = (id: string) => s.shelves.owned[id]?.edition ?? 0, top = (l: string[]) => [...l].sort((a, b) => ed(b) - ed(a))[0] ?? '';

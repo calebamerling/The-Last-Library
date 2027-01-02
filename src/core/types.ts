@@ -97,6 +97,9 @@ export interface Desk {
   second: OpenBook | null; // on the second desk
   side: number;       // books that don't count towards how long the next one is
   thickest: number; slept: boolean; // longest book of this library, and whether it's been left for a night
+  age: number;        // how old the library was when the last one burned, if something kept it
+  fed: Partial<Record<string, number>>; // how much of each creature's favourite thing has happened here
+  last: { story: string; worth: Num; size: number } | null; // the newest book, until the worm eats it
   kept: number; halved: number; // books that came through the last fire, and the count at the last half fire
 }
 export interface ShelfSlot { a: string; b?: string }
@@ -139,12 +142,13 @@ export interface Rail {
   phoenix: string; rises: Record<string, number>; blank: string; next: string[]; nextAt: number;
   cat: { slot: number; mood: number; tempted: boolean }; runaways: string[]; run: number;
 }
-/** `age` is seconds spent beside you, `deeds` are fires of its own kind, `taste` is a story it has eaten. */
-export interface PetMet { age: number; deeds: number; taste: string }
+/** `xp` is what its level comes from, `taste` is a story it has eaten. */
+export interface PetMet { xp: number; taste: string }
 export interface Pets {
   met: Record<string, PetMet>; eggs: { id: string; warm: number }[]; out: string;
   lit: number; litAt: number; dry: number; // fires you lit yourself, when the last was, and how many since one left anything
   bites: number; hoard: Num; fires: number; blazes: number;
+  bonds: [string, string][]; made: string[]; sun: number; letters: number; // pairs sharing a body, special ones found, the library after a blaze, letters brought
 }
 export interface GameState {
   version: number;
@@ -181,6 +185,6 @@ export type GameEvent =
   | { type: 'knock'; want: string }
   | { type: 'returned'; want: string; who: number; ash: Num }
   | { type: 'runaway'; id: string } | { type: 'nextdoor'; ash: Num } | { type: 'post'; place: string; index: number; light: number }
-  | { type: 'egg'; id: string } | { type: 'hatch'; id: string } | { type: 'grown'; id: string; stage: number } | { type: 'petclimb'; id: string; tier: number } | { type: 'blaze'; ash: Num }
+  | { type: 'egg'; id: string } | { type: 'hatch'; id: string } | { type: 'grown'; id: string; stage: number } | { type: 'petclimb'; id: string; tier: number } | { type: 'nightpost'; index: number; ash: Num; light: number } | { type: 'petlevel'; id: string; level: number } | { type: 'blaze'; ash: Num }
   | { type: 'decree'; library: number; authority: number }
   | { type: 'autoburn'; ash: Num; times?: number };

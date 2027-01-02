@@ -1,20 +1,19 @@
 // The night train: the reset above Unwrite. The town stays where it is, and you don't.
 import { ENDING } from '../content/endings';
 import { PLACES, POST, POWERS, placeAt } from '../content/rail';
-import { BUILDINGS } from '../content/town';
 import { roll } from './charred';
 import { worth, type Emit } from './engine';
 import { ZERO } from './num';
 import { beatenCount, clearWing, met, type Sign } from './resets';
 import { touch } from './rules';
 import { checkClues, fitSlots, shelved } from './shelves';
-import { PLOTS, buildCost, deliver, levelOf, townOpen } from './town';
+import { nourish } from './pets';
+import { PLOTS, buildCost, deliver, townLevels, townOpen } from './town';
 import type { GameState } from './types';
 
 /** The story can't end until you've been somewhere else. */
 export const TRIPS_TO_END = 3, LAMPS = 4, POST_GAP = 3600;
 export const place = (s: GameState) => placeAt(s.rail.trips);
-export const townLevels = (s: GameState) => BUILDINGS.reduce((n, b) => n + levelOf(s, b.id), 0);
 /** The platform is dark until somebody has been Unwritten. */
 export const railOpen = (s: GameState) => townOpen(s) && (s.wing.unwrites > 0 || s.rail.trips > 0 || s.author.ended);
 /** The first is always needed, and any three of the rest. */
@@ -45,6 +44,7 @@ export function depart(s: GameState, pick: string | null, emit: Emit = () => {})
   r.cards.push({ place: placeAt(r.trips).id, plots: [...t.plots], levels: { ...t.levels }, stories: shelved(s).filter(id => ENDING[id]), title: [...s.charred.title], post: 0 });
   if (pick && open.length) r.powers.push(pick);
   r.trips++; r.offer = []; r.eraUnwrites = 0; r.helpedAt = s.readers.helped; r.libraryAt = s.author.library; r.runaways = []; r.run = 0; r.since = s.stats.totalTime; r.postAt = s.stats.totalTime + POST_GAP; r.nextAt = 0;
+  nourish(s, 'phoenix', 12, emit);
   clearWing(s);
   t.plots = Array(PLOTS).fill(null); t.levels = {}; t.seen = 0; t.light = buildCost(s);
   touch(s); fitSlots(s); checkClues(s, emit);
