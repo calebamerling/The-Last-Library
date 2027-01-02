@@ -13,6 +13,7 @@ import { authorCost, authorityFor, canBuyLater, clauseRoom, clausesOpen, cursesO
 import { STAGES, type GameState } from '../core/types';
 import { cover, portrait } from './art';
 import { esc } from './morph';
+import { person } from './people';
 import type { View } from './views';
 
 const bar = (p: number) => `<span class="bar"><i style="width:${(Math.max(0, Math.min(1, p)) * 100).toFixed(1)}%"></i></span>`;
@@ -56,15 +57,15 @@ export function deskCard(s: GameState, v: View, j: (typeof JOBS)[number]): strin
       : j.id === 'lights' && p ? `<div class="setter">${STAGES.map(t => `<button class="chip act" data-act="plan:${t}" aria-pressed="${c.plan.includes(t)}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>` : j.id === 'hiring' && p ? overseerLine(s) : '';
     return `<div class="desk ${p ? '' : 'free'}" data-k="${j.id}"><h4>${j.sign ?? j.title}</h4><p>${j.does}</p>
       ${p ? `<p class="sits">${portrait(p.id)}<b>${esc(p.name)}</b> ${times(skill(s, j.id))}</p>${feelingsAt(s, j.id).map(f => `<p class="${f.factor > 1 ? 'like' : 'warn'}">${esc(f.text)}</p>`).join('')}${set}<button class="link" data-act="seat:${j.id}:">Send ${esc(p.name)} home</button>` : ''}
-      ${who && id !== who ? `<button class="chip act hot" data-act="seat:${j.id}:${who}">${p ? 'Swap in' : 'Sit'} ${esc(PERSON[who].name)}${p ? '' : ' here'}</button>` : !p ? '<p class="sub">Empty. Choose somebody below.</p>' : ''}</div>`;
+      ${who && id !== who ? `<button class="chip act hot" data-act="seat:${j.id}:${who}">${p ? 'Swap in' : 'Sit'} ${esc(PERSON[who].name)}${p ? '' : ' here'}</button>` : !p ? `<p class="sub">${Object.keys(c.met).length ? 'Empty. Choose somebody below.' : 'Nobody’s here to sit at it yet.'}</p>` : ''}</div>`;
 }
 export function personCard(s: GameState, v: View, p: (typeof PEOPLE)[number]): string {
   const c = s.characters, who = v.person;
     const m = c.met[p.id], n = m.scene < 4 ? sceneNeed(m.scene) : null, job = JOBS.find(j => c.jobs[j.id] === p.id), cost = levelCost(m.level);
-    return `<article class="card person ${who === p.id ? 'picked' : ''}" data-k="${p.id}">${portrait(p.id)}<header><h4>${esc(p.name)}</h4><small>Level ${m.level}</small></header><p class="sub">${esc(p.role)}. ${job ? `Working in ${job.title}.` : 'Not working.'}</p><p>${esc(m.scene >= 4 ? p.after : p.habit)} Best at ${JOBS.find(j => j.id === p.best)!.title}.</p>
+    return `<article class="card person ${who === p.id ? 'picked' : ''}" data-k="${p.id}">${v.look ? `<span class="portrait whole">${person(p.id)}</span>` : portrait(p.id)}<header><h4>${esc(p.name)}</h4><small>Level ${m.level}</small></header><p class="sub">${esc(p.role)}. ${job ? `Working in ${job.title}.` : 'Not working.'}</p><p>${esc(m.scene >= 4 ? p.after : p.habit)} Best at ${JOBS.find(j => j.id === p.best)!.title}.</p>
       ${m.scene ? (v.open === p.id ? p.scenes.slice(0, m.scene).map(t => `<blockquote>${esc(t)}</blockquote>`).join('') : `<blockquote>${esc(p.scenes[m.scene - 1])}</blockquote>`) : ''}
       ${n ? `<div class="tale">${bar(m.work / 3600 / n.hours)}<small>${m.level < n.level ? `The story continues at level ${n.level}, after ${n.hours}h of work` : m.work / 3600 < n.hours ? `The story continues after ${fmtTime((n.hours * 3600 - m.work))} more at work` : 'Any moment now'}</small></div>` : '<small>This story is complete.</small>'}
-      <footer><button class="chip act" data-act="person:${p.id}" aria-pressed="${who === p.id}">${who === p.id ? (v.look ? 'Now click a desk' : 'Choose a desk above') : 'Give a job'}</button><button class="chip act" data-act="train:${p.id}" ${off(c.memories.lt(cost))}>Level up: ${cost}</button>${m.scene > 1 ? `<button class="link" data-act="read:${p.id}">${v.open === p.id ? 'Less' : 'From the start'}</button>` : ''}</footer></article>`;
+      <footer>${v.look ? '' : `<button class="chip act" data-act="person:${p.id}" aria-pressed="${who === p.id}">${who === p.id ? 'Choose a desk above' : 'Give a job'}</button>`}<button class="chip act" data-act="train:${p.id}" ${off(c.memories.lt(cost))}>Level up: ${cost}</button>${m.scene > 1 ? `<button class="link" data-act="read:${p.id}">${v.open === p.id ? 'Less' : 'From the start'}</button>` : ''}</footer></article>`;
 }
 export const memoryTree = (s: GameState) => tree(s, 'Memories', s.characters.memories, 'memories', 'What’s left when the library forgets. Spend them here, or on teaching people.', MEMORY_BRANCHES, MEMORY_TREE);
 export const unwriteOmen = (s: GameState) => s.author.ended || (s.characters.forgets < 2 && !s.wing.unwrites) ? '' : omen(unwriteReady(s) ? 'A door has appeared' : s.wing.unwrites ? 'Unwrite again' : 'There is a door that wasn’t here before', s.rail.trips ? 'It opens when all three of these are true.' : 'It opens when any three of these are true.', unwriteSigns(s), unwriteReady(s) ? `<button class="big wake" data-act="unwriteask">Unwrite, for ${whisperGain(s)} whispers</button>` : '');

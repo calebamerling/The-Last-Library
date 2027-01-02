@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'); const assert = require('assert');
 const url = process.env.URL || 'http://localhost:4173/';
 async function play(browser, name, options) {
-  const ctx = await browser.newContext(options), p = await ctx.newPage(), errors = []; p.setDefaultTimeout(6000);
+  const ctx = await browser.newContext(options), p = await ctx.newPage(), errors = []; const look = require('./lib/look.cjs')(p); p.setDefaultTimeout(6000);
   p.on('pageerror', e => errors.push(String(e))); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
   await p.goto(url + '?test');
   // one page, one button
@@ -23,7 +23,7 @@ async function play(browser, name, options) {
   // the quill may poke past the paper, but the page must never slide sideways
   assert.equal(await p.evaluate(() => { const q = document.querySelector('.quill'), was = q.style.transform; q.style.transform = `translate(${innerWidth}px, 80px)`; scrollTo(90, 0); const x = scrollX; scrollTo(0, 0); q.style.transform = was; return x; }), 0, 'the desk does not slide sideways');
   await p.click('[data-act=burn]'); await p.click('[data-act="keep:ordinary_fire"]'); await p.click('[data-act=ignite]'); await p.waitForTimeout(700); await p.keyboard.press('Escape');
-  await p.click('dialog [data-act=cancel]'); await p.click('[data-act="pick:ordinary_fire"]');
+  await p.click('dialog [data-act=cancel]'); await look('shelf:ordinary_fire'); await p.click('[data-act="pick:ordinary_fire"]');
   assert.deepEqual(await p.evaluate(() => library.s.shelves.slots), [{ a: 'ordinary_fire' }]);
   // arranging survives a reload
   await p.reload(); await p.waitForSelector('[data-act=begin]'); assert.equal(await p.evaluate(() => library.s.phase), 'shelving');

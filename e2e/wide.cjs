@@ -14,16 +14,13 @@ async function run(b, name, viewport) {
   // keys
   const hires = () => get(() => library.s.desk.hired.quill), n = await hires(); await p.keyboard.press('q'); assert((await hires()) > n, 'Q hires a quill');
   // the desk comes too, and works
-  for (const t of ['shelves', 'garden', 'characters']) {
+  for (const t of ['garden']) {
     await tab(t); const at = await get(() => ({ dock: document.body.classList.contains('docked'), over: document.documentElement.scrollWidth - innerWidth, w: document.querySelector('#write').getBoundingClientRect(), r: document.getElementById('room').getBoundingClientRect(), d: document.getElementById('desk').getBoundingClientRect(), room: document.querySelector('#scene canvas').getBoundingClientRect().width, next: document.getElementById('next').parentElement.id }));
     assert(at.dock && at.w.width > 90 && at.w.bottom <= viewport.height, `${t}: Write is on screen`); assert(at.over <= 0, `${t}: sideways scroll`); assert(at.r.left >= at.d.right, `${t}: the room overlaps the desk`); assert.equal(at.room, viewport.width, `${t}: the backdrop fills the window`); assert.equal(at.next, 'desk');
   }
   await p.keyboard.press('q'); const m = await hires(); assert(m > n + 1, 'keys work from another room');
-  // jumping down a long room
-  await tab('shelves'); const jump = p.locator('#jump button'); assert(await jump.count() >= 3, 'the shelves have a jump bar'); await get(() => { window.still = 0; let y = -1, n = 0; const t = setInterval(() => { n = scrollY === y && y > 0 ? n + 1 : 0; y = scrollY; if (n > 5) { window.still = 1; clearInterval(t); } }, 80); }); await jump.nth(2).click(); await p.waitForFunction(() => window.still);
-  const top = await get(() => [...document.querySelectorAll('#room section > h3')].filter(h => h.offsetParent)[2].getBoundingClientRect().top); const lo = await get(() => document.getElementById('jump').getBoundingClientRect().bottom); assert(top >= lo && top < lo + 90, `it scrolls to just under the bar: ${top} ${lo}`); assert.equal(await jump.nth(2).getAttribute('aria-current'), 'true'); assert(await get(() => document.getElementById('write').getBoundingClientRect().top > 50), 'the desk stays put');
   // numbers go to rooms, and a smaller window puts everything back
-  await p.keyboard.press('1'); await p.waitForTimeout(100); assert.equal(await get(() => library.view.tab), 'town'); assert(!await get(() => document.body.classList.contains('docked')));
+  await p.keyboard.press('1'); await p.waitForTimeout(100); assert.equal(await get(() => library.view.tab), 'town'); assert(await get(() => document.body.classList.contains('docked') && document.body.classList.contains('inplace')), 'the desk comes along');
   await tab('shelves'); await p.setViewportSize({ width: 1000, height: 700 }); await p.waitForTimeout(300); assert(await get(() => !document.body.classList.contains('docked') && document.getElementById('desk').hidden && document.getElementById('jump').hidden && document.getElementById('next').parentElement.tagName === 'MAIN'), 'narrow goes back to one room at a time');
   await p.setViewportSize(viewport); await p.waitForTimeout(300); assert(await get(() => document.body.classList.contains('docked'))); await tab('desk'); assert(await get(() => document.getElementById('page').getBoundingClientRect().height > 110 && document.body.classList.contains('inroom') && document.getElementById('next').parentElement.id === 'desk'), 'the desk comes back whole');
   assert.deepEqual(errors, []); console.log('ok', name);

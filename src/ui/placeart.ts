@@ -43,4 +43,4 @@ function hearth(x: number, y: number, w: number, by: number): string {
   const c = x + w / 2, r = seed(`hearth${x}`);
   return `<clipPath id="chim${x}"><path d="M${x} ${by}L${x + 8} ${y + 24}H${x + w - 8}L${x + w} ${by}Z"/></clipPath><g clip-path="url(#chim${x})">${R(x, y, w, by - y, '#4f3f56')}${many(12 * 8, k => { const i = (k % 8) - 1, j = Math.floor(k / 8); return R(x + i * 44 + (j % 2) * 22 + 1.5, y + 26 + j * 30, 41, 27, ['#7a6478', '#84708a', '#6d5870', '#8f7a88'][Math.floor(r() * 4)], 5); })}</g>${P(`M${x + 38} ${by}V${y + 122}Q${c} ${y + 52} ${x + w - 38} ${y + 122}V${by}Z`, '#1c0b12', 'stroke="#4a394e" stroke-width="10"')}${R(x + 48, by - 12, w - 96, 10, '#2e1a1c', 3)}${P(`M${x - 22} ${y + 6}h${w + 44}l-10 22H${x - 12}Z`, '#8a5630')}${R(x - 26, y - 4, w + 52, 13, '#b57843', 3)}${R(x - 26, y - 4, w + 52, 4, '#e5a868', 2)}`;
 }
-export { CANDLE, bookcase, books, flame, hearth, lampArt, rug, shadow, shelfBoard, shell };
+export { BRIGHT, CANDLE, L, P, R, many, bookcase, books, flame, hearth, lampArt, rug, shadow, shelfBoard, shell };

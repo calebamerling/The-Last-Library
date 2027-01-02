@@ -252,8 +252,8 @@ const inPlace = () => wide.matches && hasPlace(view.tab);
 const docked = () => wide.matches && s.phase === 'writing' && view.tab !== 'desk' && (view.tab !== 'town' || inPlace()) && !!s.stats.reveal.quill;
 /** The other rooms have a board of their own, over the slim desk along the bottom. */
 function fitPlace() {
-  const d = docked() ? $('desk').offsetHeight : 0, top = document.querySelector<HTMLElement>('.top')!.offsetHeight, w = document.documentElement.clientWidth, h = Math.max(360, innerHeight - top - d - (test ? $('test').offsetHeight : 0)), k = Math.min(w / 1440, h / 760), m = document.querySelector('main')!.style;
-  m.setProperty('--ph', `${h}px`); m.setProperty('--z', Math.min(1.3, Math.max(1, 0.8 / k)).toFixed(3)); m.setProperty('--pk', k.toFixed(4)); m.setProperty('--px', `${((w - 1440 * k) / 2).toFixed(1)}px`); m.setProperty('--py', `${((h - 760 * k) * 0.55).toFixed(1)}px`);
+  const b = s.phase === 'shelving' ? 84 : 0, d = (docked() ? $('desk').offsetHeight : 0) + b, top = document.querySelector<HTMLElement>('.top')!.offsetHeight, w = document.documentElement.clientWidth, h = Math.max(360, innerHeight - top - d - (test ? $('test').offsetHeight : 0)), k = Math.min(w / 1440, h / 760), m = document.querySelector('main')!.style;
+  m.setProperty('--ph', `${h + b}px`); m.setProperty('--ag', `${b}px`); m.setProperty('--wn', String(w)); m.setProperty('--hn', String(h)); m.setProperty('--z', Math.min(1.3, Math.max(1, 0.8 / k)).toFixed(3)); m.setProperty('--pk', k.toFixed(4)); m.setProperty('--px', `${((w - 1440 * k) / 2).toFixed(1)}px`); m.setProperty('--py', `${((h - 760 * k) * 0.55).toFixed(1)}px`);
 }
 /** Long rooms get a bar that jumps to each part. */
 let jumpAt = 0;
@@ -320,11 +320,11 @@ const acts: Record<string, (a: string, b: string) => void> = {
   },
   ask: () => tips.ask(!tips.asking), guide: () => show(guide(s), 'guide'),
   close: () => { closeBook(s, onEvent); }, lamp: () => { toggleLamp(s); },
-  look: (key, id) => { const k = id ? `${key}:${id}` : key; view.look = !k || view.look === k ? null : k; view.seating = null; },
+  look: (key, id) => { const k = id ? `${key}:${id}` : key; view.look = !k || view.look === k ? null : k; view.seating = null; view.plot = null; },
 hearth: () => acts.burn('', ''),
   peek: which => { view.peek = view.peek === which ? null : which; },
-  go: tab => { view.peek = null; view.look = null; if (tab === 'door') { view.tab = 'desk'; acts.door('', ''); } else if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; view.plot = null; view.seating = null; } },
-  platform: () => { view.plot = view.plot === PLATFORM ? null : PLATFORM; },
+  go: (tab, look) => { view.peek = null; view.look = look || null; if (tab === 'door') { view.tab = 'desk'; acts.door('', ''); } else if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; view.plot = null; view.seating = null; } },
+  platform: () => { view.look = null; view.plot = view.plot === PLATFORM ? null : PLATFORM; },
   board: () => { if (!departReady(s)) return; choice = null; offer(s); save(); show(ticketDialog(s, null), 'station-q'); },
   ticket: id => { choice = id; paint(dlg, ticketDialog(s, choice)); },
   depart: () => { void ride(); },
@@ -365,8 +365,8 @@ hearth: () => acts.burn('', ''),
     if (got === 'wrong') { paint(dlg, readerDialog(s, null, true)); dlg.scrollTop = 0; play(thump); }
     if (got === 'right') { show(`<div class="gift">${cover(id, s.shelves.owned[id].edition, 'hero')}</div><h2>“That’s it. That’s the one.”</h2><p>${esc(r.who)} puts “${esc(ENDING[id].title)}” inside a coat and goes back out into the weather.</p><p class="sub">It’ll be back in about ${fmtTime(s.readers.loan!.back - s.stats.totalTime)}. Borrowed books don’t always come back the same.</p><div class="acts"><button class="big" data-act="cancel">Close the door</button></div>`, 'note'); play(chime); }
   },
-  sendaway: () => { sendAway(s); closeDlg(); save(); }, towords: () => { closeDlg(); view.tab = 'shelves'; view.person = null; draw(); document.querySelector('.charred')?.scrollIntoView({ block: 'start' }); },
-  plot: i => {
+  sendaway: () => { sendAway(s); closeDlg(); save(); }, towords: () => { closeDlg(); view.tab = 'shelves'; view.look = 'pages'; view.person = null; draw(); document.querySelector('.charred')?.scrollIntoView({ block: 'start' }); },
+  plot: i => { view.look = null;
     const n = Number(i), from = view.plot;
     if (from !== null && from !== n && moveBuilding(s, from, n)) { view.plot = n; save(); play(thump); }
     else view.plot = from === n ? null : n;
@@ -525,7 +525,7 @@ document.addEventListener('keydown', e => { if (e.key === ' ' && e.target === do
 
 // Keys for a computer: numbers for rooms, Q W E R to hire, space to write, Escape to shut what's open.
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && (view.peek || view.look) && !dlg.open) { view.peek = view.look = null; draw(); return; }
+  if (e.key === 'Escape' && (view.peek || view.look || (view.plot !== null && inPlace())) && !dlg.open) { view.peek = view.look = null; view.plot = null; draw(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || busy || dlg.open || (e.target as Element).closest?.('input, textarea, select')) return;
   const room = /^[1-9]$/.test(e.key) ? $('tabs').querySelectorAll<HTMLElement>('button')[Number(e.key) - 1] : null, row = 'qwer'.indexOf(e.key.toLowerCase());
   const b = room ?? (row >= 0 && (view.tab === 'desk' || docked()) ? document.querySelector<HTMLElement>(`.hire[data-act="hire:${['quill', 'typesetter', 'scribe', 'binder'][row]}"]`) : null);

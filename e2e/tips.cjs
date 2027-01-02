@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'); const assert = require('assert');
 const url = process.env.URL || 'http://localhost:4173/', shots = process.env.SHOTS;
 async function run(b, name, options) {
-  const touch = !!options.hasTouch, ctx = await b.newContext({ ...options, deviceScaleFactor: shots ? 2 : 1 }), p = await ctx.newPage(), errors = []; p.setDefaultTimeout(6000);
+  const touch = !!options.hasTouch, ctx = await b.newContext({ ...options, deviceScaleFactor: shots ? 2 : 1 }), p = await ctx.newPage(), errors = []; const look = require('./lib/look.cjs')(p); p.setDefaultTimeout(6000);
   p.on('pageerror', e => errors.push(String(e))); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
   const get = (f, a) => p.evaluate(f, a), tip = async re => { await p.waitForFunction(r => { const t = document.querySelector('#tip.on'); return t && new RegExp(r, 's').test(t.textContent); }, re.source); const r = await get(() => { const r = document.getElementById('tip').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom]; }); assert(r.every(x => x >= 0), `${name} tip on screen ${r}`); }, snap = async n => { if (shots) { await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/${name}-${n}.png` }); } };
   const press = sel => touch ? p.tap(sel) : p.click(sel);
@@ -24,7 +24,7 @@ async function run(b, name, options) {
   // the guide shows what's been met and nothing else
   await press('#menu'); await press('[data-act=guide]'); await p.waitForSelector('#dlg summary:has-text("Vocabulary")'); const g = await p.textContent('#dlg'); assert.match(g, /Vocabulary/); assert(!/Whispers|Authority|Ash creatures|Lamplight/.test(g), 'no spoilers'); await press('summary:has-text("Vocabulary")'); await p.waitForSelector('details[open] dl'); await snap('guide'); await p.keyboard.press('Escape');
   // later rooms
-  await get(() => document.querySelector('[data-act="jump:day20"]').click()); await p.waitForTimeout(700); await p.keyboard.press('Escape'); await press('#tabs [data-act="go:shelves"]'); await p.waitForTimeout(950); await point('.ed', /up to five/); await point('h3[data-tip=ash]', /Spend it/); await press('#tabs [data-act="go:characters"]'); await p.waitForTimeout(950); await point('h3[data-tip=memories]', /You have/);
+  await get(() => document.querySelector('[data-act="jump:day20"]').click()); await p.waitForTimeout(700); await p.keyboard.press('Escape'); await press('#tabs [data-act="go:shelves"]'); await p.waitForTimeout(950); await look('shelf'); await point('.ed', /up to five/); await look('ash'); await point('h3[data-tip=ash]', /Spend it/); await press('#tabs [data-act="go:characters"]'); await p.waitForTimeout(950); await look('memories'); await point('h3[data-tip=memories]', /You have/);
   const all = await get(() => [...document.querySelectorAll('[data-tip]')].length); assert(all > 1);
   assert(await get(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); assert.deepEqual(errors, []); console.log('ok', name); await ctx.close();
 }

@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'); const assert = require('assert');
 const url = process.env.URL || 'http://localhost:4173/';
 async function run(b, name, options) {
-  const ctx = await b.newContext(options), p = await ctx.newPage(), errors = []; p.setDefaultTimeout(6000); const press = s => options.hasTouch ? p.tap(s) : p.click(s), get = (f, a) => p.evaluate(f, a), text = s => p.textContent(s);
+  const ctx = await b.newContext(options), p = await ctx.newPage(), errors = []; const look = require('./lib/look.cjs')(p); p.setDefaultTimeout(6000); const press = s => options.hasTouch ? p.tap(s) : p.click(s), get = (f, a) => p.evaluate(f, a), text = s => p.textContent(s);
   p.on('pageerror', e => errors.push(String(e))); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
   const calm = () => get(() => { document.getElementById('test').style.display = 'none'; document.getElementById('toasts').style.display = 'none'; });
   await p.goto(url + '?test'); await calm(); await get(() => { const s = library.s; for (const k of ['words', 'quill', 'typesetter', 'candle', 'scribe', 'binder', 'burn', 'next', 'shelves']) s.stats.reveal[k] = true; s.shelves.burns = 2; s.desk.words = s.desk.words.plus(1e9); s.staff.quill.hires = 198; library.draw(); });
@@ -23,7 +23,7 @@ async function run(b, name, options) {
   // pressing it
   await get(async () => { const s = library.s; s.garden.raised = new Proxy({}, { get: () => true }); library.view.tab = 'garden'; library.draw(); }); await press('[data-act=gpress]'); await press('[data-act=gpressyes]'); assert.equal(await get(() => library.s.garden.pressed), 1); assert.equal(await get(() => library.s.garden.plots.filter(Boolean).length), 0);
   // a story leans towards its partner
-  await get(() => { const s = library.s; s.phase = 'shelving'; s.stats.reveal.binding = true; for (const x of ['faithful_moth', 'restless_light', 'miser', 'no_hands', 'ordinary_fire']) s.shelves.owned[x] = { edition: 1, at: 0 }; s.shelves.slots = [{ a: 'ordinary_fire' }]; library.view.tab = 'shelves'; library.draw(); }); assert.match(await text('.lean'), /belong together/); await press('[data-act="pick:faithful_moth"]'); await p.waitForSelector('.card.tilt'); assert.equal(await p.locator('.card.tilt').count(), 3); assert.equal(await p.locator('.card.tilt[data-k=restless_light]').count(), 1);
+  await get(() => { const s = library.s; s.phase = 'shelving'; s.stats.reveal.binding = true; for (const x of ['faithful_moth', 'restless_light', 'miser', 'no_hands', 'ordinary_fire']) s.shelves.owned[x] = { edition: 1, at: 0 }; s.shelves.slots = [{ a: 'ordinary_fire' }]; library.view.tab = 'shelves'; library.draw(); }); await look('shelf:faithful_moth'); assert.match(await text('.lean'), /belong together/); await press('[data-act="pick:faithful_moth"]'); await p.waitForSelector(':is(.card, .pickbook).tilt'); assert.equal(await p.locator(':is(.card, .pickbook).tilt').count(), 3); assert.equal(await p.locator(':is(.card, .pickbook).tilt[data-k=restless_light]').count(), 1);
   assert(await get(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); assert.deepEqual(errors, []); console.log('ok', name); await ctx.close();
 }
 (async () => { const b = await chromium.launch(); try { await Promise.all([run(b, 'phone', { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }), run(b, 'computer', { viewport: { width: 1280, height: 860 } })]); } finally { await b.close(); } })().catch(e => { console.error(e); process.exit(1); });

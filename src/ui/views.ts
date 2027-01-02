@@ -95,10 +95,16 @@ export function spines(s: GameState, v: View): string {
   const hue = ['#8a2f20', '#a26a25', '#2f5f4e', '#6b3a60', '#33598a', '#70682c', '#a84e2e', '#454a78'];
   return `${view}<div class="spines" style="--pets:${seats(s).length}" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${dye(i)}"></i>`; }).join('')}</div>${who}`;
 }
+/** What to open when you follow a goal to its room. */
+export function lookFor(g: { id: string; tab: string }): string {
+  const [k, a = ''] = g.id.split('-'); if (k === 'ending') return `:shelf:${a}`; if (['seat', 'told'].includes(k)) return '';
+  const to = ({ node: 'ash', branch: 'ash', deep: 'ash', genre: 'genres', together: 'genres', page: 'pages', pages: 'pages', words: 'pages', pairs: 'pairs', set: 'ash', forget: 'forget', unwrite: 'unwrite', memory: 'memories', whisper: 'whispers', last: 'last', egg: 'eggs', author: 'authority' } as Record<string, string>)[k];
+  return to ? `:${to}` : ['scene', 'level'].includes(k) ? `:who:${a}` : k === 'grow' ? `:pet:${a}` : '';
+}
 export function nextPanel(s: GameState, v: View): string {
   if (!s.stats.reveal.next) return '';
   const g = nextUp(s, v.tab), tip = nudge(s);
-  return `<h2>Next up</h2><ul>${g.map(x => `<li data-k="${x.size}"><button class="goal ${x.title.length > 31 ? 'wordy' : ''}" data-act="go:${x.tab}"><small>${SIZES.find(z => z.id === x.size)!.title}</small><b>${esc(x.title)}</b>${x.detail ? `<em>${esc(x.detail)}</em>` : ''}${bar(x.progress)}</button><button class="pin" data-act="pin:${x.size}:${x.id}" aria-pressed="${x.pinned}" aria-label="${x.pinned ? 'Unpin' : 'Pin'} ${esc(x.title)}">${ICON.pin}</button></li>`).join('')}</ul>${tip ? `<p class="nudge">${esc(tip)}</p>` : ''}`;
+  return `<h2>Next up</h2><ul>${g.map(x => `<li data-k="${x.size}"><button class="goal ${x.title.length > 31 ? 'wordy' : ''}" data-act="go:${x.tab}${lookFor(x)}"><small>${SIZES.find(z => z.id === x.size)!.title}</small><b>${esc(x.title)}</b>${x.detail ? `<em>${esc(x.detail)}</em>` : ''}${bar(x.progress)}</button><button class="pin" data-act="pin:${x.size}:${x.id}" aria-pressed="${x.pinned}" aria-label="${x.pinned ? 'Unpin' : 'Pin'} ${esc(x.title)}">${ICON.pin}</button></li>`).join('')}</ul>${tip ? `<p class="nudge">${esc(tip)}</p>` : ''}`;
 }
 
 // ---------- shelves ----------

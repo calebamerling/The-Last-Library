@@ -9,15 +9,16 @@ import type { GameState } from '../core/types';
 import { fused } from './fusionart';
 import { esc } from './morph';
 import { egg, pet } from './petart';
+import { type Place, at, bar, plate } from './placekit';
+import { author, wing } from './crypt';
+import { stacks } from './stacks';
+import { town } from './town';
+import { staffroom } from './staffroom';
 import { card, eggs, fusedName, fusing, pairCard, sitting, flameLine } from './pets';
 import { CANDLE, HOME, NEST_AT, den, flame } from './placeart';
 import type { View } from './views';
 
-export interface Place { /** the picture */ art: (s: GameState) => string; /** things standing in it */ things: (s: GameState, v: View) => string; /** what opens beside it: how wide, and what's in it */ panel: (s: GameState, v: View, key: string, id: string) => [width: 'slim' | 'wide', html: string] | null; /** how far across the thing that's open stands, so the picture can move over for the panel */ x?: (key: string, id: string) => number }
-export const bar = (p: number) => `<span class="bar"><i style="width:${(Math.max(0, Math.min(1, p)) * 100).toFixed(1)}%"></i></span>`;
-export const at = (x: number, y: number, w: number) => `left:${Math.round(x - w / 2)}px;top:${Math.round(y)}px;width:${Math.round(w)}px`;
-/** A name, a small line under it, and a number. */
-export const plate = (name: string, small = '', n = '') => `<span class="plate"><b>${name}</b>${n ? `<i class="n">${n}</i>` : ''}${small ? `<small>${small}</small>` : ''}</span>`;
+export type { Place };
 
 // ---------- the den ----------
 const denThings = (s: GameState, v: View): string => {
@@ -51,11 +52,12 @@ const denPanel = (s: GameState, v: View, key: string, id: string): ['slim' | 'wi
 };
 
 export const PLACE_OF: Record<string, Place> = {
+  shelves: stacks, characters: staffroom, town, wing, author,
   pets: { art: den, things: denThings, panel: denPanel, x: (k, id) => (k === 'pet' ? HOME[id]?.[0] ?? 0 : k === 'fuse' ? 726 : 742) },
 };
 export const hasPlace = (tab: string) => tab in PLACE_OF;
 /** What's open, if it's still there to be opened. */
 export function placeTab(s: GameState, v: View): string {
-  const p = PLACE_OF[v.tab], [key = '', ...rest] = (v.look ?? '').split(':'), got = v.look ? p.panel(s, v, key, rest.join(':')) : null, open = got?.[1].trim() ? got : null;
-  return `<div class="place p-${v.tab} ${open ? `has-${open[0]}${(p.x?.(key, rest.join(':')) ?? 0) > 880 ? ' aside' : ''}` : ''}" data-k="${v.tab}"><div class="board"><div class="art" data-act="look:">${p.art(s)}</div>${p.things(s, v)}</div></div>${open ? `<aside class="look ${open[0]}" data-k="look-${v.tab}-${key}-${key === 'pet' ? rest.join() : ''}"><button class="shut" data-act="look:" aria-label="Close">×</button>${open[1]}</aside>` : ''}`;
+  const p = PLACE_OF[v.tab], [key = '', ...rest] = (v.look ?? '').split(':'), got = v.look || (p.stage && v.plot !== null) ? p.panel(s, v, key, rest.join(':')) : null, open = got?.[1].trim() ? got : null;
+  return `<div class="place p-${v.tab} ${open ? `has-${open[0]}${(p.x?.(key, rest.join(':')) ?? 0) > 880 || (p.stage && !v.look && v.plot !== null && v.plot >= 0 && v.plot < 4) ? ' aside' : ''}` : ''}" data-k="${v.tab}">${p.stage ? p.stage(s, v) : `<div class="board"><div class="art" data-act="look:">${p.art(s)}</div>${p.things(s, v)}</div>`}</div>${open ? `<aside class="look ${open[0]}" data-k="look-${v.tab}-${key}-${['pet', 'slot', 'job', 'who', 'curse'].includes(key) ? rest.join() : ''}"><button class="shut" data-act="look:" aria-label="Close">×</button>${open[1]}</aside>` : ''}${s.phase === 'shelving' ? '<div class="again" data-k="again"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">Begin a new library</button></div>' : ''}`;
 }
