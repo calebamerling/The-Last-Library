@@ -74,4 +74,7 @@ export const HOUSES: Record<string, { likes: BuildingId; see: string }> = {
   rehearsal: { likes: 'station', see: 'A stage door with the fire already practised' },
   mirror: { likes: 'bindery', see: 'A house facing itself across the street' },
   last_proof: { likes: 'bindery', see: 'A print works where one window checks the others' },
+  stairwell: { likes: 'chandler', see: 'A house with one more step than it had yesterday' },
+  lost_property: { likes: 'station', see: 'An office with a tuba in the window' },
+  smaller_library: { likes: 'school', see: 'A library, in the window of a library' },
 };

@@ -4,6 +4,7 @@ import { WING_TREE } from '../content/latertrees';
 import { CURSE } from '../content/curses';
 import { written } from '../core/engine';
 import { fmt } from '../core/num';
+import { wentDown } from '../core/below';
 import { authorCost, canBuyLater, cursesOpen, decreeProblem, decreeTarget, lastReady, lecterns } from '../core/resets';
 import type { GameState } from '../core/types';
 import { cover } from './art';
@@ -58,7 +59,7 @@ const SEAL = `<svg viewBox="0 0 120 120" aria-hidden="true">${P('M44 70l-14 46 1
 const DRAWERS = `<svg viewBox="0 0 170 120" aria-hidden="true">${R(4, 8, 162, 108, '#6b3e26', 5)}${R(0, 2, 170, 12, '#b0703f', 4)}${many(8, i => { const x = 13 + (i % 4) * 37, y = 22 + Math.floor(i / 4) * 46; return `${R(x, y, 33, 40, '#8a5230', 3, 'stroke="#b87848" stroke-width="2"')}${R(x + 7, y + 8, 19, 9, '#f4e2b8', 1)}<circle cx="${x + 16}" cy="${y + 29}" r="3.500" fill="#ffcf7a"/>`; })}</svg>`;
 function authorThings(s: GameState, v: View): string {
   const a = s.author, free = s.phase === 'shelving', p = authorParts(s), can = AUTHOR_TREE.some(n => !(n.max && (a.tree[n.id] ?? 0) >= n.max) && a.authority.gte(authorCost(s, n.id)));
-  return `<div class="roomsign" data-k="title"><h2>The Author</h2><p>${free ? 'Write a decree, and the next library will obey it.' : `${written(s)} of ${decreeTarget(s)} books written.`}</p></div>
+  return `<div class="roomsign" data-k="title"><h2>The Author</h2><p>${free ? 'Write a decree, and the next library will obey it.' : wentDown(s) ? 'This library went downstairs, so no decree can reach it.' : `${written(s)} of ${decreeTarget(s)} books written.`}</p></div>
   <button class="scroll ${v.look === 'clauses' ? 'open' : ''}" data-k="decree" data-act="look:clauses" style="${at(720, 150, 560)}" aria-label="The decree">${p.decree}</button>
   ${thing(v, 'clauses', 190, 690, 164, 116, DRAWERS, plate(free ? 'Write the next decree' : 'Words you know', free && decreeProblem(s, a.decree) ? 'It can’t stand yet' : ''), 'Clauses', free)}${thing(v, 'authority', 1250, 690, 116, 116, SEAL, plate('Authority', can ? 'Something to claim' : '', fmt(a.authority)), 'Authority', can)}`;
 }

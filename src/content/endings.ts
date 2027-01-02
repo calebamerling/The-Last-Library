@@ -4,8 +4,8 @@ import { fmtTime } from '../core/num';
 export interface Ending {
   id: string;
   title: string;
-  /** 2 appears after the first Forget, 3 after the first Unwrite. */
-  tier?: 2 | 3;
+  /** 2 appears after the first Forget, 3 after the first Unwrite, 4 after the tenth floor down. */
+  tier?: 2 | 3 | 4;
   /** Plain hint, shown once the story has been seen three times. */
   hint: string;
   how: string;
@@ -110,5 +110,15 @@ export const ENDINGS: Ending[] = [
   { id: 'last_proof', tier: 3, title: 'The Last Proof', hint: 'A hundred of everyone.', how: 'Have 100 of each kind of helper.',
     pieces: [{ kind: 'tens', gain: 0.06 }],
     rule: s => `Every tenth helper of a kind makes them ${pc(0.35 + 0.06 * s)} better instead of 35%.` },
+  // ---- from under the library
+  { id: 'stairwell', tier: 4, title: 'The Stair That Went On', hint: 'It starts one floor further down.', how: 'Clear another floor of the Deep Stacks.',
+    pieces: [{ kind: 'depth', gain: 0.1 }],
+    rule: s => `Everyone works ${pc(0.1 * s)} faster for every floor you’ve cleared under the library.` },
+  { id: 'lost_property', tier: 4, title: 'Lost Property', hint: 'Go down with a gap on the shelf, and something may fill it.', how: 'Clear a floor of the Deep Stacks with an empty place on your shelf.',
+    pieces: [{ kind: 'all', gain: 0.8 }, { kind: 'prices', factor: 0.1 }],
+    rule: s => `Helpers cost ${pc(0.1 ** s)} of their price, and everyone works ${x(1 + 0.8 * s)} as fast.` },
+  { id: 'smaller_library', tier: 4, title: 'The Smaller Library', hint: 'Take something forbidden down the stairs with you.', how: 'Clear a floor of the Deep Stacks with a cursed book open.',
+    pieces: [{ kind: 'length', factor: 0.3 }, { kind: 'bright', gain: 1 }],
+    rule: s => `Books are a third of the length, and the candle adds ${pc(s)} more to its stage.` },
 ];
 export const ENDING: Record<string, Ending> = Object.fromEntries(ENDINGS.map(e => [e.id, e]));

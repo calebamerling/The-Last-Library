@@ -80,7 +80,7 @@ export function work(s: GameState, dt: number, emit: Emit) {
   if (staffed(s, 'lights') && s.desk.clock >= c.nextLight && s.stats.reveal.candle) {
     c.nextLight = s.desk.clock + 60;
     const plan = c.plan, at = plan.length ? plan[Math.floor(s.desk.clock / 60) % plan.length] : null;
-    if (at !== s.desk.candle) moveCandle(s, at);
+    if (at !== s.desk.candle) moveCandle(s, at, 'candle', emit);
   }
 }
 /** The best next helper for what it costs, looking at words and at books. */
@@ -131,6 +131,7 @@ export const reopen = (s: GameState, emit: Emit) => reopens(s) && beginLibrary(s
 /** The Fire desk. Needs Shelves staffed too, or nobody would open the next library. New endings always wait for you in the pile. */
 export function autoBurn(s: GameState, emit: Emit): 'stopped' | 'burned' | void {
   if (s.phase !== 'writing') return 'stopped';
+  if (s.below.on === 1) return; // nobody burns a library that's halfway down the stairs
   const c = s.characters;
   if (!staffed(s, 'fire') || !staffed(s, 'shelves') || !canBurn(s) || c.fireHold) return;
   if (!fireDue(s)) return;

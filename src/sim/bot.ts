@@ -8,7 +8,8 @@ import { MEMORY_TREE, WING_TREE } from '../content/latertrees';
 import { JOBS } from '../content/people';
 import { assign, bestHire, jobOpen, levelCost, offers, skill, staffed, train } from '../core/people';
 import { cursesOpen, authorCost, buyAuthor, buyDeep, buyLater, canBuyLater, clausesOpen, decreeProblem, decreeTarget, deepCost, deepOpen, endStory, forget, forgetReady, hasLater, lastReady, lecterns, toggleCurse, toggleClause, unwrite, unwriteReady } from '../core/resets';
-import { advance, affordable, awayWork, bookFill, openEndings, canClose, canHire, canMoveCandle, closeBook, hire, moveCandle, nextMilestone, press, price, rates, thickness, toggleLamp } from '../core/engine';
+import { advance, affordable, awayWork, bookFill, openEndings, canClose, canHire, canMoveCandle, closeBook, hire, moveCandle, nextMilestone, press, price, rates, thickness, toggleLamp, written } from '../core/engine';
+import { belowOpen, comeUp, floorGoal, nextFloor, planFloor } from '../core/below';
 import { beginLibrary, bindingOpen, burn, halfBurn, buyNode, canBurn, canBuy, editionNeed, keepable, ownedIds, placeEnding, slotCount } from '../core/shelves';
 import { deserialize, serialize } from '../core/save';
 import { rulesOf, touch } from '../core/rules';
@@ -43,6 +44,7 @@ export class Bot {
     else if (e.type === 'genre') { if (e.stays) this.log(`genre ${e.id} ${e.level}`, true); }
     else if (e.type === 'friends' || e.type === 'bloom') this.log(`${e.type} ${e.type === 'bloom' ? e.times : e.id}`, true);
     else if (e.type === 'haul') return;
+    else if (e.type === 'floor') this.log(`floor ${e.n}`, true);
     else if (e.type === 'manager') { if (e.part) this.log(`manager ${e.id} ${e.level}`, true); }
     else if (e.type === 'crossed') this.log(`crossed ${e.id}`, true);
     else if (e.type === 'together') this.log(`together ${e.index}`, true);
@@ -90,27 +92,27 @@ export class Bot {
   candle() {
     const s = this.s, d = s.desk, r = rulesOf(s);
     if (!s.stats.reveal.candle || r.noCandle || (staffed(s, 'lights') && !['restless_light', 'dark_chapter', 'tide_table', 'would_not_close'].includes(this.target ?? ''))) return;
-    if (this.target === 'tide_table' && !r.fixed) { moveCandle(s, d.candle === 'words' ? 'books' : 'words'); return; }
-    if (this.target === 'dark_chapter' || (r.dark && !r.fixed) || (r.dark && r.darkGrow)) { if (d.candle) moveCandle(s, null); return; }
-    if (this.target === 'would_not_close') { moveCandle(s, 'pages'); return; }
+    if (this.target === 'tide_table' && !r.fixed) { moveCandle(s, d.candle === 'words' ? 'books' : 'words', 'candle', this.emit); return; }
+    if (this.target === 'dark_chapter' || (r.dark && !r.fixed) || (r.dark && r.darkGrow)) { if (d.candle) moveCandle(s, null, 'candle', this.emit); return; }
+    if (this.target === 'would_not_close') { moveCandle(s, 'pages', 'candle', this.emit); return; }
     if (this.target === 'restless_light' && !d.found.includes('restless_light')) {
       const next = (['letters', 'words', 'pages', 'books'] as Stage[]).find(x => !d.book.lit[x]);
-      if (next) moveCandle(s, next);
+      if (next) moveCandle(s, next, 'candle', this.emit);
       return;
     }
     if (this.target === 'faithful_moth' && d.placed) return;
     if (r.fixed && d.placed) return;
-    if (r.glowFor) { const order: Stage[] = ['words', 'pages', 'books', 'letters']; if (d.sinceBurst >= 15) { moveCandle(s, order[Math.floor(d.clock / 24) % 4]); } return; }
-    if (this.skill === 'careless') { if (!d.candle || this.rand() < 0.005) moveCandle(s, (['words', 'pages', 'books'] as Stage[])[Math.floor(this.rand() * 3)]); return; }
-    moveCandle(s, r.fixed ? 'books' : d.clock < 240 ? 'words' : d.books < 3 ? 'books' : Math.floor(d.clock / 180) % 2 ? 'books' : 'pages');
-    if (r.second) moveCandle(s, d.candle === 'books' ? 'words' : 'books', 'wander');
+    if (r.glowFor) { const order: Stage[] = ['words', 'pages', 'books', 'letters']; if (d.sinceBurst >= 15) { moveCandle(s, order[Math.floor(d.clock / 24) % 4], 'candle', this.emit); } return; }
+    if (this.skill === 'careless') { if (!d.candle || this.rand() < 0.005) moveCandle(s, (['words', 'pages', 'books'] as Stage[])[Math.floor(this.rand() * 3)], 'candle', this.emit); return; }
+    moveCandle(s, r.fixed ? 'books' : d.clock < 240 ? 'words' : d.books < 3 ? 'books' : Math.floor(d.clock / 180) % 2 ? 'books' : 'pages', 'candle', this.emit);
+    if (r.second) moveCandle(s, d.candle === 'books' ? 'words' : 'books', 'wander', this.emit);
   }
   leave() {
     const s = this.s;
     if (!this.evaluating && staffed(s, 'fire') && staffed(s, 'shelves')) this.setFire();
     if (!this.evaluating && s.wing.open.some(c => !s.wing.beaten[c])) s.characters.fireAt = Math.max(s.characters.fireAt, ...s.wing.open.map(c => CURSES.find(x => x.id === c)!.goal));
-    if (canMoveCandle(s) && s.stats.reveal.candle && !rulesOf(s).dark && this.target !== 'dark_chapter' && this.target !== 'faithful_moth') moveCandle(s, this.skill === 'careless' ? 'books' : 'words');
-    if (canMoveCandle(s, 'wander')) moveCandle(s, 'books', 'wander');
+    if (canMoveCandle(s) && s.stats.reveal.candle && !rulesOf(s).dark && this.target !== 'dark_chapter' && this.target !== 'faithful_moth') moveCandle(s, this.skill === 'careless' ? 'books' : 'words', 'candle', this.emit);
+    if (canMoveCandle(s, 'wander')) moveCandle(s, 'books', 'wander', this.emit);
   }
 
   hiring() {
@@ -132,7 +134,7 @@ export class Bot {
         if (this.target === 'letter_never_sent' && id === 'quill') continue;
         if (!r.who[id]) continue;
         if (this.target === 'staff_of_one' && id !== 'quill' && !d.found.includes('staff_of_one')) continue;
-        if (r.hoard && price(s, id).times(6).gt(d.words)) continue;
+        if (r.hoard && d.kinds && price(s, id).times(6).gt(d.words)) continue;
         // value in words per second (economy) or in book progress
         const h = HELPERS[id], n = d.helpers[id], soon = nextMilestone(n);
         const gain = h.out * (soon && soon - n <= 3 ? 3 : 1);
@@ -235,6 +237,7 @@ export class Bot {
   // ---- burning ----
   wantBurn(): boolean {
     const s = this.s, d = s.desk, t = this.target;
+    if (s.below.on === 1) { const left = d.book.need.times(d.book.thick).minus(d.book.done).div(rates(s).books.max(1e-9)).toNumber() * 4 ** Math.max(0, floorGoal(s) - written(s) - 1); if (d.clock < 300 || left < 43200) return false; comeUp(s); }
     if (d.books < 1 && !rulesOf(s).longBook) return false;
     if (t === 'clockmaker' && d.clock < 10800 && d.clock > 600) return false;
     if (t === 'rehearsal' && d.clock < 90) return d.books >= 4;
@@ -267,7 +270,14 @@ export class Bot {
     const shelf = this.chooseShelf();
     applyShelf(s, shelf);
     if (!this.evaluating) { this.pages(); this.town(); this.powers(); this.pets(); this.people(); this.curses(); this.decree(); }
+    if (!this.evaluating) this.stairs();
     beginLibrary(s, this.emit);
+  }
+  /** Go down when the floor looks possible, a little braver each time it's been tried. */
+  stairs() {
+    const s = this.s; if (!belowOpen(s) || globalThis.process?.env.NOSTAIRS) return;
+    const f = nextFloor(s), k = `floor${f.n}`, go = floorGoal(s) <= this.typical + 1 + (this.tries[k] ?? 0) * 0.5 || this.rand() < 0.1;
+    planFloor(s, go); if (go) { this.tries[k] = (this.tries[k] ?? 0) + 1; this.target = null; }
   }
   /** The cheapest home that somebody out there would like. */
   garden() {

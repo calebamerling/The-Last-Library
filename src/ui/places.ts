@@ -12,6 +12,7 @@ import { egg, pet } from './petart';
 import { type Place, at, bar, plate } from './placekit';
 import { author, wing } from './crypt';
 import { stacks } from './stacks';
+import { below } from './below';
 import { garden, homeWaiting } from './garden';
 import { town } from './town';
 import { staffroom } from './staffroom';
@@ -53,12 +54,13 @@ const denPanel = (s: GameState, v: View, key: string, id: string): ['slim' | 'wi
 };
 
 export const PLACE_OF: Record<string, Place> = {
-  shelves: stacks, characters: staffroom, town, garden, wing, author,
+  shelves: stacks, characters: staffroom, town, garden, wing, author, below,
   pets: { art: den, things: denThings, panel: denPanel, x: (k, id) => (k === 'pet' ? HOME[id]?.[0] ?? 0 : k === 'fuse' ? 726 : 742) },
 };
+export const beginSay = (s: GameState) => (s.below.next ? `Begin on floor ${s.below.done + 1}` : 'Begin a new library');
 export const hasPlace = (tab: string) => tab in PLACE_OF;
 /** What's open, if it's still there to be opened. */
 export function placeTab(s: GameState, v: View): string {
   const p = PLACE_OF[v.tab], [key = '', ...rest] = (v.look ?? '').split(':'), got = v.look || (p.stage && v.plot !== null) ? p.panel(s, v, key, rest.join(':')) : null, open = got?.[1].trim() ? got : null;
-  return `<div class="place p-${v.tab} ${open ? `has-${open[0]}${(p.x?.(key, rest.join(':'), s) ?? 0) > 880 || (p.stage && !v.look && v.plot !== null && v.plot >= 0 && v.plot < 4) ? ' aside' : ''}` : ''}" data-k="${v.tab}">${p.stage ? p.stage(s, v) : `<div class="board"><div class="art" data-act="look:">${p.art(s)}</div>${p.things(s, v)}</div>`}</div>${open ? `<aside class="look ${open[0]}" data-k="look-${v.tab}-${key}-${['pet', 'slot', 'job', 'who', 'curse', 'home'].includes(key) ? rest.join() : ''}"><button class="shut" data-act="look:" aria-label="Close">×</button>${open[1]}</aside>` : ''}${s.phase === 'shelving' ? '<div class="again" data-k="again"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">Begin a new library</button></div>' : ''}`;
+  return `<div class="place p-${v.tab} ${open ? `has-${open[0]}${(p.x?.(key, rest.join(':'), s) ?? 0) > 880 || (p.stage && !v.look && v.plot !== null && v.plot >= 0 && v.plot < 4) ? ' aside' : ''}` : ''}" data-k="${v.tab}">${p.stage ? p.stage(s, v) : `<div class="board"><div class="art" data-act="look:">${p.art(s)}</div>${p.things(s, v)}</div>`}</div>${open ? `<aside class="look ${open[0]}" data-k="look-${v.tab}-${key}-${['pet', 'slot', 'job', 'who', 'curse', 'home'].includes(key) ? rest.join() : ''}"><button class="shut" data-act="look:" aria-label="Close">×</button>${open[1]}</aside>` : ''}${s.phase === 'shelving' ? '<div class="again" data-k="again"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">' + beginSay(s) + '</button></div>' : ''}`;
 }

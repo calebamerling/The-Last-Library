@@ -383,6 +383,15 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 - Saves from before keep every plant, all ink and every pressing, and get some buttons for the work.
 - Code: `content/garden.ts`, `content/homes.ts`, `core/garden.ts`, `ui/garden.ts`, `ui/gardenart.ts`, `ui/yardart.ts`.
 
+### The Deep Stacks (January 2027)
+- A staircase under the library, found after the second night train. It never runs out of floors, and no reset or train takes a floor back.
+- Each floor is one library written under a strange rule (twelve rules; two at once from floor 16). Choose to go down and the next library is written there. The Author's decree doesn't reach it, and isn't used up.
+- To clear a floor, finish a number of books in one library. The number comes from the best library in this town: about 60% of it on floor 1, all of it by floor 8, and a little more until floor 31, with a minimum that grows slowly. It's settled as soon as you reach the floor, never climbs afterwards, and drops 3% a day, so nobody is ever stuck. A train keeps three quarters of the best.
+- Clearing lifts the rule at once and the library carries on. Coming back up costs nothing. The Fire desk waits while a library is on a floor.
+- Every floor gives something for good: speed, ash, a brighter candle or cheaper helpers. Every fifth has a cursed book off its chain as its rule and a bigger gift: a fourth pet on the desk (5), three new stories (10), another shelf place (15), then stronger stories.
+- Simulated pace for a casual player: about eight floors in the first day, then from half a day to several days each.
+- Floor order and IDs are permanent, because saves only hold how many are done. Code: `content/floors.ts`, `core/below.ts`, `ui/below.ts`.
+
 ### Managers (asked for by the player)
 - One for each row: Hester Blott (quills), Ignatius Sorts (typesetters), Brother Recto (scribes), Gudrun Boards (binders). From the second fire, each turns up after enough of their helpers have been hired in all (200, 150, 100, 40).
 - They hire for their row while the game's open, dearest helpers first, and can each be switched off, since some endings need you not to hire.

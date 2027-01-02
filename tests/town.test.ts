@@ -46,7 +46,7 @@ describe('the town', () => {
   });
   it('has a house for every story, and every building has five admirers', () => {
     expect(ENDINGS.map(e => e.id).filter(id => !HOUSES[id])).toEqual([]);
-    for (const b of BUILDINGS) expect(Object.values(HOUSES).filter(h => h.likes === b.id).length, b.id).toBe(5);
+    const early = ENDINGS.filter(e => e.tier !== 4).map(e => HOUSES[e.id]); for (const b of BUILDINGS) expect(early.filter(h => h.likes === b.id).length, b.id).toBe(5);
   });
   it('old saves gain an empty street, and odd data does no harm', () => {
     const raw = JSON.parse(serialize(newGame())); delete raw.town; const s = deserialize(JSON.stringify(raw)); expect(s.town.plots.length).toBe(8);

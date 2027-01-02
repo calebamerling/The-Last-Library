@@ -61,3 +61,6 @@ Ines Vale, the night cleaner, burned the first library. She is on no payroll and
 
 ## The seventh genre
 When all six genres reach level 50, "Library stories" appears: all six other rules at 80%, and everyone faster. Its three tales are about the player and the Helper. `LAST_GENRE` in `src/content/genres.ts`.
+
+## The Deep Stacks
+Three stories open once floor 10 is cleared: "The Stair That Went On" (clear another floor), "Lost Property" (clear a floor with an empty shelf place) and "The Smaller Library" (clear a floor with a cursed book open). The loose books on floors 5, 10, 15, 20, 25 and 30 are the hymnal, the primer, the atlas of one street, the diary, the hourglass and the book of debts, and then round again. Floor order is `FIRST` in `src/content/floors.ts`.

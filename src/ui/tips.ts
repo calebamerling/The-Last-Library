@@ -11,6 +11,7 @@ import { BALANCE as B, HELPERS } from '../core/state';
 import { HELPER_IDS, type GameState, type HelperId, type Stage } from '../core/types';
 import { MANAGER } from '../content/managers';
 import { PLANTS } from '../content/garden';
+import { belowOpen } from '../core/below';
 import { crossed, gardenOpen, outside } from '../core/garden';
 import { managerFill, managerGain, managerLevel, managersOpen } from '../core/managers';
 import { genreTip } from './genres';
@@ -117,12 +118,13 @@ export const TERMS: Term[] = [
   { id: 'jobs', group: 'People', title: 'Jobs', open: R('characters'), text: ['Each desk does one thing for you without being asked.', ...JOBS.map(j => `${j.sign ?? j.title}: ${j.does[0].toLowerCase()}${j.does.slice(1)}`)] },
   { id: 'feelings', group: 'People', title: 'Desks next to each other', open: R('characters'), text: ['People at neighbouring desks can like or dislike each other, and it changes how well they both work.'] },
   { id: 'deep', group: 'People', title: 'Banked embers', open: R('characters'), text: ['Something to do with spare ash. Each one makes everybody faster and every book worth more, until the library forgets.'] },
+  { id: 'below', group: 'Further on', title: 'The Deep Stacks', open: belowOpen, text: ['Floors under the library, and there’s no bottom. Each has a strange rule and a number of books to finish. Choose to go down and your next library is written there, with the same shelf, people and powers as ever.', 'Clear it and the rule lifts at once. What a floor gives you is yours for good, through fires, forgetting and trains. There’s no hurry, and nothing to lose by coming back up.'], now: s => [['Floors cleared', `${s.below.done}`]] },
   { id: 'whispers', group: 'Further on', title: 'Whispers', open: R('wing'), text: ['What you gain when the library is unwritten. They buy the strongest changes in the building, for good.'] },
   { id: 'curses', group: 'Further on', title: 'Cursed books', open: R('wing'), text: ['Open one between libraries to make the next one harder in one way and better in another. Finish enough books with it open and you keep its reward for good.'] },
   { id: 'authority', group: 'Further on', title: 'Authority', open: R('author'), text: ['What a finished decree pays. Harsher decrees pay more.'] },
 ];
 const TERM = Object.fromEntries(TERMS.map(t => [t.id, t]));
-const ROOM: Record<string, string> = { town: 'The street outside. Spend lamplight on buildings that make the library stronger.', garden: 'Behind the library. Where your pets live when they aren’t on the desk.', desk: 'Where the library is written: hire, move the candle, and burn.', shelves: 'Your saved stories and their rules, and what ash can buy.', pets: 'The creatures you’ve found in the ashes, and hints about the ones you haven’t.', characters: 'People who do jobs for you, and what memories can buy.', wing: 'Cursed books, and what whispers can buy.', author: 'Write the rules of the next library yourself.' };
+const ROOM: Record<string, string> = { below: 'Under the library. One floor at a time, each with a rule of its own.', town: 'The street outside. Spend lamplight on buildings that make the library stronger.', garden: 'Behind the library. Where your pets live when they aren’t on the desk.', desk: 'Where the library is written: hire, move the candle, and burn.', shelves: 'Your saved stories and their rules, and what ash can buy.', pets: 'The creatures you’ve found in the ashes, and hints about the ones you haven’t.', characters: 'People who do jobs for you, and what memories can buy.', wing: 'Cursed books, and what whispers can buy.', author: 'Write the rules of the next library yourself.' };
 
 /** Which part of the screen is explained by what. The first match, from the inside out, wins. */
 const WHERE: [string, (el: Element) => string][] = [

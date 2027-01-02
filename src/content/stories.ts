@@ -91,6 +91,15 @@ export const STORIES: Record<string, Story> = {
   last_proof: {
     body: 'The proofreader found one mistake in the world. It was small. It was in a hedge outside Lowick, where a leaf had been attached the wrong way round. She marked it in the margin of the sky, in blue, and waited. All summer nothing happened. In October a man in overalls came down the lane with a ladder, and looked at the leaf, and at her, and',
     end: 'said, “We’d left that in so you’d have something to do.” He fixed it. She has been looking, happily, ever since.' },
+  stairwell: {
+    body: 'The caretaker counted the stairs every night on his way down to lock up. There were forty. There had been forty for thirty years. On the night before he retired there were forty-one. He stood on the last of them for some time. It was clean, and a little worn in the middle, as if somebody had been using it. Then, because he was a thorough man, he',
+    end: 'swept it. In the morning there was a note on it, in a small neat hand. “Thank you. We do the ones below.”' },
+  lost_property: {
+    body: 'People brought in gloves, and umbrellas, and once a tuba. The clerk wrote a label for each. One wet evening a man came to the window and said he’d lost his way some time ago, and had anyone handed it in? The clerk was about to laugh. But he went and looked, along the shelf at the back where the older things were, and there, behind the tuba, he',
+    end: 'found it, with a label in his own writing. It had been there since he was nine. “That one’s mine,” he said. They went and looked for the other together.' },
+  smaller_library: {
+    body: 'Inside the last book on the bottom shelf there was a library. It was perfect, and about the size of a loaf. It had a desk, and a lamp, and a very small librarian, who was reading. She turned a page. Upstairs, somebody turned a page. She looked up, slowly, at the ceiling, and you saw that she had been wondering about it for a while, and she',
+    end: 'put a finger to her lips. Then she went back to her place. Neither of you has mentioned it since.' },
 };
 /** Scraps that fill the rest of a book once its story has been told. */
 export const FRAGMENTS = [

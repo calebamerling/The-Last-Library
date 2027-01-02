@@ -2,6 +2,8 @@
 import { PET, PETS, crabCarry, type PetId } from '../content/pets';
 import { wrapRate } from '../content/garden';
 import { NIGHT_POST, fusionOf } from '../content/fusions';
+import { PET_FLOOR } from '../content/floors';
+import { petsWait } from './below';
 import { roll } from './charred';
 import { sitters } from './garden';
 import { thickness, worth, written, type Emit } from './engine';
@@ -47,12 +49,13 @@ export const mateOf = (s: GameState, id: string): string | null => { const b = s
 export const bondOf = (s: GameState, id: string): [string, string] | null => (mateOf(s, id) ? s.pets.bonds.find(x => x.includes(id))! : null);
 /** Places on the desk: one to begin with, and another once you know three creatures, and then six. */
 export const PLACES_AT = [0, 3, 6];
-export const places = (s: GameState) => PLACES_AT.filter(n => petsMet(s).length >= n).length;
+export const places = (s: GameState) => PLACES_AT.filter(n => petsMet(s).length >= n).length + (s.below.done >= PET_FLOOR ? 1 : 0);
 /** Who has a place, longest-sitting first. Two in one body only need one. */
 export const seats = (s: GameState): string[] => [s.pets.out, ...s.pets.more].filter(x => petMet(s, x));
 const sit = (s: GameState, l: string[]) => { s.pets.out = l[0] ?? ''; s.pets.more = l.slice(1); touch(s); };
 /** Everybody on the desk, with both halves of anyone who's two. */
 export function onDesk(s: GameState): PetId[] {
+  if (petsWait(s)) return [];
   return seats(s).flatMap(id => { const m = mateOf(s, id); return m ? [id, m] : [id]; }) as PetId[];
 }
 export const canFuse = (s: GameState, a: string, b: string) => fusingOpen(s) && s.phase === 'shelving' && a !== b && [a, b].every(x => petMet(s, x) && petLevel(s, x) >= FUSE_LEVEL && !mateOf(s, x));
@@ -69,6 +72,7 @@ export function part(s: GameState, id: string): boolean {
 /** The third ability wakes when both halves are Rare. */
 export const awake = (s: GameState, a: string, b: string) => tierOf(s, a) >= 2 && tierOf(s, b) >= 2;
 export function third(s: GameState, id: string): boolean {
+  if (petsWait(s)) return false;
   return seats(s).some(a => { const b = mateOf(s, a); return !!b && fusionOf(a, b)?.id === id && awake(s, a, b); });
 }
 export const strengthOf = (s: GameState, id: string) => petPower(s, id) * (mateOf(s, id) ? SHARED : 1);

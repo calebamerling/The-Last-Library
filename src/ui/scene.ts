@@ -106,7 +106,7 @@ function dress(c: C2, place: string, w: number, h: number, r: () => number) {
 }
 function paintRoom(room: string, place: string, w: number, h: number): HTMLCanvasElement {
   const v = document.createElement('canvas'); v.width = w; v.height = h; const c = v.getContext('2d')!, r = mix(room.length * 97 + 11);
-  if (room === 'characters') wallpaper(c, w, h, r); else if (room === 'wing') crypt(c, w, h, r); else if (room === 'author') sky(c, w, h, r); else if (room === 'town') cobbles(c, w, h, r); else if (room === 'garden') hedge(c, w, h, r);
+  if (room === 'characters') wallpaper(c, w, h, r); else if (room === 'wing' || room === 'below') crypt(c, w, h, r); else if (room === 'author') sky(c, w, h, r); else if (room === 'town') cobbles(c, w, h, r); else if (room === 'garden') hedge(c, w, h, r);
   else { const g = GROUND[place]; cases(c, w, h, r, g ? g.cloth : room === 'shelves' ? CLOTH.slice(2) : CLOTH, g ? g.wood[room === 'shelves' ? 1 : 0] : room === 'shelves' ? '#6a4526' : '#5a3a20'); if (room === 'desk') moon(c, w, h, r); if (g) dress(c, place, w, h, r); }
   return v;
 }

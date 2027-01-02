@@ -58,6 +58,10 @@ export type Piece =
   | { kind: 'headstart'; books: number }
   | { kind: 'amplify'; gain: number }
   | { kind: 'tens'; gain: number }
+  // brought only by the floors under the library
+  | { kind: 'noPets' }
+  | { kind: 'cap'; most: number }                     // helpers that fit in the building
+  | { kind: 'depth'; gain: number }                   // for every floor you've cleared
   // brought only by restored stories
   | { kind: 'echo'; share: number }                   // every second book leaves the next partly written
   | { kind: 'lastWords'; gain: number }               // a half-written book makes the fire richer
@@ -158,6 +162,8 @@ export interface Pets {
 export interface Genres { xp: Record<string, number>; pick: string; second: string; at: Record<string, number> }
 /** `on` is the ink in use and `left` its seconds. `dug` is how close each pet is to its next find, in hours, `hunt` is hours spent on the next plant, and `pressed` is how often it has all bloomed. */
 export interface Garden { known: Record<string, boolean>; ink: Record<string, number>; on: string; left: number; pressed: number; buttons: number; homes: Record<string, number>; dug: Record<string, number>; hunt: number; friends: Record<string, number>; brought: number; notes: { id: string; what: string; n: number }[] }
+/** `done` floors are behind you for good. `next` means the coming library is written on the one after, `on` is 1 while this library is under its rule and 2 once it's been lifted, `best` is the nearest you've come to clearing it, `goal` is what it asks for, settled as soon as you reach it (`at`), and `most` is the longest library you've written in this town. */
+export interface Below { done: number; next: boolean; on: number; best: number; goal: number; at: number; most: number }
 export interface GameState {
   version: number;
   phase: 'writing' | 'shelving';
@@ -174,6 +180,7 @@ export interface GameState {
   pets: Pets;
   genres: Genres;
   garden: Garden;
+  below: Below;
   /** `hires` is every helper of that kind ever taken on, `read` is how much of their story you've opened. */
   staff: Record<HelperId, { hires: number; met: boolean; on: boolean; wait: number; read: number }>;
   goals: { pins: Record<string, string> };
@@ -200,6 +207,7 @@ export type GameEvent =
   | { type: 'egg'; id: string } | { type: 'hatch'; id: string } | { type: 'grown'; id: string; stage: number } | { type: 'petclimb'; id: string; tier: number } | { type: 'nightpost'; index: number; ash: Num; light: number } | { type: 'petlevel'; id: string; level: number } | { type: 'blaze'; ash: Num }
   | { type: 'genre'; id: string; level: number; stays: boolean } | { type: 'together'; index: number } | { type: 'manager'; id: HelperId; level: number; part: number } | { type: 'crossed'; id: string } | { type: 'bloom'; times: number } | { type: 'friends'; id: string } | { type: 'haul'; buttons: number; ink: number; light: number; ash: Num }
   | { type: 'decree'; library: number; authority: number }
+  | { type: 'floor'; n: number }
   | { type: 'autoburn'; ash: Num; times?: number };
 
 /** `need` is settled when it's found, so one hatching never makes the others slower. `wrap` is a plant tucked round it, and its seconds left. */

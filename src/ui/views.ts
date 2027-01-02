@@ -28,6 +28,7 @@ import { headed } from './deskroom';
 import { ICON } from './icons';
 import { esc } from './morph';
 import { litLine } from './tips';
+import { floorChip } from './below';
 import { gardenChips } from './garden';
 import { managerStrip } from './managers';
 import { genreChip, genreSection } from './genres';
@@ -69,7 +70,7 @@ export const closeRibbon = (s: GameState) => { if (!rulesOf(s).manual) return ''
 export function extras(s: GameState, v: View): string {
   const r = rulesOf(s), d = s.desk, out: string[] = [lunchChip(s)];
   if (townNews(s)) out.push('<button data-k="town" class="chip act hot" data-act="go:town">The town has unfolded</button>');
-  out.push(...deskNews(s), ...genreChip(s), ...gardenChips(s));
+  out.push(...floorChip(s), ...deskNews(s), ...genreChip(s), ...gardenChips(s));
   if (d.vocab > 0.5) out.push(`<span data-k="vocab" class="chip">Vocabulary ×${r.blind ? '▒▒' : ((1 + d.vocab) ** 0.35).toFixed(2)}</span>`);
   if (r.manual && !v.room) { const [no, what] = closeWords(s); out.push(`<button data-k="close" class="chip act" data-act="close" ${no}>Close the book: ${what} length</button>`); }
   if (r.lamp) out.push(`<button data-k="lamp" class="chip act ${d.lampOn ? 'hot' : ''}" data-act="lamp" ${s.shelves.oil > 0 ? '' : 'aria-disabled="true"'}>${d.lampOn ? 'Put the lamp out' : 'Light the lamp'}: ${fmtTime(s.shelves.oil)} of oil${s.shelves.oil >= OIL_MAX ? ', full' : ''}</button>`);
@@ -98,7 +99,7 @@ export function spines(s: GameState, v: View): string {
 /** What to open when you follow a goal to its room. */
 export function lookFor(g: { id: string; tab: string }): string {
   const [k, a = ''] = g.id.split('-'); if (k === 'ending') return `:shelf:${a}`; if (['seat', 'told'].includes(k)) return '';
-  const to = ({ node: 'ash', branch: 'ash', deep: 'ash', genre: 'genres', together: 'genres', page: 'pages', pages: 'pages', words: 'pages', pairs: 'pairs', set: 'ash', forget: 'forget', unwrite: 'unwrite', memory: 'memories', whisper: 'whispers', last: 'last', egg: 'eggs', plants: 'beds', bloom: 'beds', author: 'authority' } as Record<string, string>)[k];
+  const to = ({ node: 'ash', branch: 'ash', deep: 'ash', genre: 'genres', together: 'genres', page: 'pages', pages: 'pages', words: 'pages', pairs: 'pairs', set: 'ash', forget: 'forget', unwrite: 'unwrite', memory: 'memories', whisper: 'whispers', last: 'last', egg: 'eggs', plants: 'beds', bloom: 'beds', floor: 'floor', author: 'authority' } as Record<string, string>)[k];
   return to ? `:${to}` : ['scene', 'level'].includes(k) ? `:who:${a}` : k === 'grow' ? `:pet:${a}` : k === 'home' ? `:home:${a}` : '';
 }
 export function nextPanel(s: GameState, v: View): string {
@@ -164,7 +165,7 @@ export function shelfParts(s: GameState, v: View): Record<ShelfPart, string> {
   }).join('');
   const found = PAIRS.filter(p => p.id in sh.pairs);
   return {
-    begin: free ? `<div class="begin"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">Begin a new library</button></div>` : '',
+    begin: free ? `<div class="begin"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">${s.below.next ? `Begin on floor ${s.below.done + 1}` : 'Begin a new library'}</button></div>` : '',
     genres: genreSection(s),
     shelf: `<section><h3 data-tip="shelf">The shelf</h3><p class="sub">${free ? 'Changes stay until the next fire.' : 'These rules hold until you burn this library.'}${bind ? ' Two stories can be bound into one place. Some belong together.' : ''}</p>${bind && free ? leanLine(s, v.picked, tilt) : ''}<div class="slots">${slots}</div></section>`,
     pages: pagesSection(s, v), carried: carried(s, v),

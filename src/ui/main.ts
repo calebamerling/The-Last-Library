@@ -46,6 +46,9 @@ import { MANAGER } from '../content/managers';
 import { buildHome, gardenTick } from '../core/garden';
 import { FRIENDS, HOME, type HomeId } from '../content/homes';
 import { partsOf, staffTick, toggleManager } from '../core/managers';
+import { belowTab, floorMark } from './below';
+import { comeUp, planFloor } from '../core/below';
+import { floorAt } from '../content/floors';
 import { gardenTab } from './garden';
 import { plantArt } from './gardenart';
 import { sidePanel } from './sidepanel';
@@ -134,6 +137,8 @@ function onEvent(e: GameEvent) {
   if (e.type === 'manager') { const m = MANAGER[e.id]; if (e.part) { news.push(`${m.name} ${e.part === 1 ? `wants to run the ${m.runs}` : `reached level ${e.level}`}.`); toast(e.part === 1 ? m.name : `${m.name}: ${m.tale[e.part - 1][0]}`, e.part === 1 ? `${m.ask} From now on, they’ll hire ${m.runs} for you.` : `They’re level ${e.level}, and there’s more to their story. Tap their picture under the desk.`, 'mgrnews', managerFace(e.id)); play(e.part === 1 ? knock : chime); } }
   if (e.type === 'reveal' && e.id === 'garden') { toast('Something’s growing out the back', 'The burnt words took root. There’s a garden behind the library now, and pets that aren’t on the desk will live there.', 'plantnews', plantArt('fire')); news.push('There’s something growing behind the library, where the ash gets tipped.'); play(chime); }
   if (e.type === 'crossed') { const p = PLANT[e.id]; news.push(`Something new came up in the garden: ${p.title.toLowerCase()}.`); if (!away) { toast(p.title, `${p.say} Your pets dug it up, and it’s in the border for good.`, 'plantnews', plantArt(e.id)); play(bell); } }
+  if (e.type === 'reveal' && e.id === 'below') { toast('There are stairs under the library', 'They weren’t there before, and somebody’s been using them. Each floor down has one strange rule, and leaves you something for good.', 'plantnews', floorMark(1)); news.push('A staircase has turned up under the library.'); }
+  if (e.type === 'floor') { const f = floorAt(e.n); news.push(`Floor ${f.n} of the Deep Stacks is cleared. ${f.gift.text}`); if (!away) { toast(`Floor ${f.n} is cleared`, `${f.gift.text} The rule’s lifted, and this library can go on as long as you like.`, 'plantnews', floorMark(f.n)); play(bell); } }
   if (e.type === 'friends') { const f = FRIENDS.find(x => x.id === e.id)!; news.push(`In ${HOME[f.home].title.replace('The', 'the')}: ${f.title.toLowerCase()}. ${f.tale}`); if (!away) { toast(f.title, f.tale, 'petnews', pet(f.of[0])); play(chime); } }
   if (e.type === 'bloom') { news.push('Everything in the garden bloomed at once. Every plant’s a fifth stronger.'); if (!away) { toast('The whole garden’s in bloom', 'Every plant is a fifth stronger from now on.', 'plantnews', plantArt('paperoak')); play(bell); } }
   if (e.type === 'haul') { const got = [e.light ? `${fmt(e.light)} lamplight` : '', e.ash.gt(0) ? `${fmt(e.ash)} ash` : '', e.ink ? `${e.ink} drops of ink` : '', `${e.buttons} buttons`].filter(Boolean); news.push(`Your pets in the garden brought in ${got.length > 1 ? `${got.slice(0, -1).join(', ')} and ` : ''}${got.at(-1)}.`); }
@@ -200,6 +205,7 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   else if (act === 'fillall' || act === 'inkpage') { play(chime); fx.sparks(p.x, p.y, 28, '#ffcf70', 1.1); fx.ring(p.x, p.y, '#ffd98a', at.width * 0.5); }
   else if (act === 'pinpage') play(clink);
   else if (act === 'build' || act === 'raise') { play(act === 'build' ? thump : chime); const t = document.querySelector('.plot.sel')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, t.top + t.height * 0.5, 30, '#ffd070', 1.3); fx.dust(mid(t).x, t.bottom, t.width / 2); fx.ring(mid(t).x, mid(t).y, '#ffd98a', t.width * 0.7); } }
+  else if (act === 'godown' || act === 'comeup') play(whoosh);
   else if (act === 'nook') { play(thump); fx.dust(p.x, at.bottom, at.width / 2); fx.sparks(p.x, p.y, 26, '#ffcf7a', 1.1); }
   else if (act === 'genre') { play(flip); fx.sparks(p.x, at.top + 44, 20, GENRE[document.activeElement?.getAttribute('data-k') ?? '']?.hue ?? '#ffcf70', 1); fx.dust(p.x, at.bottom, at.width / 3); }
   else if (act === 'plot' || act === 'platform' || act === 'ticket' || act === 'chair') play(clink);
@@ -243,7 +249,7 @@ function pace(t: number) {
 }
 function drawRoom() { paint($('walls'), wallsNow(s)); paint($('window'), paneNow(s)); paint($('caller'), callerNow(s)); paint($('fires'), firesNow(s)); paint($('crew'), crewNow(s)); paint($('spots'), spotsNow(s)); paint($('ribbon'), closeRibbon(s)); }
 /** Which way each room is from the desk, so the view can slide there. */
-const WAY: Record<string, [number, number]> = { town: [-1, 0], desk: [0, 0], shelves: [1, 0], garden: [1, 1], pets: [1, -1], characters: [2, 0], wing: [0, 2], author: [0, -2] };
+const WAY: Record<string, [number, number]> = { town: [-1, 0], desk: [0, 0], shelves: [1, 0], garden: [1, 1], pets: [1, -1], characters: [2, 0], wing: [0, 2], author: [0, -2], below: [1, 3] };
 function slide(from: string, to: string, el: HTMLElement) {
   const a = WAY[from], b = WAY[to]; if (!a || !b || calmNow()) return;
   const x = Math.sign(b[0] - a[0]) * 90, y = Math.sign(b[1] - a[1]) * 60; el.animate([{ translate: `${x}px ${y}px`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.16, 1, .3, 1)' });
@@ -270,7 +276,7 @@ function walkOut() {
 const placeDoor = (dock: boolean) => { const at = dock ? $('rail') : document.querySelector('.side')!; if ($('door').parentElement !== at) at.prepend($('door')); };
 function draw() {
   const R = s.stats.reveal;
-  const tabs = [...(R.town ? [['town', 'Town']] : []), ['desk', 'Desk'], ...(R.shelves ? [['shelves', 'Shelves']] : []), ...(R.garden ? [['garden', 'Garden']] : []), ...(R.pets ? [['pets', 'Pets']] : []), ...(R.characters ? [['characters', 'Characters']] : []), ...(R.wing ? [['wing', 'Forbidden Wing']] : []), ...(R.author ? [['author', 'The Author']] : [])];
+  const tabs = [...(R.town ? [['town', 'Town']] : []), ['desk', 'Desk'], ...(R.shelves ? [['shelves', 'Shelves']] : []), ...(R.garden ? [['garden', 'Garden']] : []), ...(R.pets ? [['pets', 'Pets']] : []), ...(R.characters ? [['characters', 'Characters']] : []), ...(R.wing ? [['wing', 'Forbidden Wing']] : []), ...(R.below ? [['below', 'Deep Stacks']] : []), ...(R.author ? [['author', 'The Author']] : [])];
   paint($('tabs'), tabs.length > 1 ? tabs.map(([id, n]) => `<button data-k="${id}" data-act="go:${id}" ${view.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('') : '');
   const blind = s.phase === 'writing' && rulesOf(s).blind;
   hideNumbers(blind); document.body.classList.toggle('blind', blind);
@@ -288,7 +294,7 @@ function draw() {
     $('write').textContent = R.words ? 'Write' : 'Write a letter';
   }
   if (placed) { landed = 0; fitPlace(); paint($('room'), placeTab(s, view)); }
-  else if (!desk) landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'garden' ? gardenTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
+  else if (!desk) landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'garden' ? gardenTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : view.tab === 'below' ? belowTab : authorTab)(s, view));
   if (view.tab === 'town') walkOut();
   paint($('next'), nextPanel(s, view));
   hideNumbers(false); lightRoom(); tips.tick();
@@ -307,8 +313,8 @@ const acts: Record<string, (a: string, b: string) => void> = {
   bulk: b => { view.bulk = b === 'max' ? 'max' : (Number(b) as 1 | 10); },
   candle: st => {
     const stage = st as Stage, r = rulesOf(s), d = s.desk, before = without(s, stage);
-    if (r.second) { if (!d.placed || (!r.fixed && d.candle !== stage && d.wander)) moveCandle(s, stage); else moveCandle(s, d.wander === stage ? null : stage, 'wander'); }
-    else moveCandle(s, d.candle === stage ? null : stage);
+    if (r.second) { if (!d.placed || (!r.fixed && d.candle !== stage && d.wander)) moveCandle(s, stage, 'candle', onEvent); else moveCandle(s, d.wander === stage ? null : stage, 'wander', onEvent); }
+    else moveCandle(s, d.candle === stage ? null : stage, 'candle', onEvent);
     litUp = !r.blind && (d.candle === stage || d.wander === stage) ? candleChange(s, before, stage) : '';
   },
   ask: () => tips.ask(!tips.asking), guide: () => show(guide(s), 'guide'),
@@ -339,6 +345,7 @@ hearth: () => acts.burn('', ''),
   node: id => { if (buyNode(s, id)) save(); }, refund: () => { refundTree(s); },
   manager: id => { show(managerCard(s, id as HelperId), 'mgrdlg'); s.staff[id as HelperId].read = partsOf(s, id as HelperId); },
   managing: id => { if (toggleManager(s, id as HelperId)) { paint(dlg, managerCard(s, id as HelperId)); save(); } },
+  godown: () => { if (planFloor(s)) save(); }, comeup: () => { if (comeUp(s)) save(); },
   nook: id => { if (buildHome(s, id as HomeId)) save(); },
   genre: id => { if (chooseGenre(s, id)) save(); },
   gap: (word, key) => { if (fillGap(s, key, word, onEvent)) save(); }, fillall: () => { if (fillAll(s, onEvent)) save(); }, pinpage: key => { if (pinPage(s, key)) save(); }, inkpage: key => { if (inkPage(s, key)) save(); },
@@ -369,7 +376,7 @@ hearth: () => acts.burn('', ''),
   unwrite: () => void wash('unwrite', () => { const g = unwrite(s, onEvent); return g === null ? null : { tab: 'wing', say: `<h2>Unwritten</h2><p>The letters climb back up into the pen. Behind where they were, there is a corridor, and it’s longer than the building.</p><p class="sub">You gain ${g} whispers.</p>` }; }),
   lastask: () => { if (lastReady(s)) lastPage(); }, lastkey: () => typeLast(),
   ending: () => { endStory(s, onEvent); view.tab = 'author'; save(); show(`<h2>The Author</h2><p>${esc(AFTER)}</p><p class="sub">Write a decree, and the next library will obey it.</p><div class="acts"><button class="big" data-act="cancel">Begin</button></div>`, 'note'); },
-  begin: () => { const no = s.author.ended && decreeProblem(s, s.author.decree); if (no) { view.tab = 'author'; toast('That decree can’t stand', no); return; } beginLibrary(s, onEvent); view.picked = null; view.tab = 'desk'; save(); },
+  begin: () => { const no = s.author.ended && !s.below.next && decreeProblem(s, s.author.decree); if (no) { view.tab = 'author'; toast('That decree can’t stand', no); return; } beginLibrary(s, onEvent); view.picked = null; view.tab = 'desk'; save(); },
   burn: () => { if (!canBurn(s)) return; halving = false; const o = keepable(s).filter(x => x.ok); choice = o.length === 1 ? o[0].id : null; show(burnDialog(s, choice), 'burning-q'); },
   keep: id => { choice = id; paint(dlg, burnDialog(s, choice, halving)); },
   ignite: stop => { void ignite(stop === 'stop'); }, cancel: closeDlg,

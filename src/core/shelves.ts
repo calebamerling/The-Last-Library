@@ -7,6 +7,7 @@ import { LONGEST, advance, bookFill, cheapest, earn, openEndings, pickStory, thi
 import { drawWords } from './charred';
 import { canHalf, catSettles, duo, fireproofBooks, phoenixBurns, smallBooks } from './powers';
 import { carriedAsh, crabBooks, nourish, petsAtFire, third, type PetFire } from './pets';
+import { extraPlace } from './below';
 import { deskAtStart } from './managers';
 import { writing } from './genres';
 import { autoAsh, decreeProblem, judgeDecree } from './resets';
@@ -21,7 +22,7 @@ const quiet: Emit = () => {};
 export const ownedIds = (s: GameState) => Object.keys(s.shelves.owned);
 export const burnNeed = (s: GameState) => (s.shelves.burns === 0 ? B.booksToBurn : rulesOf(s).longBook ? 0 : canGiveUp(s) ? 0 : 1 + s.desk.kept);
 /** Cursed books and decrees can make a library hopeless, so after five minutes you may always burn one of those. */
-export const canGiveUp = (s: GameState) => s.desk.clock > 300 && (s.wing.open.length > 0 || s.author.decree.length > 0);
+export const canGiveUp = (s: GameState) => s.desk.clock > 300 && (s.wing.open.length > 0 || s.author.decree.length > 0 || s.below.on === 1);
 export const canBurn = (s: GameState) => s.phase === 'writing' && s.desk.books >= burnNeed(s) && s.desk.clock > 5;
 
 /** Books a library needs before an ending can gain its next edition. */
@@ -87,7 +88,7 @@ export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto
   s.desk.vocab = vocab;
   for (const h of HELPER_IDS) s.desk.helpers[h] = Math.floor(d.helpers[h] * keptShare + 1e-9);
   s.characters.nextHire = 0; s.characters.nextLight = 0;
-  s.phase = 'shelving'; touch(s);
+  s.phase = 'shelving'; s.below.on = 0; touch(s);
   fitSlots(s);
   checkClues(s, emit);
   return result;
@@ -123,7 +124,7 @@ function survivingBook(s: GameState): OpenBook | null {
 }
 
 // ---------- the shelf ----------
-export const slotCount = (s: GameState) => 1 + ['s1', 's2', 's4', 's5'].filter(n => s.shelves.tree[n]).length + (s.wing.tree.b2 ? 1 : 0) + (s.author.tree.margin ?? 0);
+export const slotCount = (s: GameState) => 1 + ['s1', 's2', 's4', 's5'].filter(n => s.shelves.tree[n]).length + (s.wing.tree.b2 ? 1 : 0) + (s.author.tree.margin ?? 0) + extraPlace(s);
 export function fitSlots(s: GameState) {
   touch(s);
   const sh = s.shelves, n = slotCount(s);
@@ -176,7 +177,8 @@ export function shelvePair(s: GameState, id: string): boolean {
 }
 export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
   if (s.phase !== 'shelving') return false;
-  if (s.author.ended && decreeProblem(s, s.author.decree)) return false;
+  if (s.author.ended && !s.below.next && decreeProblem(s, s.author.decree)) return false;
+  s.below.on = s.below.next ? 1 : 0; touch(s);
   autoAsh(s); fitSlots(s);
   const sh = s.shelves, d = s.desk;
   for (const x of sh.slots) {
@@ -203,6 +205,7 @@ export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
   const fresh = d.book.index === 0 && !d.book.fires; // a book carried out of the fire is already short, and keeps its place
   if (r.headstart) { d.books += r.headstart; if (fresh) d.book.index = r.headstart; }
   if (fresh) d.book.need = bookNeed(d.book.index, r.length);
+  if (r.cap) while (HELPER_IDS.reduce((n, h) => n + d.helpers[h], 0) > r.cap) d.helpers[HELPER_IDS.reduce((a, b) => (d.helpers[b] > d.helpers[a] ? b : a))]--; // the rest wait upstairs
   if (r.noCandle) { d.candle = null; d.wander = null; }
   if ((r.noPress || r.prices > 3) && !HELPER_IDS.some(h => d.helpers[h] * r.who[h] > 0)) d.words = d.words.plus(cheapest(s).times(4)); // the price of a few helpers, or this library could never start
   d.kinds = HELPER_IDS.filter(h => d.helpers[h] > 0).length;

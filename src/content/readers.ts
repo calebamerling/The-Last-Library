@@ -34,6 +34,9 @@ export const READERS: Record<string, Reader> = {
   rehearsal: r('A cheerful man in black', 'top', 'none', 1.06, 'A funeral where everybody has a lovely time, him most of all.', 'They run it on Wednesdays, with the deceased helping.', 'Second hymn’s still slow. See you Wednesday.'),
   mirror: r('A man come in out of the rain', 'umbrella', 'none', 1, 'One you can look yourself up in, if you start from the wrong end.', 'Under Soup it says: see Mother.', 'Looked up Margin. It said: see you.'),
   last_proof: r('A woman with a blue pencil', 'bonnet', 'board', 0.97, 'There’s one mistake in the whole world, and she’s the one who found it.', 'It’s in a hedge, outside Lowick.', 'Found a mistake in it. Leaving it in. Somebody else will want something to do.'),
+  stairwell: r('A caretaker with a great many keys', 'cap', 'lamp', 1, 'There were forty. I’m sure there were forty. I’ve swept them for thirty years.', 'Somebody does the ones below.', 'Counted them going down and coming up. I’ve decided not to compare.'),
+  lost_property: r('A man who’s been walking a long time', 'none', 'case', 1.04, 'I had it when I was nine. I put it down for a moment, and then there was a tuba.', 'The clerk wrote the label himself.', 'Found it. It was a shorter way than I remembered.'),
+  smaller_library: r('A woman holding a magnifying glass', 'bun', 'none', 0.94, 'It’s about the size of a loaf, and somebody in it is reading.', 'When she turns a page, so does somebody upstairs.', 'I waved. I think she waved. It may have been dusting.'),
 };
 /** People who want a title that doesn't exist until you make it. */
 export const DREAMERS: Omit<Reader, 'ask' | 'hint'>[] = [

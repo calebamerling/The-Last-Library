@@ -33,7 +33,7 @@ export const GENRES: Genre[] = [
     ],
     scraps: ['The tide brought back one glove, and waited to be thanked.', 'The anchor had always wanted to see the top.', 'Nobody knew what the harbour master did, but when he was ill the ships wouldn’t come in.', 'The fish had the whole story, and told it badly.'] },
   { id: 'office', title: 'Office stories', one: 'office story', hue: '#8c6a33', about: 'Somebody’s in charge of everything, if you look far enough down the corridor.',
-    of: ['insistent_hand', 'staff_of_one', 'two_clerks', 'umbrella', 'last_proof'], pet: ['toad', 'mouse'], building: 'mill',
+    of: ['insistent_hand', 'staff_of_one', 'two_clerks', 'umbrella', 'last_proof', 'lost_property'], pet: ['toad', 'mouse'], building: 'mill',
     pieces: k => [{ kind: 'forms', gain: 0.3 * k }], rule: k => `Every helper you hire fills in a form, and the forms speed everyone up: ${pct(0.3 * k * Math.log2(3.5))} after 50 hires, ${pct(0.3 * k * Math.log2(13.5))} after 250.`,
     tales: [
       ['The Department of Lids', 'There was a department for lids, and across the hall a department for jars, and they hadn’t spoken since the move. Memos were sent. In the eleventh year a boy from the post room, who didn’t know any better, carried a lid across the hall and tried it. Two hundred people came out to look. It fitted.'],
@@ -51,7 +51,7 @@ export const GENRES: Genre[] = [
     ],
     scraps: ['The moon was embarrassed, but stayed, and looked at the river.', 'They wrote to each other every day, and lived in the same house.', 'She kept his hat by the door, in case he came back for it, and then in case he didn’t.', 'The two statues had been edging closer since 1740.'] },
   { id: 'mystery', title: 'Mysteries', one: 'mystery', hue: '#5d4673', about: 'Somebody knows. It’s usually the quiet one.',
-    of: ['locked_door', 'unfinished', 'borrowed_name', 'second_copy', 'silence'], pet: ['fox', 'worm'], building: 'bindery',
+    of: ['locked_door', 'unfinished', 'borrowed_name', 'second_copy', 'silence', 'stairwell'], pet: ['fox', 'worm'], building: 'bindery',
     pieces: k => [{ kind: 'twist', gain: 1.2 * k }], rule: k => `There’s a twist in every fifth book of a library, and that one leaves ${pct(1.2 * k)} more ash.`,
     tales: [
       ['The Vicar’s Left Hand', 'Everybody in the village had a reason to steal the silver spoon, and by teatime everyone had confessed. The inspector was very tired. He put nine confessions in his hat. Only the vicar had said nothing at all, and he was stirring his tea, and stirring it, and looking straight ahead, like a man who has just noticed what with.'],
@@ -60,7 +60,7 @@ export const GENRES: Genre[] = [
     ],
     scraps: ['All the clues pointed to the cat, who’d arranged them.', 'There was one chair too many, and it was still warm.', 'The detective was sure of it. She’d been sure of the other three as well.', 'Somebody had wound the clock. Nobody had a clock.'] },
   { id: 'tall', title: 'Tall tales', one: 'tall tale', hue: '#4f7a3f', about: 'Every word is true, apart from most of them.',
-    of: ['ordinary_fire', 'would_not_close', 'clockmaker', 'bonfire', 'rehearsal'], pet: ['phoenix'], building: 'school',
+    of: ['ordinary_fire', 'would_not_close', 'clockmaker', 'bonfire', 'rehearsal', 'smaller_library'], pet: ['phoenix'], building: 'school',
     pieces: k => [{ kind: 'spell', gain: 0.8 * k }], rule: k => `Keep talking and they’ll believe it. Each press of Write casts ${SPELL.press} seconds of a spell, up to ${fmtTime(SPELL.most)}, and while it lasts everyone’s ${pct(0.8 * k)} faster.`,
     tales: [
       ['The Biggest Turnip', 'The turnip was so big that they moved in. They had the kitchen in the lower part and bedrooms above, and in the winter they ate the spare room. My grandfather was born in the larder of it. When people said this couldn’t be true he’d get up, slowly, and go and fetch the door.'],

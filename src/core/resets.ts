@@ -10,6 +10,7 @@ import { N, type Num } from './num';
 import { offers, scenesSeen } from './people';
 import { setDone, touch } from './rules';
 import { branchDone, buyNode, canBuy, checkClues, fitSlots } from './shelves';
+import { wentDown } from './below';
 import { TRIPS_TO_END } from './rail';
 import { BALANCE as B, newDesk } from './state';
 import type { GameState } from './types';
@@ -55,7 +56,7 @@ function clearShelves(s: GameState, keep: string[]) {
   for (const id of keep) sh.tree[id] = true;
   s.desk = newDesk(pickStory(s));
   s.stats.bankedAway = 0; s.characters.nextHire = 0; s.characters.nextLight = 0;
-  s.phase = 'shelving';
+  s.phase = 'shelving'; s.below.on = 0; touch(s);
   fitSlots(s);
 }
 const keptNodes = (s: GameState) => (s.characters.tree.r4 ? ['s1', 's2', 's3', 's4', 's5'] : s.characters.tree.r1 ? ['s1', 's2'] : []);
@@ -219,7 +220,7 @@ export const authorityFor = (s: GameState) => Math.ceil((2 + s.author.library **
 /** Called at each fire once the story has ended. */
 export function judgeDecree(s: GameState, books: number, emit: Emit) {
   const a = s.author;
-  if (!a.ended || books < decreeTarget(s)) return;
+  if (!a.ended || wentDown(s) || books < decreeTarget(s)) return;
   const gain = authorityFor(s);
   a.authority = a.authority.plus(gain); a.library++; a.best = Math.max(a.best, a.library);
   const last = offers(s)[0]; // anyone you never met comes to see who’s writing

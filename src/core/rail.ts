@@ -1,6 +1,7 @@
 // The night train: the reset above Unwrite. The town stays where it is, and you don't.
 import { ENDING } from '../content/endings';
 import { PLACES, POST, POWERS, placeAt } from '../content/rail';
+import { DEPTH } from '../content/floors';
 import { roll } from './charred';
 import { worth, type Emit } from './engine';
 import { ZERO } from './num';
@@ -45,7 +46,7 @@ export function depart(s: GameState, pick: string | null, emit: Emit = () => {})
   if (pick && open.length) r.powers.push(pick);
   r.trips++; r.offer = []; r.eraUnwrites = 0; r.helpedAt = s.readers.helped; r.libraryAt = s.author.library; r.runaways = []; r.run = 0; r.since = s.stats.totalTime; r.postAt = s.stats.totalTime + POST_GAP; r.nextAt = 0;
   nourish(s, 'phoenix', 12, emit);
-  clearWing(s);
+  clearWing(s); s.below.most *= DEPTH.leave; s.below.goal = s.below.best = 0; // a new town starts you low, so the floor asks again
   t.plots = Array(PLOTS).fill(null); t.levels = {}; t.seen = 0; t.light = buildCost(s);
   touch(s); fitSlots(s); checkClues(s, emit);
   return true;

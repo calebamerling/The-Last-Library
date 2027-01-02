@@ -1,4 +1,5 @@
 // The creatures' room, the one sitting on the desk, and what the fire gives away.
+import { petsWait } from '../core/below';
 import { ENDING } from '../content/endings';
 import { FUSIONS, fusedTitle, fusionOf } from '../content/fusions';
 import { PET, PETS, TIERS, type Pet } from '../content/pets';
@@ -92,13 +93,14 @@ export function card(s: GameState, v: View, p: Pet): string {
 /** On the desk, or how to get there. */
 const seat = (s: GameState, id: string, here: boolean, them = 'it') => {
   if (here) return `<small class="on">On the desk</small>${s.phase === 'shelving' ? `<button class="chip act" data-act="home:${seats(s).includes(id) ? id : mateOf(s, id)}">Send ${them} home</button>` : ''}`;
+  if (petsWait(s)) return `<small class="on">${seats(s).some(x => x === id || mateOf(s, x) === id) ? 'Waiting at the top of the stairs until you come back up' : 'Nobody’s on the desk tonight. They won’t take the stairs'}</small>`;
   const way = makesWay(s);
   return `<button class="chip act" data-act="bring:${id}" ${canSwap(s) ? '' : 'aria-disabled="true"'}>${way && places(s) > 1 ? `Swap for the ${esc(lc(fusedName(s, way)))}` : `Bring ${them} to the desk`}</button>`;
 };
 /** How many can sit, and what makes room for more. */
 export function sitting(s: GameState): string {
-  const on = seats(s), n = places(s), more = PLACES_AT[n], names = on.map(x => `the ${esc(lc(fusedName(s, x)))}`);
-  return `<p class="sub seats">${on.length} of ${n} ${n > 1 ? 'places' : 'place'} on your desk taken. ${n > 1 ? 'Everybody up there helps, and grows from their own favourite thing.' : 'Whoever sits there is the one that helps, and the one that grows.'}${more ? ` There’ll be room for another once you’ve met ${more} creatures.` : ''}${on.length < n && petsMet(s).length > onDesk(s).length ? ' You can fill a free place whenever you like.' : s.phase === 'shelving' || !on.length ? '' : ` ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]} will stay until the next fire.`.replace(/^ t/, ' T')}</p>`;
+  const on = seats(s), n = places(s), more = PLACES_AT.find(x => petsMet(s).length < x), names = on.map(x => `the ${esc(lc(fusedName(s, x)))}`);
+  return `${petsWait(s) ? '<p class="sub"><b>None of them would come down to this floor.</b> They’ll be back on the desk as soon as its rule lifts.</p>' : ''}<p class="sub seats">${on.length} of ${n} ${n > 1 ? 'places' : 'place'} on your desk taken. ${n > 1 ? 'Everybody up there helps, and grows from their own favourite thing.' : 'Whoever sits there is the one that helps, and the one that grows.'}${more ? ` There’ll be room for another once you’ve met ${more} creatures.` : ''}${on.length < n && petsMet(s).length > onDesk(s).length ? ' You can fill a free place whenever you like.' : s.phase === 'shelving' || !on.length ? '' : ` ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]} will stay until the next fire.`.replace(/^ t/, ' T')}</p>`;
 }
 /** Two in one body: one card, both halves. */
 export function pairCard(s: GameState, v: View, [a, b]: [string, string]): string {

@@ -12,6 +12,7 @@ import { MANAGERS, PARTS } from '../content/managers';
 import { canHome, crossed, everything, gardenOpen, homeCost, huntNeed } from './garden';
 import { managerFill, managerLevel, managersOpen } from './managers';
 import { STAYS, genreFill, genreLevel, genresOpen, togetherNow } from './genres';
+import { belowOpen, floorGoal, nextFloor, wentDown } from './below';
 import { rulesOf } from './rules';
 import { bindingOpen, branchDone, burnNeed, canBurn, editionNeed, keepNeed, ownedIds } from './shelves';
 import { CURSES } from '../content/curses';
@@ -112,6 +113,7 @@ export function goals(s: GameState): Goal[] {
     add('long', 'forget', forgetReady(s) ? 'The library is ready to forget' : 'Something is stirring under the ash', forgetReady(s) ? 'Somebody is ready to walk out of it' : `${forgetSigns(s).filter(x => x.have >= x.need).length} of ${forgetNeed(s)} signs`, g.reduce((a, b) => a + b, 0) / forgetNeed(s), 'shelves');
   }
   laterGoals(s, add); petGoals(s, add);
+  if (belowOpen(s)) { const f = nextFloor(s), goal = floorGoal(s), on = s.below.on === 1; add(f.loose ? 'week' : 'today', `floor-${f.n}`, `Clear floor ${f.n} of the Deep Stacks`, on ? `${Math.min(goal, written(s))} of ${goal} books` : f.rules[0].rule, on ? (written(s) + bookFill(s)) / goal : s.below.best / goal * 0.9, on ? 'desk' : 'below'); }
   return out;
 }
 /** An egg to warm, somebody to raise, or somebody still to meet. */
@@ -156,7 +158,7 @@ function laterGoals(s: GameState, add: Add) {
   }
   if (a.ended) {
     const t = decreeTarget(s);
-    add('today', `library-${a.library}`, `Write library ${a.library}`, `${written(s)} of ${t} books`, (written(s) + bookFill(s)) / t, written(s) >= t ? 'burn' : 'desk');
+    if (!wentDown(s)) add('today', `library-${a.library}`, `Write library ${a.library}`, `${written(s)} of ${t} books`, (written(s) + bookFill(s)) / t, written(s) >= t ? 'burn' : 'desk');
     const up = AUTHOR_TREE.filter(n => !n.max || (a.tree[n.id] ?? 0) < n.max).sort((x, y) => authorCost(s, x.id) - authorCost(s, y.id))[0];
     add('today', `author-${up.id}-${a.tree[up.id] ?? 0}`, `Claim “${up.title}”`, `${fmt(a.authority)} of ${fmt(authorCost(s, up.id))} Authority`, a.authority.div(authorCost(s, up.id)).min(1).toNumber(), 'author');
     const five = Math.floor(a.library / 5) * 5 + 5, far = a.library < 25 ? 25 : Math.floor(a.library / 50) * 50 + 50;

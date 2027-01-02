@@ -8,6 +8,7 @@ import { place, postTick } from './rail';
 import { GENRE_OF, HAUNT, SPELL, TWIST, WAVE } from '../content/genres';
 import { gardenTick, inkSpeed } from './garden';
 import { managerPrice, practise } from './managers';
+import { belowOpen, floorGoal, floorNow, settleFloor, storiesBelow, wentDown } from './below';
 import { genreBook, learn, writing } from './genres';
 import { N, ZERO, type Num } from './num';
 import { rulesOf, specialOf, touch, type Rules } from './rules';
@@ -67,7 +68,8 @@ export function generalBonus(s: GameState, r: Rules): number {
   if (r.patience) g *= 1 + r.patience * Math.log2(1 + (d.clock + d.age) / 300);
   if (r.ashSpeed) g *= 1 + r.ashSpeed * Math.max(0, d.ash.plus(1).log10());
   if (r.empty) g *= (1 + r.empty) ** s.shelves.slots.filter(x => !x).length;
-  if (s.author.ended) g /= AUTHOR_DRAG ** (s.author.library - 1);
+  if (r.depth) g *= 1 + r.depth * s.below.done;
+  if (s.author.ended && !wentDown(s)) g /= AUTHOR_DRAG ** (s.author.library - 1);
   if (r.still && isStill(s, r)) g *= 1 + r.still;
   if (r.sprintFor) g *= d.clock < r.sprintFor + d.sprintExtra ? 1 + r.sprint : r.sprintAfter;
   g *= inkSpeed(s);
@@ -188,7 +190,7 @@ export function worth(s: GameState, b = s.desk.book, k = thickness(s)): Num {
 }
 /** What each big reset leaves behind for good, and what each banked ember adds. */
 export const resetAsh = (s: GameState) => B.forgetKeeps ** s.characters.forgets * B.unwriteKeeps ** s.wing.unwrites * B.deepAsh ** s.shelves.deep;
-export const tierOpen = (s: GameState, tier?: number) => !tier || (tier === 2 ? s.characters.forgets > 0 : s.wing.unwrites > 0);
+export const tierOpen = (s: GameState, tier?: number) => !tier || (tier === 2 ? s.characters.forgets > 0 : tier === 3 ? s.wing.unwrites > 0 : storiesBelow(s));
 export const openEndings = (s: GameState) => ENDINGS.filter(e => tierOpen(s, e.tier));
 export function pickStory(s: GameState): string {
   const has = (id: string) => s.shelves.owned[id] || s.shelves.pile.includes(id) || s.desk.found.includes(id);
@@ -217,6 +219,14 @@ function milestones(s: GameState, emit: Emit) {
   if (n >= 12 && s.shelves.slots.every(x => !x)) earn(s, 'understudy', emit);
   if (n >= 5 && s.shelves.slots.filter(x => x && specialOf(x)).length >= 2) earn(s, 'mirror', emit);
   for (const c of s.wing.open) if (!s.wing.beaten[c] && CURSE[c] && n >= CURSE[c].goal) { s.wing.beaten[c] = true; touch(s); emit({ type: 'curse', id: c }); }
+  settleFloor(s); s.below.most = Math.max(s.below.most, n - rulesOf(s).headstart);
+  const f = floorNow(s); if (!f) return;
+  const goal = floorGoal(s); s.below.best = Math.max(s.below.best, Math.min(goal, n)); if (n < goal) return;
+  s.below.done++; s.below.on = 2; s.below.next = false; s.below.best = s.below.goal = 0; touch(s); emit({ type: 'floor', n: f.n });
+  if (!storiesBelow(s)) return;
+  earn(s, 'stairwell', emit);
+  if (s.shelves.slots.some(x => !x)) earn(s, 'lost_property', emit);
+  if (s.wing.open.length) earn(s, 'smaller_library', emit);
 }
 function finishBook(s: GameState, emit: Emit) {
   const d = s.desk, b = d.book, r = rulesOf(s), k = thickness(s), full = worth(s), share = wormShare(s), w = full.times(share), size = Math.sqrt((1 + b.index) * Math.min(k, 100));
@@ -281,6 +291,7 @@ function reveal(s: GameState, emit: Emit) {
   show('binder', d.helpers.scribe >= 3 || d.books >= 4);
   show('burn', d.books >= 2);
   show('next', d.helpers.quill >= 1);
+  show('below', belowOpen(s)); settleFloor(s);
 }
 function checkLive(s: GameState, emit: Emit) {
   const d = s.desk;
@@ -414,7 +425,7 @@ export function press(s: GameState, emit: Emit = quiet) {
   if (r.toll && st && d.presses % r.tollEvery === 0) pour(s, st, q[st].times(r.toll), q.light);
   if (r.recruit) {
     const kind = HELPER_IDS.find(h => d.helpers[h] > 0);
-    if (kind && ++d.recruitCount >= recruitNeed(s)) { d.recruitCount = 0; d.helpers[kind]++; }
+    if (kind && roomFor(s) && ++d.recruitCount >= recruitNeed(s)) { d.recruitCount = 0; d.helpers[kind]++; }
   }
   settle(s, emit); checkLive(s, emit); reveal(s, emit);
 }
@@ -422,8 +433,10 @@ export function recruitNeed(s: GameState): number {
   const kind = HELPER_IDS.find(h => s.desk.helpers[h] > 0);
   return rulesOf(s).recruit + (kind ? s.desk.helpers[kind] * 2 : 0);
 }
+/** How many more helpers fit, where somebody's counting. */
+export const roomFor = (s: GameState) => { const c = rulesOf(s).cap; return c ? Math.max(0, c - HELPER_IDS.reduce((n, h) => n + s.desk.helpers[h], 0)) : Infinity; };
 export function canHire(s: GameState, id: HelperId, count = 1) {
-  return s.phase === 'writing' && helperShown(s, id) && canHireKind(s, id) && s.desk.words.gte(price(s, id, count));
+  return s.phase === 'writing' && helperShown(s, id) && canHireKind(s, id) && roomFor(s) >= count && s.desk.words.gte(price(s, id, count));
 }
 export function hire(s: GameState, id: HelperId, count = 1, emit: Emit = quiet): boolean {
   if (!canHire(s, id, count)) return false;
@@ -447,7 +460,7 @@ export function canMoveCandle(s: GameState, which: 'candle' | 'wander' = 'candle
   if (which === 'wander') return r.second;
   return !(r.fixed && s.desk.placed);
 }
-export function moveCandle(s: GameState, to: Stage | null, which: 'candle' | 'wander' = 'candle'): boolean {
+export function moveCandle(s: GameState, to: Stage | null, which: 'candle' | 'wander' = 'candle', emit: Emit = quiet): boolean {
   const d = s.desk, r = rulesOf(s), from = d[which];
   if (!canMoveCandle(s, which) || from === to) return false;
   if (to && to === d[which === 'candle' ? 'wander' : 'candle']) return false;
@@ -463,7 +476,7 @@ export function moveCandle(s: GameState, to: Stage | null, which: 'candle' | 'wa
       d.sinceBurst = 0;
     }
   }
-  settle(s, quiet);
+  settle(s, emit);
   return true;
 }
 export function toggleLamp(s: GameState): boolean {

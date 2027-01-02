@@ -1,3 +1,4 @@
+import { wentDown } from '../core/below';
 import { written } from '../core/engine';
 // The later rooms: Characters, the Forbidden Wing and The Author.
 import { AUTHOR_TREE, CLAUSE } from '../content/author';
@@ -124,7 +125,7 @@ export function authorParts(s: GameState): { decree: string; clauses: string; au
   const say = a.decree.map(id => CLAUSE[id]).filter(Boolean);
   const list = clausesOpen(s), subjects = [...new Set(list.map(c => c.subject))];
   return { say: say.length ? say.map(c => `${c.subject} ${c.text}`).join('; ') : '', decree: `<section class="decree"><h3>Library ${a.library}</h3><p class="said">${say.length ? `Let it be written: ${say.map(c => `${c.subject} ${c.text}`).join('; ')}.` : 'Nothing has been decreed. The library will be ordinary, as far as it can manage.'}</p>
-    <p class="sub">${bad && free ? esc(bad) : `Finish ${target} books in one library, then burn it, for ${authorityFor(s)} Authority.${pts > 0 ? ` Hardship adds ${pts * 25}%.` : ''}`}</p>${free ? '' : `${bar(written(s) / target)}<small>${written(s)} of ${target} books</small>`}</section>`,
+    <p class="sub">${bad && free ? esc(bad) : `Finish ${target} books in one library, then burn it, for ${authorityFor(s)} Authority.${pts > 0 ? ` Hardship adds ${pts * 25}%.` : ''}`}</p>${free ? '' : wentDown(s) ? '<small>This library went downstairs, so no decree can reach it.</small>' : `${bar(written(s) / target)}<small>${written(s)} of ${target} books</small>`}</section>`,
   clauses: `<section><h3>${free ? 'Write the next decree' : 'Words you know'}</h3><p class="sub">Up to ${clauseRoom(s)} clauses, one for each subject. Kind ones cost points and harsh ones pay for them.${free ? '' : ' You can change it after a fire.'}</p>
     <div class="clauses">${subjects.map(sub => `<div data-k="${esc(sub)}"><h4>${esc(sub[0].toUpperCase() + sub.slice(1))}</h4>${list.filter(c => c.subject === sub).map(c => `<button class="clause ${c.points < 0 ? 'kind' : 'harsh'}" data-k="${c.id}" data-act="clause:${c.id}" aria-pressed="${a.decree.includes(c.id)}" ${off(!free)}><span>${esc(c.text)}</span><b>${c.points > 0 ? '+' : '−'}${Math.abs(c.points)}</b></button>`).join('')}</div>`).join('')}</div></section>`,
   authority: `<section><h3 data-tip="authority">Authority <span class="money">${fmt(a.authority)}</span></h3><div class="tree">${AUTHOR_TREE.map(n => { const lv = a.tree[n.id] ?? 0, full = !!n.max && lv >= n.max, cost = authorCost(s, n.id); return `<button class="node ${full ? 'got' : ''}" data-k="${n.id}" data-act="author:${n.id}" ${off(full || a.authority.lt(cost))}><b>${esc(n.title)}${lv ? ` ${lv}` : ''}</b><span>${esc(n.text)}</span>${full ? '' : `<small>${fmt(cost)} Authority</small>`}</button>`; }).join('')}</div></section>` };
