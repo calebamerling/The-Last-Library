@@ -3,7 +3,7 @@ import { PET, PETS, crabCarry, type PetId } from '../content/pets';
 import { wrapRate } from '../content/garden';
 import { NIGHT_POST, fusionOf } from '../content/fusions';
 import { roll } from './charred';
-import { worth, written, type Emit } from './engine';
+import { thickness, worth, written, type Emit } from './engine';
 import { N, ZERO, type Num } from './num';
 import { has, fireproofed } from './powers';
 import { rulesOf, specialOf, touch } from './rules';
@@ -44,18 +44,22 @@ export const fusingOpen = (s: GameState) => s.rail.trips > 0;
 /** Who this one shares a body with, if anybody. */
 export const mateOf = (s: GameState, id: string): string | null => { const b = s.pets.bonds.find(x => x.includes(id)); return b && petMet(s, b[0]) && petMet(s, b[1]) ? (b[0] === id ? b[1] : b[0]) : null; };
 export const bondOf = (s: GameState, id: string): [string, string] | null => (mateOf(s, id) ? s.pets.bonds.find(x => x.includes(id))! : null);
-/** Everybody on the desk: one creature, or both halves of one. */
+/** Places on the desk: one to begin with, and another once you know three creatures, and then six. */
+export const PLACES_AT = [0, 3, 6];
+export const places = (s: GameState) => PLACES_AT.filter(n => petsMet(s).length >= n).length;
+/** Who has a place, longest-sitting first. Two in one body only need one. */
+export const seats = (s: GameState): string[] => [s.pets.out, ...s.pets.more].filter(x => petMet(s, x));
+const sit = (s: GameState, l: string[]) => { s.pets.out = l[0] ?? ''; s.pets.more = l.slice(1); touch(s); };
+/** Everybody on the desk, with both halves of anyone who's two. */
 export function onDesk(s: GameState): PetId[] {
-  const id = s.pets.out; if (!petMet(s, id)) return [];
-  const m = mateOf(s, id); return (m ? [id, m] : [id]) as PetId[];
+  return seats(s).flatMap(id => { const m = mateOf(s, id); return m ? [id, m] : [id]; }) as PetId[];
 }
 export const canFuse = (s: GameState, a: string, b: string) => fusingOpen(s) && s.phase === 'shelving' && a !== b && [a, b].every(x => petMet(s, x) && petLevel(s, x) >= FUSE_LEVEL && !mateOf(s, x));
 export function fuse(s: GameState, a: string, b: string): boolean {
   if (!canFuse(s, a, b)) return false;
   const t = s.pets, f = fusionOf(a, b);
   t.bonds = [...t.bonds.filter(x => !x.includes(a) && !x.includes(b)), [a, b]]; if (f && !t.made.includes(f.id)) t.made.push(f.id);
-  if (t.out === b) t.out = a;
-  touch(s); return true;
+  sit(s, [...new Set(seats(s).map(x => (x === b ? a : x)))]); return true;
 }
 export function part(s: GameState, id: string): boolean {
   if (s.phase !== 'shelving' || !mateOf(s, id)) return false;
@@ -64,7 +68,7 @@ export function part(s: GameState, id: string): boolean {
 /** The third ability wakes when both halves are Rare. */
 export const awake = (s: GameState, a: string, b: string) => tierOf(s, a) >= 2 && tierOf(s, b) >= 2;
 export function third(s: GameState, id: string): boolean {
-  const on = onDesk(s); return on.length === 2 && fusionOf(on[0], on[1])?.id === id && awake(s, on[0], on[1]);
+  return seats(s).some(a => { const b = mateOf(s, a); return !!b && fusionOf(a, b)?.id === id && awake(s, a, b); });
 }
 export const strengthOf = (s: GameState, id: string) => petPower(s, id) * (mateOf(s, id) ? SHARED : 1);
 /** How strong a creature is right now: nothing at all, unless it's on the desk. */
@@ -113,14 +117,14 @@ const CALL: Record<PetId, (s: GameState, n: number) => number> = {
   crab: (_s, n) => n / 12,
   moth: (s, n) => (s.desk.placed && !s.desk.candleMoves ? n / 4 : 0),
   octopus: s => s.desk.presses / 150,
-  worm: s => s.desk.thickest / 3,
+  worm: s => Math.max(s.desk.thickest / 3, Math.min(0.9, thickness(s) / 3)), // a long one that's still open makes the flame flicker
   snail: s => s.desk.clock / 18000,
   fox: (s, n) => (s.pets.litAt > 0 && s.stats.totalTime - s.pets.litAt <= 600 ? n / 4 : 0),
   owl: s => (s.desk.slept ? (s.desk.candle || s.desk.wander ? 0.8 : 1) : 0),
   toad: (s, n) => (s.shelves.slots.some(x => x && specialOf(x)) ? n / 10 : 0),
   phoenix: (s, n) => (petsMet(s).filter(p => p.id !== 'phoenix').length >= 4 && s.shelves.slots.every(x => !x) ? n / 5 : 0),
 };
-export const calls = (s: GameState, id: PetId) => { const n = written(s); return n < 3 ? Math.min(0.5, CALL[id](s, n)) : Math.min(1, CALL[id](s, n)); };
+export const calls = (s: GameState, id: PetId) => { const n = written(s); return n < 1 ? Math.min(0.5, CALL[id](s, n)) : Math.min(1, CALL[id](s, n)); };
 /** There's room for three eggs by the candle, all warming at once. The phoenix's stays in the ashes, so it's never in the way. */
 export const NEST = 3;
 export const nest = (s: GameState) => s.pets.eggs.filter(e => e.id !== 'phoenix' && PET[e.id]);
@@ -133,9 +137,15 @@ export const NEAR = 0.75;
 /** The creature the fire is leaning towards: one you haven't got, and nearly or completely earned. */
 export function leaning(s: GameState): { id: PetId; ready: boolean } | null {
   if (!petsOpen(s) || s.phase !== 'writing' || nestFull(s)) return null;
+  const sure = earned(s); if (sure) return { id: sure, ready: true };
   let best: PetId | null = null, top = 0;
   for (const p of missing(s)) { const c = calls(s, p.id); if (c >= NEAR && c > top) { best = p.id; top = c; } }
-  return best && { id: best, ready: top >= 1 };
+  return best && { id: best, ready: false };
+}
+/** Whose egg this fire will leave. If you've earned several, the rarest, and then whichever you've overdone the most. */
+function earned(s: GameState): PetId | null {
+  const n = written(s), over = (p: { id: PetId }) => CALL[p.id](s, n);
+  return missing(s).filter(p => calls(s, p.id) >= 1).sort((a, b) => b.tier - a.tier || over(b) - over(a))[0]?.id ?? null;
 }
 /** Luck, in parts of 200. It gets better with every fire that leaves nothing. */
 const luck = (s: GameState) => Math.min(40, 2 + s.pets.dry);
@@ -146,18 +156,18 @@ function byLuck(s: GameState): PetId | null {
 }
 /** A fire you light yourself is worth up to a tenth of the egg's whole wait. Five books make a proper fire. */
 export const FIRE_WARMTH = 0.1;
-export interface PetFire { found: PetId | null; blaze: Num; warmed: number }
+export interface PetFire { found: PetId | null; blaze: Num; warmed: { id: string; by: number }[] }
 /** What the creatures make of a fire. Only ones you light yourself leave anything in the ashes. */
 export function petsAtFire(s: GameState, ash: Num, auto: boolean, emit: Emit): PetFire {
-  const t = s.pets; let found: PetId | null = null, warmed = 0;
+  const t = s.pets; let found: PetId | null = null; const warmed: PetFire['warmed'] = [];
   if (!auto) {
     t.lit++;
     const first = !petsOpen(s) && s.shelves.burns >= PET_FIRES;
     nourish(s, 'phoenix', Math.min(1, written(s) / 5), emit); nourish(s, 'snail', (Math.min(24 * HOUR, s.desk.clock) / HOUR) ** 1.3, emit);
     for (const e of [...t.eggs]) if (e.id === 'phoenix' && ++e.warm >= EMBERS) hatch(s, e.id, emit);
-    for (const e of nest(s)) { const need = e.need = eggNeed(s, e), was = e.warm; e.warm = Math.max(was, Math.min(need - 1, was + need * FIRE_WARMTH * Math.min(1, written(s) / 5))); warmed = Math.max(warmed, e.warm - was); } // it waits for the next library to come out
+    for (const e of nest(s)) { const need = e.need = eggNeed(s, e), was = e.warm; e.warm = Math.max(was, Math.min(need - 1, was + need * FIRE_WARMTH * Math.min(1, written(s) / 5))); warmed.push({ id: e.id, by: e.warm - was }); } // it waits for the next library to come out
     if ((petsOpen(s) || first) && !nestFull(s)) {
-      found = missing(s).find(p => calls(s, p.id) >= 1)?.id ?? (first ? (['mouse', 'crab', 'moth'] as const)[roll(s, 503, 3)] : byLuck(s));
+      found = earned(s) ?? (first ? (['mouse', 'crab', 'moth'] as const)[roll(s, 503, 3)] : byLuck(s));
       if (found) { t.eggs.push(found === 'phoenix' ? { id: found, warm: 0 } : { id: found, warm: 0, need: warmFor(s) }); t.dry = 0; emit({ type: 'egg', id: found }); } else if (missing(s).length) t.dry++;
     }
     if (first) { s.stats.reveal.pets = true; emit({ type: 'reveal', id: 'pets' }); }
@@ -173,7 +183,7 @@ export function petsAtFire(s: GameState, ash: Num, auto: boolean, emit: Emit): P
 export function nourish(s: GameState, id: PetId, amount: number, emit: Emit) {
   if (!(amount > 0)) return;
   if (MANY[id]) { const f = s.desk.fed, was = f[id] ?? 0; f[id] = was + amount; amount = Math.sqrt(f[id]!) - Math.sqrt(was); }
-  const on = onDesk(s); if (on.includes(id)) for (const x of on) gain(s, x, amount * FOOD[id], emit); // two in one body grow from either's
+  if (onDesk(s).includes(id)) for (const x of [id, mateOf(s, id)]) if (x) gain(s, x, amount * FOOD[id], emit); // two in one body grow from either's
 }
 function gain(s: GameState, id: string, xp: number, emit: Emit) {
   const m = petMet(s, id); if (!m) return;
@@ -214,10 +224,17 @@ export function petTime(s: GameState, dt: number, emit: Emit) {
     if (e.warm >= e.need!) hatch(s, e.id, emit);
   }
 }
-export const canSwap = (s: GameState) => s.phase === 'shelving' || !petMet(s, s.pets.out);
+/** A free place can be filled whenever you like. Changing who has one waits until you're between libraries. */
+export const canSwap = (s: GameState) => s.phase === 'shelving' || seats(s).length < places(s);
+/** Who'd have to get down to make room: whoever's been up there longest. */
+export const makesWay = (s: GameState) => (seats(s).length >= places(s) ? seats(s)[0] : null);
+export function sendHome(s: GameState, id: string): boolean {
+  const l = seats(s); if (s.phase !== 'shelving' || !l.includes(id)) return false;
+  sit(s, l.filter(x => x !== id)); return true;
+}
 export function bringOut(s: GameState, id: string): boolean {
   if (!canSwap(s) || !petMet(s, id) || (onDesk(s) as string[]).includes(id)) return false;
-  s.pets.out = id; touch(s); return true;
+  const l = seats(s); sit(s, [...(makesWay(s) ? l.slice(1) : l), id]); return true;
 }
 export const canFeed = (s: GameState, id: string) => s.phase === 'shelving' && !!petMet(s, id) && stageOf(s, id) >= 3;
 export const menuFor = (s: GameState, id: string) => Object.keys(s.shelves.owned).filter(x => s.shelves.owned[x].edition >= 5).sort((a, b) => tasteStrength(id, b) - tasteStrength(id, a));

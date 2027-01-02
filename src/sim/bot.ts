@@ -21,7 +21,7 @@ import { canLend, isTitle, lend } from '../core/readers';
 import { build, buildCost, canRaise, levelOf, moveBuilding, raise, spirits, townOpen, unbuilt, upCost } from '../core/town';
 import { BUILDINGS } from '../content/town';
 import { depart, departReady, offer } from '../core/rail';
-import { bringOut, canFeed, canFuse, feed, fuse, onDesk, menuFor, petMet, petsMet, stageOf } from '../core/pets';
+import { bringOut, canFeed, canFuse, feed, fuse, onDesk, menuFor, petMet, petsMet, places, seats, stageOf } from '../core/pets';
 import { canHalf, canTempt, seatChoices, sit, tempt } from '../core/powers';
 import { BALANCE, HELPERS } from '../core/state';
 import { HELPER_IDS, type GameEvent, type GameState, type ShelfSlot, type Stage } from '../core/types';
@@ -307,6 +307,7 @@ export class Bot {
     const s = this.s, met = petsMet(s); if (!met.length || globalThis.process?.env.NOPETS) return;
     const young = met.filter(p => stageOf(s, p.id) < 3), pool = young.length ? young : met;
     if (!petMet(s, s.pets.out) || (stageOf(s, s.pets.out) >= 3 && this.rand() < 0.5)) bringOut(s, pool[Math.floor(this.rand() * pool.length)].id);
+    for (const p of [...young, ...met]) if (seats(s).length < places(s)) bringOut(s, p.id);
     if (!globalThis.process?.env.NOFUSE) for (const f of [...FUSIONS].sort(() => this.rand() - 0.5)) if (canFuse(s, f.of[0], f.of[1])) { fuse(s, f.of[0], f.of[1]); this.log?.(`first fusion ${f.id}`, true); bringOut(s, f.of[0]); }
     for (const id of onDesk(s)) if (canFeed(s, id) && !s.pets.met[id].taste) feed(s, id, menuFor(s, id)[0] ?? '');
   }

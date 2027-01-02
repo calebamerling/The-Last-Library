@@ -3,6 +3,7 @@ import { CLUES } from '../content/clues';
 import { ENDING, ENDINGS } from '../content/endings';
 import { PAIR, PAIRS, pairKey } from '../content/pairs';
 import { STORIES } from '../content/stories';
+import { seats } from '../core/pets';
 import { BRANCHES, TREE } from '../content/tree';
 import { OIL_MAX, affordable, canClose, canHire, canHireKind, canMoveCandle, helperShown, nextMilestone, pressesForYou, price, realRates, recruitNeed, thickness, worth } from '../core/engine';
 import { PERSON } from '../content/people';
@@ -85,7 +86,7 @@ export function spines(s: GameState): string {
   if (!n) return outlook(s) + perch(s);
   const g = [s.genres.pick, s.genres.second].map(x => GENRE[x]?.hue).filter(Boolean), dye = (i: number) => (g.length ? `color-mix(in srgb, ${g[i % g.length]} 62%, ${hue[(i * 5) % 8]})` : hue[(i * 5) % 8]);
   const hue = ['#8a2f20', '#a26a25', '#2f5f4e', '#6b3a60', '#33598a', '#70682c', '#a84e2e', '#454a78'];
-  return `${outlook(s)}<div class="spines" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${dye(i)}"></i>`; }).join('')}</div>${perch(s)}`;
+  return `${outlook(s)}<div class="spines" style="--pets:${seats(s).length}" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${dye(i)}"></i>`; }).join('')}</div>${perch(s)}`;
 }
 export function nextPanel(s: GameState, v: View): string {
   if (!s.stats.reveal.next) return '';

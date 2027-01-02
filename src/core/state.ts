@@ -5,7 +5,7 @@ export const SAVE_VERSION = 1;
 /** The first book is exactly one page, so each early press is one visible letter. */
 export const BALANCE = {
   lettersPerWord: 5, wordsPerPage: 60,
-  firstNeed: 1, steeper: 1.06, deepGrowth: 2.5, deepSpeed: 1.4, deepAsh: 1.25, forgetAsh: 95, beatAsh: 14, beatBooks: 2, beatDeep: 4, forgetEmbers: 5, forgetBooks: 3.25, editions: 10,  forgetKeeps: 1.7, unwriteKeeps: 4, tripBase: 4.9, tripClimb: 0.85, tripMore: 3.2, tripForgets: 5, tripEase: 0.8,
+  firstNeed: 1, steeper: 1.06, deepGrowth: 2.5, deepSpeed: 1.4, deepAsh: 1.25, forgetAsh: 105, beatAsh: 14, beatBooks: 2, beatDeep: 4, forgetEmbers: 5, forgetBooks: 3.3, editions: 10,  forgetKeeps: 1.7, unwriteKeeps: 4, tripBase: 5.15, tripClimb: 0.85, tripMore: 3.2, tripForgets: 5, tripEase: 0.8,
   needGrowth: 3.2,
   worthGrowth: 1.5, baseWorth: 1, thickPower: 0.4, thickLate: 0.06,
   booksToBurn: 5, keepStep: 0.7,
@@ -48,7 +48,7 @@ export const newGame = (now = 0): GameState => ({
   readers: { visit: null, loan: null, next: 0, helped: 0, notes: {} },
   town: { light: 0, total: 0, plots: [null, null, null, null, null, null, null, null], levels: {}, seen: 0 },
   rail: { trips: 0, powers: [], offer: [], cards: [], eraUnwrites: 0, helpedAt: 0, libraryAt: 0, postAt: 0, since: 0, phoenix: '', rises: {}, blank: '', next: ['', ''], nextAt: 0, cat: { slot: 0, mood: 0, tempted: false }, runaways: [], run: 0 },
-  pets: { met: {}, eggs: [], out: '', lit: 0, litAt: 0, dry: 0, bites: 0, hoard: N(0), fires: 0, blazes: 0, bonds: [], made: [], sun: 0, letters: 0 },
+  pets: { met: {}, eggs: [], out: '', more: [], lit: 0, litAt: 0, dry: 0, bites: 0, hoard: N(0), fires: 0, blazes: 0, bonds: [], made: [], sun: 0, letters: 0 },
   genres: { xp: {}, pick: '', second: '', at: {} },
   staff: { quill: nobody(), typesetter: nobody(), scribe: nobody(), binder: nobody() },
   garden: { plots: [null, null, null], known: {}, raised: {}, talk: {}, dull: {}, ink: {}, on: '', left: 0, pressed: 0 },

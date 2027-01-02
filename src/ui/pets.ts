@@ -2,8 +2,10 @@
 import { ENDING } from '../content/endings';
 import { FUSIONS, fusedTitle, fusionOf } from '../content/fusions';
 import { PET, PETS, TIERS, type Pet } from '../content/pets';
+import { thickness } from '../core/engine';
+import { rulesOf } from '../core/rules';
 import { fmt, fmtTime } from '../core/num';
-import { CLIMB_AT, EMBERS, FUSE_LEVEL, STAGES_AT, TOP, awake, blazeAt, bondOf, calls, canFeed, canFuse, canSwap, climbs, eggNeed, fusingOpen, nest, NEST, leaning, levelPart, levelXp, mateOf, menuFor, onDesk, petEgg, petLevel, petMet, petsMet, petsOpen, snack, stageOf, strengthOf, tasteStrength, tierOf, twisted } from '../core/pets';
+import { CLIMB_AT, EMBERS, FUSE_LEVEL, STAGES_AT, TOP, awake, blazeAt, bondOf, calls, canFeed, canFuse, canSwap, climbs, eggNeed, fusingOpen, makesWay, nest, NEST, nestFull, places, PLACES_AT, seats, leaning, levelPart, levelXp, mateOf, menuFor, onDesk, petEgg, petLevel, petMet, petsMet, petsOpen, snack, stageOf, strengthOf, tasteStrength, tierOf, twisted } from '../core/pets';
 import type { PetFire } from '../core/pets';
 import type { Egg, GameState } from '../core/types';
 import { cover } from './art';
@@ -23,10 +25,8 @@ const PLAIN = 12;
 
 /** Sitting at the end of the shelf, over the page. */
 export function perch(s: GameState): string {
-  const id = s.pets.out, e = s.pets.eggs[0];
-  const two = bondOf(s, id);
-  if (two) return `<button class="perch" data-act="go:pets" data-k="${two.join('-')}" aria-label="${esc(fusedTitle(...two))}">${fused(...two)}</button>`;
-  if (petMet(s, id)) return `<button class="perch" data-act="go:pets" data-k="${id}" aria-label="${esc(PET[id].title)}">${pet(id, stageOf(s, id))}</button>`;
+  const e = s.pets.eggs[0], on = seats(s);
+  if (on.length) return on.map((id, i) => { const two = bondOf(s, id); return `<button class="perch" style="--i:${i}" data-act="go:pets" data-k="${two ? two.join('-') : id}" aria-label="${esc(fusedName(s, id))}">${two ? fused(...two) : pet(id, stageOf(s, id))}</button>`; }).join('');
   return e && PET[e.id] ? `<button class="perch" data-act="go:pets" data-k="egg" aria-label="A warm egg">${egg(e.id)}</button>` : '';
 }
 /** What the flame says, before you light it. */
@@ -37,7 +37,7 @@ export function flameLine(s: GameState): { turn: number; text: string; short: st
 }
 export function afterFire(s: GameState, f?: PetFire): string {
   if (!f) return '';
-  return `${f.found ? `<div class="lump">${egg(f.found)}<p><b>There’s something in the ashes.</b>${f.found === 'phoenix' ? `It’s too hot to pick up. It wants more fire, not less: ${EMBERS} more, and it might open.` : `It’s round, and warm, and it’s looking forward to something. You put it by the candle.`}</p></div>` : ''}${f.warmed >= 1 ? `<div class="lump">${egg(s.pets.eggs.find(e => e.id !== 'phoenix')?.id ?? 'mouse')}<p><b>${nest(s).length - (f.found && f.found !== 'phoenix' ? 1 : 0) > 1 ? `The eggs enjoyed that.</b>They’re up to ${fmtTime(f.warmed)} closer to hatching.` : `The egg enjoyed that.</b>It’s ${fmtTime(f.warmed)} closer to hatching.`}</p></div>` : ''}${f.blaze.gt(0) ? `<div class="lump">${bondOf(s, 'phoenix') ? fused(...bondOf(s, 'phoenix')!) : pet('phoenix')}<p><b>The phoenix went up with it.</b>It gave back ${fmt(f.blaze)} ash, and climbed out of the grate looking pleased.</p></div>` : ''}`;
+  return `${f.found ? `<div class="lump">${egg(f.found)}<p><b>There’s something in the ashes.</b>${f.found === 'phoenix' ? `It’s too hot to pick up. It wants more fire, not less: ${EMBERS} more, and it might open.` : `It’s round, and warm, and it’s looking forward to something. You put it by the candle.`}</p></div>` : ''}${f.warmed.length ? `<div class="lump"><div class="clutch">${f.warmed.map(x => egg(x.id)).join('')}</div><p><b>${f.warmed.length > 1 ? 'The eggs enjoyed that.' : 'The egg enjoyed that.'}</b>${f.warmed.map((x, i) => `${f.warmed.length > 1 ? `The ${['first', 'second', 'third'][i]} is ` : 'It’s '}${x.by >= 1 ? `${fmtTime(x.by)} closer to hatching` : 'ready, and waiting for the next library'}.`).join(' ')}</p></div>` : ''}${f.blaze.gt(0) ? `<div class="lump">${bondOf(s, 'phoenix') ? fused(...bondOf(s, 'phoenix')!) : pet('phoenix')}<p><b>The phoenix went up with it.</b>It gave back ${fmt(f.blaze)} ash, and climbed out of the grate looking pleased.</p></div>` : ''}`;
 }
 
 /** What's round the egg, or what could be. */
@@ -49,7 +49,7 @@ function hurry(s: GameState, e: Egg): string {
 }
 function eggs(s: GameState): string {
   const l = s.pets.eggs.filter(e => PET[e.id]), n = nest(s).length; if (!l.length) return '';
-  const how = !n ? '' : `<p class="sub nestline">${n > 1 ? `${n} of ${NEST} places by the candle are taken, and they all warm at once.` : `There’s room by the candle for ${NEST - n} more.`} To hurry ${n > 1 ? 'them' : 'it'} along, light a fire, which warms every egg by up to a tenth${gardenOpen(s) ? `, or tuck a grown plant round ${n > 1 ? 'each' : 'it'}${pickable(s).length || nest(s).every(e => e.wrap) ? '' : '. Nothing in the garden’s ready yet'}` : ''}.</p>`;
+  const how = !n ? '' : `<p class="sub nestline">${n >= NEST ? 'All three places by the candle are taken, so fires won’t leave another egg until one hatches. They all warm at once.' : n > 1 ? `${n} of ${NEST} places by the candle are taken, and they all warm at once.` : `There’s room by the candle for ${NEST - n} more.`} To hurry ${n > 1 ? 'them' : 'it'} along, light a fire yourself, which warms every egg by up to a tenth${gardenOpen(s) ? `, or tuck a grown plant round ${n > 1 ? 'each' : 'it'}${pickable(s).length || nest(s).every(e => e.wrap) ? '' : '. Nothing in the garden’s ready yet'}` : ''}.</p>`;
   return `${how}<section class="nest">${l.map(e => { const ph = e.id === 'phoenix', need = ph ? EMBERS : eggNeed(s, e); return `<div class="lump" data-k="${e.id}">${egg(e.id)}<div><b>${ph ? 'An egg that’s too hot to touch' : 'A warm egg'}</b><p>${ph ? `It only hatches in a fire. Light ${EMBERS - e.warm === 1 ? 'one more' : `${EMBERS - e.warm} more`}, with it still in the grate.` : `About ${fmtTime(Math.max(1, need - e.warm))} of work to go. Time away counts, more slowly.`}</p>${bar(e.warm / need)}${ph ? '' : hurry(s, e)}</div></div>`; }).join('')}</section>`;
 }
 /** What the level bar is counting towards. */
@@ -78,15 +78,26 @@ function card(s: GameState, v: View, p: Pet): string {
   const m = petMet(s, p.id), e = petEgg(s, p.id);
   if (!m) {
     const c = calls(s, p.id);
-    return `<article class="petcard unknown" data-k="${p.id}" style="--hue:${p.hue}"><div class="pen">${pet(p.id)}${tier(p.tier)}</div><div class="talk"><h4>${e ? 'In the egg' : 'Nobody you know'}</h4><p class="riddle">${esc(p.riddle)}</p><p class="sub">${e ? 'You’ll find out soon.' : `Its fire burns ${p.flame}.${s.pets.lit >= PLAIN ? ` ${esc(p.how)}` : ''}`}</p>${!e && s.phase === 'writing' && c >= 0.25 ? bar(c) : ''}</div></article>`;
+    return `<article class="petcard unknown" data-k="${p.id}" style="--hue:${p.hue}"><div class="pen">${pet(p.id)}${tier(p.tier)}</div><div class="talk"><h4>${e ? 'In the egg' : 'Nobody you know'}</h4><p class="riddle">${esc(p.riddle)}</p><p class="sub">${e ? 'You’ll find out soon.' : `Its fire burns ${p.flame}.${s.pets.lit >= PLAIN ? ` ${esc(p.how)}` : ''}`}</p>${!e && s.phase === 'writing' && c >= 0.25 ? `${bar(c)}<p class="sub">${nestFull(s) && p.id !== 'phoenix' ? 'There’s no room by the candle until an egg hatches.' : c >= 1 ? (leaning(s)?.id === p.id ? 'Light the fire.' : 'You’ve earned this one. Another’s first in line, so it’ll be the next fire like this.') : p.id === 'worm' && thickness(s) >= 3 ? (rulesOf(s).manual ? 'This book’s long enough. Close it, then light the fire.' : 'This book’s long enough. It has to be finished first.') : ''}</p>` : ''}</div></article>`;
   }
-  const st = stageOf(s, p.id), here = s.pets.out === p.id;
+  const st = stageOf(s, p.id), here = seats(s).includes(p.id);
   return `<article class="petcard ${here ? 'here' : ''}" data-k="${p.id}" style="--hue:${p.hue}"><div class="pen">${pet(p.id, st)}${tier(tierOf(s, p.id))}</div><div class="talk">
     <h4>${esc(p.title)}</h4><p class="riddle">${esc(p.say)}</p>${levels(s, p.id)}<p class="sub"><b>Grows from:</b> ${esc(lc(p.food))}</p><p>${esc(p.rule(strengthOf(s, p.id)))}</p>
     ${twisted(s, p.id) ? `<p class="extra">${esc(p.twist.text)}</p>` : `<p class="sub">At Rare it learns something else.</p>`}${tasteLine(s, p.id)}${p.id === 'phoenix' && here ? blazing(s) : ''}
-    <div class="petacts">${here ? '<small class="on">On the desk</small>' : `<button class="chip act" data-act="bring:${p.id}" ${canSwap(s) ? '' : 'aria-disabled="true"'}>Bring it to the desk</button>`}${feedChip(s, v, p.id)}</div>
+    <div class="petacts">${seat(s, p.id, here)}${feedChip(s, v, p.id)}</div>
     ${st >= 3 && s.phase === 'writing' && !m.taste ? '<p class="sub">It could eat a story between libraries, and learn from it.</p>' : ''}${table(s, v, p.id)}
   </div></article>`;
+}
+/** On the desk, or how to get there. */
+const seat = (s: GameState, id: string, here: boolean, them = 'it') => {
+  if (here) return `<small class="on">On the desk</small>${s.phase === 'shelving' ? `<button class="chip act" data-act="home:${seats(s).includes(id) ? id : mateOf(s, id)}">Send ${them} home</button>` : ''}`;
+  const way = makesWay(s);
+  return `<button class="chip act" data-act="bring:${id}" ${canSwap(s) ? '' : 'aria-disabled="true"'}>${way && places(s) > 1 ? `Swap for the ${esc(lc(fusedName(s, way)))}` : `Bring ${them} to the desk`}</button>`;
+};
+/** How many can sit, and what makes room for more. */
+function sitting(s: GameState): string {
+  const on = seats(s), n = places(s), more = PLACES_AT[n], names = on.map(x => `the ${esc(lc(fusedName(s, x)))}`);
+  return `<p class="sub seats">${on.length} of ${n} ${n > 1 ? 'places' : 'place'} on your desk taken. ${n > 1 ? 'Everybody up there helps, and grows from their own favourite thing.' : 'Whoever sits there is the one that helps, and the one that grows.'}${more ? ` There’ll be room for another once you’ve met ${more} creatures.` : ''}${on.length < n && petsMet(s).length > onDesk(s).length ? ' You can fill a free place whenever you like.' : s.phase === 'shelving' || !on.length ? '' : ` ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]} will stay until the next fire.`.replace(/^ t/, ' T')}</p>`;
 }
 /** Two in one body: one card, both halves. */
 function pairCard(s: GameState, v: View, [a, b]: [string, string]): string {
@@ -94,7 +105,7 @@ function pairCard(s: GameState, v: View, [a, b]: [string, string]): string {
   return `<article class="petcard pairup ${here ? 'here' : ''}" data-k="${a}-${b}" style="--hue:${PET[a].hue}"><div class="pen" style="--hue2:${PET[b].hue}">${fused(a, b)}</div><div class="talk">
     <h4>${esc(fusedTitle(a, b))}</h4><p class="riddle">${esc(f?.say ?? 'They take turns being in charge.')}</p>${f ? `<p class="${up ? 'third' : 'sub'}">${up ? esc(f.rule) : 'There’s something only the two of them could do. It wakes when both halves are Rare.'}</p>` : ''}
     ${half(a)}${half(b)}<p class="sub">Each half grows from what either of them likes.</p>
-    <div class="petacts">${here ? '<small class="on">On the desk</small>' : `<button class="chip act" data-act="bring:${a}" ${canSwap(s) ? '' : 'aria-disabled="true"'}>Bring them to the desk</button>`}${feedChip(s, v, a, `the ${lc(PET[a].title)}`)}${feedChip(s, v, b, `the ${lc(PET[b].title)}`)}${s.phase === 'shelving' ? `<button class="chip act" data-act="part:${a}">Part them</button>` : ''}</div>${table(s, v, a)}${table(s, v, b)}
+    <div class="petacts">${seat(s, a, here, 'them')}${feedChip(s, v, a, `the ${lc(PET[a].title)}`)}${feedChip(s, v, b, `the ${lc(PET[b].title)}`)}${s.phase === 'shelving' ? `<button class="chip act" data-act="part:${a}">Part them</button>` : ''}</div>${table(s, v, a)}${table(s, v, b)}
   </div></article>`;
 }
 function fusing(s: GameState, v: View): string {
@@ -115,6 +126,6 @@ export function petsTab(s: GameState, v: View): string {
   const cards = [...bonds.map(b => [first(b[0]), pairCard(s, v, b)] as const), ...singles.map(p => [first(p.id), card(s, v, p)] as const)].sort((a, b) => a[0] - b[0]).map(x => x[1]);
   return `<section class="petroom"><h3>Ash creatures <span class="money">${met.length} of ${PETS.length}</span></h3><p class="sub">They come out of fires you light yourself. How you played decides who, and now and then it’s only luck. Watch the colour of the flame.</p>
   ${f ? `<p class="flameline" style="--turn:${f.turn}deg"><i></i>${esc(f.text)}</p>` : ''}${eggs(s)}
-  ${met.length ? `<p class="sub">${canSwap(s) ? 'Whoever sits on your desk is the one that helps, and the one that grows.' : `The ${esc(lc(fusedName(s, desk[0])))} is on the desk until the next fire.`}</p>` : ''}
+  ${met.length ? sitting(s) : ''}
   <div class="petcards">${cards.join('')}${PETS.filter(p => !petMet(s, p.id)).map(p => card(s, v, p)).join('')}</div>${fusing(s, v)}</section>`;
 }

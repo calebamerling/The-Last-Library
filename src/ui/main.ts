@@ -35,7 +35,7 @@ import { authorTab, charactersTab, forgetDialog, unwriteDialog, wingTab } from '
 import { Scene, textures } from './scene';
 import { PET, TIERS } from '../content/pets';
 import { NIGHT_POST } from '../content/fusions';
-import { bringOut, feed, feedBook, fuse, leaning, onDesk, part } from '../core/pets';
+import { bringOut, sendHome, feed, feedBook, fuse, leaning, onDesk, part } from '../core/pets';
 import { afterFire, petsTab, wokeUp } from './pets';
 import { GENRE, TOGETHER, pct } from '../content/genres';
 import { chooseGenre, genresOpen, staysAt } from '../core/genres';
@@ -117,7 +117,7 @@ function onEvent(e: GameEvent) {
   if (e.type === 'hatch') { const p = PET[e.id]; news.push(`The egg hatched. It’s a ${p.title.toLowerCase()}.`); if (!away) { toast(`It’s a ${p.title.toLowerCase()}`, `${p.say} ${p.rule(0.5)}`, 'petnews', pet(e.id, 1)); play(chime); } }
   if (e.type === 'grown') { const p = PET[e.id]; news.push(`The ${p.title.toLowerCase()} ${e.stage > 2 ? 'is fully grown' : 'has grown'}.`); if (!away) { toast(`The ${p.title.toLowerCase()} has grown`, e.stage > 2 ? 'Fully grown, and strong. Between libraries, it could eat a story and learn from it.' : 'It’s bigger and better at everything.', 'petnews', pet(e.id, e.stage)); play(chime); } }
   if (e.type === 'petclimb') { const p = PET[e.id]; toast(`The ${p.title.toLowerCase()} is ${TIERS[e.tier]} now`, e.tier === 2 ? p.twist.text : 'It’s stronger, and knows it.', 'petnews', pet(e.id)); play(bell); }
-  if (e.type === 'petlevel') { if (!away && e.level % 10 && (onDesk(s) as string[])[0] === e.id) leveled = e.level; if (away) news = [...news.filter(x => !x.startsWith(`The ${PET[e.id].title.toLowerCase()} reached`)), `The ${PET[e.id].title.toLowerCase()} reached level ${e.level}.`]; }
+  if (e.type === 'petlevel') { if (!away && e.level % 10 && (onDesk(s) as string[]).includes(e.id)) { leveled = e.level; levelWho = e.id; } if (away) news = [...news.filter(x => !x.startsWith(`The ${PET[e.id].title.toLowerCase()} reached`)), `The ${PET[e.id].title.toLowerCase()} reached level ${e.level}.`]; }
   if (e.type === 'nightpost') news.push(`The night post came: “${NIGHT_POST[e.index]}” There was ${fmt(e.ash)} ash and ${fmt(e.light)} lamplight in the envelope.`);
   if (e.type === 'genre') { const g = GENRE[e.id]; if (e.stays) { news.push(`${g.title} reached level ${e.level}.`); if (!away) { toast(`${g.title}: level ${e.level}`, `You know them so well that ${pct(staysAt(e.level))} of their rule now works in every library.`, 'genrenews', genreScene(e.id)); play(chime); } } else if (!away) learnt = { id: e.id, level: e.level }; }
   if (e.type === 'manager') { const m = MANAGER[e.id]; if (e.part) { news.push(`${m.name} ${e.part === 1 ? `wants to run the ${m.runs}` : `reached level ${e.level}`}.`); toast(e.part === 1 ? m.name : `${m.name}: ${m.tale[e.part - 1][0]}`, e.part === 1 ? `${m.ask} From now on, they’ll hire ${m.runs} for you.` : `They’re level ${e.level}, and there’s more to their story. Tap their picture under the desk.`, 'mgrnews', managerFace(e.id)); play(e.part === 1 ? knock : chime); } }
@@ -145,7 +145,7 @@ dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 // ---------- drawing ----------
 const mid = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 let learnt: { id: string; level: number } | null = null;
-let litUp = '', leveled = 0, landed = 0, flewAt = 0, lastStory = '';
+let litUp = '', leveled = 0, levelWho = '', landed = 0, flewAt = 0, lastStory = '';
 /** A finished book closes, leaves the desk and slots into the shelf above it. */
 function flyBook(story: string) {
   const to = $('spines').querySelector('.spines i:last-child')?.getBoundingClientRect(), now = performance.now();
@@ -178,7 +178,7 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   else if (act === 'plot' || act === 'platform' || act === 'ticket' || act === 'chair') play(clink);
   else if (act === 'sit') play(thump);
   else if (act === 'bring' || act === 'feed' || act === 'part') { play(act === 'feed' ? flip : chime); const t = document.querySelector('.petcard.here .pen')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, mid(t).y, 22, '#ffb54d', 1.1); fx.dust(mid(t).x, t.bottom, t.width / 3); } }
-  else if (act === 'lunch') { play(flip); const t = document.querySelector('.perch')?.getBoundingClientRect(); if (t) { fx.carry(p.x, p.y, mid(t).x, mid(t).y); setTimeout(() => fx.dust(mid(t).x, t.bottom, 20), 380); } }
+  else if (act === 'lunch') { play(flip); const t = (document.querySelector('.perch[data-k*=worm]') ?? document.querySelector('.perch'))?.getBoundingClientRect(); if (t) { fx.carry(p.x, p.y, mid(t).x, mid(t).y); setTimeout(() => fx.dust(mid(t).x, t.bottom, 20), 380); } }
   else if (act === 'tempt') { play(flip); fx.dust(p.x, at.bottom, 30); }
   else if (act === 'door') play(creak);
   else if (act === 'seat' || act === 'clause' || act === 'keep') play(clink);
@@ -230,7 +230,7 @@ function draw() {
   if (desk || dock) {
     paint($('door'), doorStrip(s)); paint($('rows'), rows(s, view)); paint($('chips'), extras(s)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s)); paint($('peeks'), desk && wide.matches ? sidePanel(s) : ''); const rail = !!$('peeks').innerHTML; $('desk').classList.toggle('norail', !rail); placeDoor(rail || dock);
     if (desk && landed && s.desk.books) flyBook(lastStory || s.desk.book.story); landed = 0; lastStory = s.desk.book.story;
-    if (leveled) { const t = $('spines').querySelector('.perch')?.getBoundingClientRect(); if (t?.width && !busy) { fx.rise(mid(t).x - 24, t.top - 4, `Level ${leveled}`); fx.sparks(mid(t).x, mid(t).y, 12, '#ffcf70', 0.8); } leveled = 0; }
+    if (leveled) { const t = $('spines').querySelector(`.perch[data-k*="${levelWho}"]`)?.getBoundingClientRect(); if (t?.width && !busy) { fx.rise(mid(t).x - 24, t.top - 4, `Level ${leveled}`); fx.sparks(mid(t).x, mid(t).y, 12, '#ffcf70', 0.8); } leveled = 0; }
     if (learnt) { const t = $('chips').querySelector('.gchip')?.getBoundingClientRect(); if (t?.width && !busy) { fx.rise(t.left + 12, t.top, `Level ${learnt.level}`); fx.sparks(t.left + 20, mid(t).y, 12, '#ffcf70', 0.8); } learnt = null; }
     $('write').textContent = R.words ? 'Write' : 'Write a letter';
   }
@@ -269,6 +269,7 @@ const acts: Record<string, (a: string, b: string) => void> = {
   dismiss: id => { if (dismiss(s, id)) save(); }, tempt: () => { tempt(s); },
   lunch: () => { feedBook(s, onEvent); },
   fuse: (a, b) => { if (fuse(s, a, b)) { view.seating = null; save(); show(wokeUp(s, a), 'note'); play(chime); const r = dlg.querySelector('.woke')?.getBoundingClientRect(); if (r) { fx.sparks(mid(r).x, mid(r).y, 34, '#ffcf70', 1.5); fx.ring(mid(r).x, mid(r).y, '#ffd98a', r.width * 0.5); } } }, part: id => { if (part(s, id)) { view.seating = null; save(); } },
+  home: id => { if (sendHome(s, id)) save(); },
   bring: id => { if (bringOut(s, id)) { save(); window.scrollTo({ top: 0, behavior: calmNow() ? 'auto' : 'smooth' }); } }, feed: (id, story) => { if (feed(s, id, story)) { view.seating = null; save(); } },
   half: () => { if (!canHalf(s)) return; const o = keepable(s).filter(x => x.ok); choice = o.length === 1 ? o[0].id : null; halving = true; show(burnDialog(s, choice, true), 'burning-q'); },
   halfgo: () => halfFire(),

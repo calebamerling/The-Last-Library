@@ -397,3 +397,5 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 - Keys: Space writes, Q W E R hire, 1 to 9 change rooms.
 - The rows show what really comes in, presses made for you included. Presses by whoever has the Writing desk feed the octopus just like yours.
 - The old Hiring job is the Overseer (same job id, so saves carry over): managers keep hiring while you're away and learn up to 3× as fast, and everyone works a little quicker. It hires in person for rows without a manager, and leaves rows alone whose manager was told to stop.
+- Earning a creature's egg needs only what its card says (one finished book at least, no hidden minimum). If several are earned at once the rarest comes first. The card says what's in the way: an unfinished book, a full nest, or another egg in line.
+- The desk has one place for a creature, a second once 3 are met and a third at 6. A fused pair takes one place. All of them help at full strength and each grows only from its own food. A free place can be filled at any time; swapping and sending home happen between libraries.

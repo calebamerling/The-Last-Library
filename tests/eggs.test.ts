@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { PLANT, wrapRate } from '../src/content/garden';
 import { advance } from '../src/core/engine';
 import { coldEgg, tuckPlant } from '../src/core/garden';
-import { eggNeed, nestFull, petTime, petsMet, warmFor } from '../src/core/pets';
+import { afterFire } from '../src/ui/pets';
+import { bringOut, calls, eggNeed, fuse, leaning, nestFull, nourish, onDesk, places, seats, sendHome, third, petTime, petsMet, warmFor } from '../src/core/pets';
 import { deserialize, serialize } from '../src/core/save';
 import { beginLibrary, burn, keepable } from '../src/core/shelves';
 import { game, staff } from './helpers';
@@ -32,4 +33,28 @@ it('three eggs warm at once, each with its own plant, and one hatching never slo
 });
 it('a save from when there was room for one keeps its plant', () => {
   const raw = JSON.parse(serialize(nest(50))); raw.pets.wrap = { id: 'moon', left: 600 }; const s = deserialize(JSON.stringify(raw)); expect(s.pets.eggs[0].wrap).toEqual({ id: 'moon', left: 600 }); expect('wrap' in s.pets).toBe(false); petTime(s, 10, quiet); expect(s.pets.eggs[0].warm).toBe(80);
+});
+it('one long book is enough for the bookworm, and nobody commoner gets in its way', () => {
+  const s = nest(); s.pets.eggs = []; s.pets.met = { crab: { xp: 0, taste: '' } }; s.phase = 'writing'; s.desk.clock = 200; s.desk.books = 1; s.desk.book.thick = 10;
+  expect(leaning(s)).toEqual({ id: 'worm', ready: false }); s.desk.thickest = 10; expect(leaning(s)).toEqual({ id: 'worm', ready: true });
+  s.desk.books = 6; expect(calls(s, 'mouse')).toBe(1); s.desk.presses = 160; expect(calls(s, 'octopus')).toBe(1); expect(leaning(s)).toEqual({ id: 'worm', ready: true });
+  expect(burn(s, keepable(s).find(k => k.ok)?.id ?? null)!.pet!.found).toBe('worm');
+});
+it('the fire says what it did for every egg', () => {
+  const s = nest(); s.pets.eggs.push({ id: 'snail', warm: 0, need: 9000 }); s.phase = 'writing'; s.desk.books = 6; s.desk.clock = 400; const was = s.pets.eggs.map(e => e.warm), pet = burn(s, keepable(s).find(k => k.ok)?.id ?? null)!.pet!;
+  expect(pet.warmed.map(x => x.id)).toEqual(['moth', 'snail']); pet.warmed.forEach((x, i) => { expect(x.by).toBeGreaterThan(100); expect(s.pets.eggs[i].warm - was[i]).toBe(x.by); });
+  expect(afterFire(s, pet)).toMatch(/first is .*closer.*second is .*closer/s);
+});
+it('there’s a second place on the desk at three creatures, and a third at six', () => {
+  const s = nest(), xp = () => ({ xp: 50, taste: '' }); s.phase = 'writing'; s.pets.met = { mouse: xp(), crab: xp() }; s.pets.out = 'mouse'; s.pets.more = [];
+  expect(places(s)).toBe(1); expect(bringOut(s, 'crab')).toBe(false); s.pets.met.worm = xp(); expect(places(s)).toBe(2);
+  expect(bringOut(s, 'crab')).toBe(true); expect(onDesk(s)).toEqual(['mouse', 'crab']); expect(bringOut(s, 'worm')).toBe(false); expect(sendHome(s, 'crab')).toBe(false);
+  const was = s.pets.met.crab.xp; nourish(s, 'mouse', 9, () => {}); expect(s.pets.met.crab.xp).toBe(was); expect(s.pets.met.mouse.xp).toBeGreaterThan(50);
+  s.phase = 'shelving'; expect(bringOut(s, 'worm')).toBe(true); expect(seats(s)).toEqual(['crab', 'worm']); expect(seats(deserialize(serialize(s)))).toEqual(['crab', 'worm']);
+  for (const i of ['owl', 'fox', 'toad']) s.pets.met[i] = xp(); expect(places(s)).toBe(3); expect(bringOut(s, 'owl')).toBe(true); expect(seats(s).length).toBe(3);
+  expect(sendHome(s, 'crab')).toBe(true); expect(seats(s)).toEqual(['worm', 'owl']);
+});
+it('a fused pair takes one place, and still does its own trick beside somebody else', () => {
+  const s = nest(); s.phase = 'shelving'; s.rail.trips = 1; for (const i of ['mouse', 'owl', 'crab']) s.pets.met[i] = { xp: 1e9, taste: '' }; s.pets.out = 'mouse'; s.pets.more = ['owl'];
+  expect(fuse(s, 'mouse', 'owl')).toBe(true); expect(seats(s)).toEqual(['mouse']); expect(bringOut(s, 'crab')).toBe(true); expect(onDesk(s)).toEqual(['mouse', 'owl', 'crab']); expect(third(s, 'post')).toBe(true);
 });
