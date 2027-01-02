@@ -20,7 +20,7 @@ async function run(b, name, viewport) {
   }
   await p.keyboard.press('q'); const m = await hires(); assert(m > n + 1, 'keys work from another room');
   // jumping down a long room
-  await tab('shelves'); const jump = p.locator('#jump button'); assert(await jump.count() >= 3, 'the shelves have a jump bar'); await jump.nth(2).click(); await p.waitForTimeout(1300);
+  await tab('shelves'); const jump = p.locator('#jump button'); assert(await jump.count() >= 3, 'the shelves have a jump bar'); await get(() => { window.still = 0; let y = -1, n = 0; const t = setInterval(() => { n = scrollY === y && y > 0 ? n + 1 : 0; y = scrollY; if (n > 5) { window.still = 1; clearInterval(t); } }, 80); }); await jump.nth(2).click(); await p.waitForFunction(() => window.still);
   const top = await get(() => [...document.querySelectorAll('#room section > h3')].filter(h => h.offsetParent)[2].getBoundingClientRect().top); const lo = await get(() => document.getElementById('jump').getBoundingClientRect().bottom); assert(top >= lo && top < lo + 90, `it scrolls to just under the bar: ${top} ${lo}`); assert.equal(await jump.nth(2).getAttribute('aria-current'), 'true'); assert(await get(() => document.getElementById('write').getBoundingClientRect().top > 50), 'the desk stays put');
   // numbers go to rooms, and a smaller window puts everything back
   await p.keyboard.press('1'); await p.waitForTimeout(100); assert.equal(await get(() => library.view.tab), 'town'); assert(!await get(() => document.body.classList.contains('docked')));
