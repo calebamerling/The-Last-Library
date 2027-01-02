@@ -14,7 +14,7 @@ import { STORIES } from '../content/stories';
 import { advance, affordable, closeBook, goAway, hire, moveCandle, press, toggleLamp, type AwayReport } from '../core/engine';
 import { beginLibrary, burn, buyNode, halfBurn, canBurn, keepable, placeEnding, refundTree, takeEnding, shelvePair } from '../core/shelves';
 import { fmt, fmtTime, hideNumbers } from '../core/num';
-import { assign, train, FIRE_STEP, setFire } from '../core/people';
+import { assign, reopen, train, FIRE_STEP, setFire } from '../core/people';
 import { buyAuthor, buyDeep, buyLater, decreeProblem, endStory, forget, lastReady, toggleClause, toggleCurse, unwrite } from '../core/resets';
 import { SaveError, SaveFile, exportCode, importCode } from '../core/save';
 import { rulesOf, storyStrength } from '../core/rules';
@@ -101,6 +101,7 @@ function toast(title: string, text: string, cls = '', art = '') {
 }
 function onEvent(e: GameEvent) {
   if (e.type === 'ending') toast(ENDING[e.id].title, `The ending came: ${STORIES[e.id].end}`, 'ending', cover(e.id)), play(chime);
+  if (e.type === 'autoburn' && !away) { const b = $('burnbar').getBoundingClientRect(); if (b.width && b.top < innerHeight) { fx.rise(b.left + b.width / 2, b.top - 14, `+${fmt(e.ash)} ash`, '#ffc27a'); fx.sparks(b.left + b.width / 2, b.top + 10, 26, '#ff8a34', 1.4); } }
   if (e.type === 'pair') toast(PAIR[e.id].title, `These two belong together. ${PAIR[e.id].rule}`, 'pair', cover(PAIR[e.id].of[0])), play(chime);
   if (e.type === 'clue') toast('A scrap that wouldn’t burn', CLUES.find(c => c.id === e.id)!.title, 'clue');
   if (e.type === 'scene') { const p = PERSON[e.id]; toast(p.name, p.scenes[e.scene - 1], 'scene', portrait(e.id)); play(bell); }
@@ -328,7 +329,7 @@ const acts: Record<string, (a: string, b: string) => void> = {
   begin: () => { const no = s.author.ended && decreeProblem(s, s.author.decree); if (no) { view.tab = 'author'; toast('That decree can’t stand', no); return; } beginLibrary(s, onEvent); view.picked = null; view.tab = 'desk'; save(); },
   burn: () => { if (!canBurn(s)) return; halving = false; const o = keepable(s).filter(x => x.ok); choice = o.length === 1 ? o[0].id : null; show(burnDialog(s, choice), 'burning-q'); },
   keep: id => { choice = id; paint(dlg, burnDialog(s, choice, halving)); },
-  ignite: () => { void ignite(); }, cancel: closeDlg,
+  ignite: stop => { void ignite(stop === 'stop'); }, cancel: closeDlg,
   menu: () => menu(), sound: () => { s.settings.sound = !s.settings.sound; menu(); if (s.settings.sound) scratch(); }, calm: () => { s.settings.calm = !s.settings.calm; menu(); },
   copy: () => { const t = $<HTMLTextAreaElement>('code'); t.value = exportCode(s); t.select(); navigator.clipboard?.writeText(t.value).then(() => note('Copied. Keep it somewhere safe.'), () => note('Select the text above and copy it.')); },
   savefile: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportCode(s)], { type: 'text/plain' })); a.download = `last-library-${new Date().toISOString().slice(0, 10)}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); note('Saved to your downloads.'); },
@@ -348,7 +349,7 @@ document.addEventListener('click', e => {
 });
 
 function shelfRect(): DOMRect | null { const a = $('spines').querySelectorAll('.spines i'); if (!a.length) return null; const x = a[0].getBoundingClientRect(), y = a[a.length - 1].getBoundingClientRect(); return new DOMRect(x.left, y.top, y.right - x.left, y.height); }
-async function ignite() {
+async function ignite(stop = false) {
   const opts = keepable(s).filter(o => o.ok);
   if (opts.length && !choice) return;
   closeDlg(); busy = true; view.tab = 'desk'; letGo(); draw();
@@ -360,9 +361,10 @@ async function ignite() {
   const r = burn(s, choice, onEvent);
   busy = false; choice = null; view.picked = null;
   if (!r) return;
-  view.tab = 'shelves'; save(); draw();
+  const on = !stop && reopen(s, onEvent) ? PERSON[s.characters.jobs.shelves!].name : ''; // somebody at Shelves has the next one open before the smoke clears
+  view.tab = on ? 'desk' : 'shelves'; save(); draw();
   const k = r.kept;
-  show(`<h2>${k ? 'One story stayed whole' : 'Everything went'}</h2>${k ? `${cover(k, s.shelves.owned[k].edition, 'hero')}<blockquote class="saved"><b>${esc(ENDING[k].title)}</b>${esc(STORIES[k].end)}</blockquote><p>${esc(ENDING[k].rule(storyStrength(s, k)))}</p>` : ''}<p class="sub haul"><strong id="haul">${fmt(r.ash)}</strong> ash from ${r.books} ${r.books === 1 ? 'book' : 'books'}.</p>${afterFire(s, r.pet)}${foundWords(s, r.words)}<div class="acts"><button class="big" data-act="cancel">Go to the shelves</button></div>`, 'note after');
+  show(`<h2>${k ? 'One story stayed whole' : 'Everything went'}</h2>${k ? `${cover(k, s.shelves.owned[k].edition, 'hero')}<blockquote class="saved"><b>${esc(ENDING[k].title)}</b>${esc(STORIES[k].end)}</blockquote><p>${esc(ENDING[k].rule(storyStrength(s, k)))}</p>` : ''}<p class="sub haul"><strong id="haul">${fmt(r.ash)}</strong> ash from ${r.books} ${r.books === 1 ? 'book' : 'books'}.</p>${afterFire(s, r.pet)}${foundWords(s, r.words)}${on ? `<p class="sub">${esc(on)} has put your shelf back, and the next library’s open.</p>` : ''}<div class="acts"><button class="big" data-act="cancel">${on ? 'Back to the desk' : 'Go to the shelves'}</button></div>`, 'note after');
   const h = document.getElementById('haul'); if (!h || calm) return;
   const t0 = performance.now(), up = (t: number) => { const q = Math.min(1, (t - t0) / 1000); h.textContent = fmt(r.ash.times(1 - (1 - q) ** 3).floor()); if (q < 1 && h.isConnected) requestAnimationFrame(up); else if (h.isConnected) { const c = mid(h.getBoundingClientRect()); fx.sparks(c.x, c.y, 24); play(clink); } }; requestAnimationFrame(up);
 }

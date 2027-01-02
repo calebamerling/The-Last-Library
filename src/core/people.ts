@@ -117,21 +117,23 @@ export function setFire(s: GameState, by: number) {
   const c = s.characters, k = FIRE_STEP[c.fireBy], n = Math.max(k.least, Math.min(k.most, fireSet(s) + by));
   if (c.fireBy === 'minutes') c.fireMin = n; else if (c.fireBy === 'ash') c.fireAsh = n; else c.fireAt = n;
 }
-function fireDue(s: GameState, early: number): boolean {
+/** The number of books they'll really light it at. Somebody has a habit of being early. */
+export const burnsAt = (s: GameState) => { const c = s.characters; return Math.max(1, c.fireAt - (c.jobs.fire === 'wick' && c.met.wick.scene < 4 ? 2 : 0)); };
+function fireDue(s: GameState): boolean {
   const c = s.characters;
   if (c.fireBy === 'minutes') return s.desk.clock >= c.fireMin * 60;
   if (c.fireBy === 'ash') return fireAsh(s).gte(s.shelves.bestBurn.times(c.fireAsh / 100).max(1));
-  return c.fireAt > 0 && s.desk.books >= Math.max(1, c.fireAt - early);
+  return c.fireAt > 0 && s.desk.books >= burnsAt(s);
 }
-/** They won't burn a library younger than this: everyone needs time to find their hat. */
-const AUTO_MINIMUM = 120;
+/** Whoever's at Shelves also opens the next library after a fire you lit yourself, unless you said you'd stop and rearrange. */
+export const reopens = (s: GameState) => staffed(s, 'shelves');
+export const reopen = (s: GameState, emit: Emit) => reopens(s) && beginLibrary(s, emit);
 /** The Fire desk. Needs Shelves staffed too, or nobody would open the next library. New endings always wait for you in the pile. */
 export function autoBurn(s: GameState, emit: Emit): 'stopped' | 'burned' | void {
   if (s.phase !== 'writing') return 'stopped';
   const c = s.characters;
   if (!staffed(s, 'fire') || !staffed(s, 'shelves') || !canBurn(s) || c.fireHold) return;
-  const early = c.jobs.fire === 'wick' && c.met.wick.scene < 4 ? 2 : 0;
-  if (s.desk.clock < AUTO_MINIMUM || !fireDue(s, early)) return;
+  if (!fireDue(s)) return;
   const res = burn(s, null, emit, true);
   if (!res) return;
   emit({ type: 'autoburn', ash: res.ash });

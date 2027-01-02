@@ -7,6 +7,7 @@ import { seats } from '../core/pets';
 import { BRANCHES, TREE } from '../content/tree';
 import { OIL_MAX, affordable, canClose, canHire, canHireKind, canMoveCandle, helperShown, nextMilestone, pressesForYou, price, realRates, recruitNeed, thickness, worth } from '../core/engine';
 import { PERSON } from '../content/people';
+import { reopens } from '../core/people';
 import { nextUp, nudge, secondsToBook, SIZES } from '../core/goals';
 import { fmt, fmtTime } from '../core/num';
 import { MAX_EDITION, bindShare, rulesOf, specialOf, strengthIn, storyStrength } from '../core/rules';
@@ -171,5 +172,5 @@ export function burnDialog(s: GameState, choice: string | null, half = false): s
   <p class="sub">${any ? (fresh ? 'Its ending becomes a rule in every library you put it in. The others will wait in the Scorched Pile.' : 'Nothing new this time, so one you own can gain an edition and grow stronger.') : fresh ? `This library is too small to save a story whole (${keepNeed(s)} books needed). New endings will wait in the Scorched Pile.` : 'Nothing to carry out this time. You will still have the ash.'}</p>
   ${!half && flameLine(s) ? `<p class="flameline" style="--turn:${flameLine(s)!.turn}deg"><i></i>${esc(flameLine(s)!.text)}</p>` : ''}
   <div class="cards">${opts.filter(o => o.ok || (o.fresh && !any)).map(o => { const e = ENDING[o.id], st = STORIES[o.id]; return `<button class="card keep" data-k="${o.id}" data-act="keep:${o.id}" ${o.ok ? '' : 'aria-disabled="true"'} aria-pressed="${choice === o.id}">${cover(o.id, o.edition)}<h4>${esc(e.title)}</h4>${o.fresh ? `<blockquote>. . . ${esc(st.end)}</blockquote>` : stars(o.edition)}<p>${esc(e.rule(storyStrength(s, o.id, o.edition)))}</p></button>`; }).join('')}</div>
-  <div class="acts"><button class="link" data-act="cancel">Not yet</button><button class="big fire-go" data-act="${half ? 'halfgo' : 'ignite'}" ${any && !choice ? 'aria-disabled="true"' : ''}>${half ? 'Burn half, for' : 'Burn it all, for'} ${fmt(fireAsh(s).floor())} ash</button></div>`;
+  <div class="acts"><button class="link" data-act="cancel">Not yet</button>${!half && reopens(s) ? `<button class="link" data-act="ignite:stop" ${any && !choice ? 'aria-disabled="true"' : ''}>Burn it, and stop at the shelves</button>` : ''}<button class="big fire-go" data-act="${half ? 'halfgo' : 'ignite'}" ${any && !choice ? 'aria-disabled="true"' : ''}>${half ? 'Burn half, for' : 'Burn it all, for'} ${fmt(fireAsh(s).floor())} ash</button></div>${!half && reopens(s) ? `<p class="sub">${esc(PERSON[s.characters.jobs.shelves!].name)} will put your shelf back and open the next library straight away.</p>` : ''}`;
 }
