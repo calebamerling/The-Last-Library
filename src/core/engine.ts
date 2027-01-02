@@ -346,7 +346,7 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopA
     work(s, q.books.times(dt));
     if (ghost) {
       pour(s, 'letters', q.press.times(ghost * dt), q.light);
-      if (!r.noPress && staffed(s, 'writing')) nourish(s, 'octopus', clerkPresses(s) * dt, emit); // somebody else's hands count just like yours
+      if (!r.noPress) nourish(s, 'octopus', (clerkPresses(s) + inkHands(s)) * dt, emit); // somebody else's hands count just like yours, and so do its own
       if (pushStage) pour(s, pushStage, rateOf(q, pushStage).times(ghostWork * dt), q.light);
     }
     d.clock += dt; d.still += dt; d.spell = d.spell - dt > 1e-9 ? d.spell - dt : 0; s.garden.left = s.garden.left - dt > 1e-9 ? s.garden.left - dt : 0; d.sinceBurst += dt; s.stats.totalTime += dt;

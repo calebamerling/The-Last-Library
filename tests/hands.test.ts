@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Stage } from '../src/core/types';
 import { advance, clerkPresses, press, rates, realRates } from '../src/core/engine';
 import { secondsToBook } from '../src/core/goals';
+import { inkHands } from '../src/core/pets';
 import { touch } from '../src/core/rules';
 import { newGame } from '../src/core/state';
 
@@ -25,8 +26,13 @@ describe('somebody at the Writing desk', () => {
     expect(mine('letters') / mine(null)).toBeCloseTo(10, 5); expect(secondsToBook(game(true))).toBeLessThan(secondsToBook(game(false)));
   });
   it('feeds the octopus on the desk, press for press', () => {
-    const s = game(true); s.pets.out = 'octopus'; advance(s, 60); const n = s.desk.fed.octopus!; expect(n).toBeCloseTo(60 * clerkPresses(s), 3); expect(n).toBeGreaterThan(100); expect(s.pets.met.octopus!.xp).toBeGreaterThan(0);
+    const s = game(true); s.pets.out = 'octopus'; const arms = inkHands(s); advance(s, 60); const n = s.desk.fed.octopus!; expect(n).toBeGreaterThanOrEqual(60 * (clerkPresses(s) + arms) - 0.01); expect(n).toBeLessThanOrEqual(60 * (clerkPresses(s) + inkHands(s)) + 0.01); // its own arms get quicker as it learns
+    expect(n).toBeGreaterThan(100); expect(s.pets.met.octopus!.xp).toBeGreaterThan(0);
     press(s); expect(s.desk.fed.octopus! - n).toBeCloseTo(1, 6);
-    const none = game(false); none.pets.out = 'octopus'; advance(none, 60); expect(none.desk.fed.octopus ?? 0).toBe(0); expect(none.pets.met.octopus!.xp).toBeLessThan(s.pets.met.octopus!.xp / 5);
+    const none = game(false); none.pets.out = 'octopus'; advance(none, 60); expect(none.desk.fed.octopus!).toBeLessThan(n - 400); expect(none.pets.met.octopus!.xp).toBeLessThan(s.pets.met.octopus!.xp);
   });
+});
+it('the octopus learns from its own writing', () => {
+  const s = newGame(); s.phase = 'writing'; s.shelves.burns = 3; s.stats.reveal.pets = true; s.pets.met = { octopus: { xp: 0, taste: '' } }; s.pets.out = 'octopus'; touch(s);
+  advance(s, 100); const own = s.desk.fed.octopus ?? 0; expect(own).toBeGreaterThan(150); expect(s.pets.met.octopus.xp).toBeGreaterThan(3); const was = s.desk.fed.octopus!; press(s); expect(s.desk.fed.octopus! - was).toBeCloseTo(1, 5);
 });
