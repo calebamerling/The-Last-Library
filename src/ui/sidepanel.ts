@@ -4,10 +4,11 @@ import { GENRES } from '../content/genres';
 import { PET } from '../content/pets';
 import { canPour, coldEgg, gardenOpen, inkMatches, needOf, pickable, plotCount, pourSize } from '../core/garden';
 import { fmtTime } from '../core/num';
-import { levelPart, petLevel, petMet, petsOpen, stageOf, warmFor } from '../core/pets';
+import { TOP, levelPart, petLevel, petMet, petsOpen, stageOf, warmFor } from '../core/pets';
 import type { GameState } from '../core/types';
 import { bottle, gardenDefs, plantArt } from './gardenart';
 import { inkName } from './garden';
+import { xpLine } from './pets';
 import { esc } from './morph';
 import { egg, pet } from './petart';
 
@@ -25,7 +26,7 @@ function petCard(s: GameState): string {
   const id = s.pets.out, here = petMet(s, id), e = s.pets.eggs.find(x => x.id !== 'phoenix' && PET[x.id]), w = s.pets.wrap;
   if (!here && !e) return '';
   const best = e && coldEgg(s) && gardenOpen(s) ? pickable(s).sort((a, b) => wrapRate(s.garden.plots[b]!.id) * PLANT[s.garden.plots[b]!.id].minutes - wrapRate(s.garden.plots[a]!.id) * PLANT[s.garden.plots[a]!.id].minutes)[0] : undefined;
-  return `<section data-k="pets" class="peek"><header><button data-act="go:pets">Pets</button></header>${here ? `<button class="sitter" data-k="pet" data-act="go:pets">${pet(id, stageOf(s, id))}<span><b>${esc(PET[id].title)}</b><small>Level ${petLevel(s, id)}</small>${bar(levelPart(s, id))}</span></button>` : ''}
+  return `<section data-k="pets" class="peek"><header><button data-act="go:pets">Pets</button></header>${here ? `<button class="sitter" data-k="pet" data-act="go:pets">${pet(id, stageOf(s, id))}<span><b>${esc(PET[id].title)}</b><small class="lvx">Level ${petLevel(s, id)}${petLevel(s, id) < TOP ? `<em>${xpLine(s, id)}</em>` : ''}</small>${petLevel(s, id) < TOP ? bar(levelPart(s, id)) : ''}</span></button>` : ''}
   ${e ? `<div class="sitter" data-k="egg">${egg(e.id)}<span><b>A warm egg</b><small>${fmtTime(Math.max(1, warmFor(s) - e.warm))} to go${w ? `, warming ${wrapRate(w.id)}×` : ''}</small>${bar(e.warm / warmFor(s))}</span></div>${best !== undefined ? `<button class="chip act" data-k="tuck" data-act="tuck:${best}">Tuck ${esc(PLANT[s.garden.plots[best]!.id].title.toLowerCase())} round it</button>` : ''}` : ''}</section>`;
 }
 export function sidePanel(s: GameState): string { const a = gardenCard(s), b = petCard(s); return a || b ? `${gardenDefs}${a}${b}` : ''; }

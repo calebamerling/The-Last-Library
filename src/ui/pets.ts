@@ -3,7 +3,7 @@ import { ENDING } from '../content/endings';
 import { FUSIONS, fusedTitle, fusionOf } from '../content/fusions';
 import { PET, PETS, TIERS, type Pet } from '../content/pets';
 import { fmt, fmtTime } from '../core/num';
-import { CLIMB_AT, EMBERS, FUSE_LEVEL, STAGES_AT, TOP, awake, blazeAt, bondOf, calls, canFeed, canFuse, canSwap, climbs, fusingOpen, leaning, levelPart, mateOf, menuFor, onDesk, petEgg, petLevel, petMet, petsMet, petsOpen, snack, stageOf, strengthOf, tasteStrength, tierOf, twisted, warmFor } from '../core/pets';
+import { CLIMB_AT, EMBERS, FUSE_LEVEL, STAGES_AT, TOP, awake, blazeAt, bondOf, calls, canFeed, canFuse, canSwap, climbs, fusingOpen, leaning, levelPart, levelXp, mateOf, menuFor, onDesk, petEgg, petLevel, petMet, petsMet, petsOpen, snack, stageOf, strengthOf, tasteStrength, tierOf, twisted, warmFor } from '../core/pets';
 import type { PetFire } from '../core/pets';
 import type { GameState } from '../core/types';
 import { cover } from './art';
@@ -57,7 +57,9 @@ function nextStep(s: GameState, id: string): string {
   const l = petLevel(s, id), t = PET[id].tier, big = STAGES_AT.find(n => n > l), up = climbs(s, id), at = t + up < 3 ? CLIMB_AT[up] : 0;
   return l >= TOP ? 'As good as it gets.' : big ? `${big === STAGES_AT[2] ? 'Fully grown' : 'Bigger'} at level ${big}.` : at ? `${TIERS[t + up + 1]} at level ${at}.` : 'A little stronger every level.';
 }
-const levels = (s: GameState, id: string) => { const l = petLevel(s, id); return `<div class="grow"><p class="lv"><b>Level ${l}</b><small>${nextStep(s, id)}</small></p>${l < TOP ? bar(levelPart(s, id)) : ''}</div>`; };
+/** “1,302 / 1,850 XP” */
+export const xpLine = (s: GameState, id: string) => { const { has, need } = levelXp(s, id); return `${has.toLocaleString('en-US')} / ${need.toLocaleString('en-US')} XP`; };
+const levels = (s: GameState, id: string) => { const l = petLevel(s, id); return `<div class="grow"><p class="lv"><b>Level ${l}</b><small>${nextStep(s, id)}</small></p>${l < TOP ? `${bar(levelPart(s, id))}<p class="xp">${xpLine(s, id)}</p>` : ''}</div>`; };
 const tasteLine = (s: GameState, id: string, k = 1) => { const t = petMet(s, id)?.taste; return t && ENDING[t] ? `<p class="extra"><b>${k < 1 ? `The ${lc(PET[id].title)}` : 'It'} ate “${esc(ENDING[t].title)}”.</b> ${esc(ENDING[t].rule(tasteStrength(id, t) * k))}</p>` : ''; };
 const feedChip = (s: GameState, v: View, id: string, who = 'it') => canFeed(s, id) ? `<button class="chip act" data-k="f-${id}" data-act="chair:feed-${id}" aria-expanded="${v.seating === `feed-${id}`}">${v.seating === `feed-${id}` ? 'Never mind' : petMet(s, id)!.taste ? `Feed ${who} another story` : `Feed ${who} a story`}</button>` : '';
 function table(s: GameState, v: View, id: string): string {

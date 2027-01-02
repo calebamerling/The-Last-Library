@@ -30,6 +30,8 @@ export const petEgg = (s: GameState, id: string) => s.pets.eggs.find(e => e.id =
 export const petLevel = (s: GameState, id: string) => { const x = petMet(s, id)?.xp ?? 0; return Math.max(1, Math.min(TOP, Math.floor(1 + 9 * (x / 30) ** (1 / 2.15) + 1e-9))); };
 export const stageOf = (s: GameState, id: string) => STAGES_AT.filter(n => petLevel(s, id) >= n).length;
 /** How far along it is from the last step to `to`, or to its next level. */
+/** The same, in numbers to read: what this level has so far, and what it takes. Shown a hundred times larger, so early levels aren't fractions. */
+export const levelXp = (s: GameState, id: string) => { const l = petLevel(s, id), from = xpFor(l), need = Math.max(1, Math.round((xpFor(l + 1) - from) * 100)); return { has: Math.max(0, Math.min(need - 1, Math.floor(((petMet(s, id)?.xp ?? 0) - from) * 100 + 1e-6))), need }; };
 export const levelPart = (s: GameState, id: string, to = petLevel(s, id) + 1, from = to === petLevel(s, id) + 1 ? petLevel(s, id) : 1) => Math.max(0, Math.min(1, ((petMet(s, id)?.xp ?? 0) - xpFor(from)) / (xpFor(to) - xpFor(from))));
 export const climbs = (s: GameState, id: string) => Math.min(3 - PET[id].tier, CLIMB_AT.filter(n => petLevel(s, id) >= n).length);
 export const tierOf = (s: GameState, id: string) => PET[id].tier + climbs(s, id);

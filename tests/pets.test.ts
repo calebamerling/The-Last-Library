@@ -5,7 +5,7 @@ import { FUSIONS, fusedTitle } from '../src/content/fusions';
 import { PET, PETS, type PetId } from '../src/content/pets';
 import { advance, generalBonus, goAway, hire, moveCandle, press, price, rates, worth } from '../src/core/engine';
 import { N } from '../src/core/num';
-import { TOP, bringOut, calls, climbs, feed, feedBook, fuse, leaning, nourish, onDesk, part, petLevel, petPower, petsMet, snack, stageOf, sunlit, third, tierOf, xpFor } from '../src/core/pets';
+import { TOP, bringOut, calls, climbs, feed, feedBook, fuse, leaning, levelPart, levelXp, nourish, onDesk, part, petLevel, petPower, petsMet, snack, stageOf, sunlit, third, tierOf, xpFor } from '../src/core/pets';
 import { rulesOf, touch } from '../src/core/rules';
 import { deserialize, serialize } from '../src/core/save';
 import { beginLibrary, burn, keepable } from '../src/core/shelves';
@@ -81,4 +81,15 @@ describe('two in one body', () => {
   it('night post comes after a night', () => { const s = pair('mouse', 'owl'), got: string[] = []; goAway(s, 3600, e => got.push(e.type)); expect(got).not.toContain('nightpost'); goAway(s, 7 * 3600, e => got.push(e.type)); expect(got).toContain('nightpost'); });
   it('professor loses nothing while you’re out', () => { const s = pair('owl', 'worm'), got: number[] = []; s.stats.away = true; for (let i = 0; i < 6; i++) { const w = worth(s), a = s.desk.ash; finish(s); got.push(s.desk.ash.minus(a).div(w).toNumber()); } for (const g of got) expect(near(g, 1.5, 0.05)).toBe(true); });
   it('smoke wyrm rushes after a meal', () => { const s = pair('worm', 'fox'); s.desk.clock = 5000; finish(s, 1); expect(s.desk.sprintExtra).toBeLessThan(1000); feedBook(s, () => {}); expect(s.desk.sprintExtra + rulesOf(s).sprintFor - s.desk.clock).toBeCloseTo(45, 0); });
+});
+
+describe('the numbers on the bar', () => {
+  it('match the bar, and never read as full', () => {
+    const s = newGame();
+    for (const level of [1, 2, 9, 20, 49]) for (const part of [0, 0.5, 0.9999]) {
+      s.pets.met.mouse = { xp: xpFor(level) + 1e-6 + part * (xpFor(level + 1) - xpFor(level) - 2e-6), taste: '' };
+      const { has, need } = levelXp(s, 'mouse');
+      expect(petLevel(s, 'mouse')).toBe(level); expect(has).toBeLessThan(need); expect(Math.abs(has / need - levelPart(s, 'mouse'))).toBeLessThan(1.5 / need + 0.001);
+    }
+  });
 });
