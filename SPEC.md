@@ -352,3 +352,11 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 - Ten pairs are special, with their own body, name and a third ability that wakes when both halves are Rare (`content/fusions.ts`). Each creature is in exactly two. They show as shapes with hints once both halves are grown.
 - The other 35 pairs ride on one another and take their name from both: whoever is chosen first does the carrying.
 - Code: `content/fusions.ts`, `core/pets.ts`, `ui/fusionart.ts`, `ui/pets.ts`.
+
+### Explanations (added later)
+- Anything with a name or a number explains itself: rest the mouse on it, reach it with the keyboard, or press and hold on a phone. Things that aren't buttons explain themselves on a tap. Explaining never triggers the thing.
+- The **?** at the top turns every tap into a question until it's tapped again.
+- The menu has "How things work", listing only what the player has met. Nothing in it gives away what comes later.
+- Explanations show live numbers. For the candle that's without → with, and looking never moves it.
+- A lit row keeps its rate or timer and adds the candle's multiplier. With the candle on Pages the timer allows for the book growing as it's written.
+- Code: `ui/tips.ts`. Tests: `tests/tips.test.ts`, `e2e/tips.cjs`.

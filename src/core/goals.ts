@@ -3,7 +3,7 @@ import { EMBERS, TOP, levelPart, petLevel, petMet, petsMet, petsOpen, warmFor } 
 import { ENDING } from '../content/endings';
 import { PAIRS } from '../content/pairs';
 import { BRANCHES, TREE } from '../content/tree';
-import { bookFill, openEndings, tierOpen, bookTarget, canHireKind, helperShown, nextMilestone, price, rates, canClose, thickness, written } from './engine';
+import { bookFill, openEndings, tierOpen, bookTarget, canHireKind, helperShown, nextMilestone, price, rates, canClose, thickShare, thickness, written } from './engine';
 import { fmt } from './num';
 import { rulesOf } from './rules';
 import { bindingOpen, branchDone, burnNeed, canBurn, editionNeed, keepNeed, ownedIds } from './shelves';
@@ -29,7 +29,8 @@ export const SIZES: { id: Size; title: string }[] = [
 ];
 export interface Goal { id: string; size: Size; title: string; detail: string; progress: number; tab: string }
 const clamp = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
-export const secondsToBook = (s: GameState) => bookTarget(s).minus(s.desk.book.done).max(0).div(rates(s).books.max(1e-12)).toNumber();
+/** With the candle on Pages, most of the work goes into making the book longer, so the end moves away as it's written. */
+export const secondsToBook = (s: GameState) => bookTarget(s).minus(s.desk.book.done).max(0).div(rates(s).books.times(!rulesOf(s).manual && (s.desk.candle === 'pages' || s.desk.wander === 'pages') ? 1 - thickShare(rulesOf(s)) : 1).max(1e-12)).toNumber();
 
 export function goals(s: GameState): Goal[] {
   const out: Goal[] = [], d = s.desk, sh = s.shelves, r = rulesOf(s);

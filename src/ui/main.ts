@@ -37,6 +37,7 @@ import { PET, TIERS } from '../content/pets';
 import { NIGHT_POST } from '../content/fusions';
 import { bringOut, feed, feedBook, fuse, leaning, onDesk, part } from '../core/pets';
 import { afterFire, petsTab, wokeUp } from './pets';
+import { Tips, candleChange, guide, without } from './tips';
 import { pet } from './petart';
 import { PLATFORM, townTab } from './town';
 import { KNACK, POST, RUNAWAYS } from '../content/rail';
@@ -57,7 +58,7 @@ let s: GameState = newGame(Date.now()), busy = false, asleep = false, choice: st
 
 // ---------- frame ----------
 document.getElementById('app')!.innerHTML = `
-<header class="top"><nav id="tabs" aria-label="Rooms"></nav><button id="menu" class="icon" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
+<header class="top"><nav id="tabs" aria-label="Rooms"></nav><button id="ask" class="icon" data-act="ask" aria-label="What does this do?" aria-pressed="false">${ICON.ask}</button><button id="menu" class="icon" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
 <main>
   <section id="desk">
     <div class="stage"><div id="spines"></div><div id="page" class="page"></div>
@@ -124,7 +125,7 @@ dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 
 // ---------- drawing ----------
 const mid = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-let leveled = 0, landed = 0, flewAt = 0, lastStory = '';
+let litUp = '', leveled = 0, landed = 0, flewAt = 0, lastStory = '';
 /** A finished book closes, leaves the desk and slots into the shelf above it. */
 function flyBook(story: string) {
   const to = $('spines').querySelector('.spines i:last-child')?.getBoundingClientRect(), now = performance.now();
@@ -144,7 +145,7 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
     const now = helpersNow(), gain = now - was.helpers; if (gain <= 0) return;
     play(clink); const tens = Math.floor(now / 10) > Math.floor(was.helpers / 10), x = at.right - 26;
     fx.sparks(x, p.y, tens ? 26 : 9, '#ffcf70', tens ? 1.3 : 0.8); fx.rise(x, at.top + 4, `+${fmt(gain)}`); if (tens) { fx.ring(p.x, p.y, '#ffd98a', at.width * 0.55); play(chime); }
-  } else if (act === 'candle') { play(whoosh); if (was.sock) { const a = mid(was.sock); if (Math.abs(a.y - p.y) > 9) fx.carry(a.x, a.y - 14, p.x, p.y - 14); } fx.sparks(p.x, p.y - 16, 8, '#ffb54d', 0.6); }
+  } else if (act === 'candle') { play(whoosh); if (litUp) fx.rise(at.right + 6, at.top + 2, litUp); litUp = ''; if (was.sock) { const a = mid(was.sock); if (Math.abs(a.y - p.y) > 9) fx.carry(a.x, a.y - 14, p.x, p.y - 14); } fx.sparks(p.x, p.y - 16, 8, '#ffb54d', 0.6); }
   else if (['node', 'later', 'author', 'deep'].includes(act)) { play(whoosh); const col = act === 'later' && view.tab === 'wing' ? '#d3a2ff' : '#ff9d45'; fx.sparks(p.x, p.y, 30, col, 1.3); fx.ring(p.x, p.y, col, at.width * 0.6); }
   else if (['pick', 'slot', 'take'].includes(act)) { if (JSON.stringify(s.shelves.slots) !== was.slots) { play(thump); const t = act === 'pick' ? [...document.querySelectorAll('.slot:not(.empty)')].pop()?.getBoundingClientRect() ?? at : at; fx.dust(mid(t).x, t.bottom, t.width / 3); } else play(clink); }
   else if (act === 'train' || act === 'meet') { play(chime); fx.sparks(p.x, p.y, 18, '#bfe3a8'); }
@@ -196,19 +197,25 @@ function draw() {
   } else landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
   if (view.tab === 'town') walkOut();
   paint($('next'), nextPanel(s, view));
-  hideNumbers(false); lightRoom();
+  hideNumbers(false); lightRoom(); tips.tick();
+  if (R.candle && !R.tips && !busy && !dlg.open) { R.tips = true; toast('Not sure what something does?', matchMedia('(hover: hover)').matches ? 'Rest the mouse on it. The ? at the top works too, and the menu has a page on how things work.' : 'Press and hold it, or tap the ? at the top and then the thing. The menu has a page on how things work.', 'clue'); }
   if (test) paint($('test'), `<b>Test save</b>${[1, 10, 60, 600].map(x => `<button data-act="speed:${x}" aria-pressed="${view.speed === x}">×${x}</button>`).join('')}<button data-act="skip:1">+1h away</button><button data-act="skip:8">+8h away</button>${['day2', 'day4', 'day10', 'day20', 'day27', 'day30'].map(d => `<button data-act="jump:${d}">${d.replace('day', 'Day ')}</button>`).join('')}<button data-act="fresh">Start over</button>`);
 }
+
+// ---------- explaining things ----------
+const tips = new Tips(() => s, f => { hideNumbers(s.phase === 'writing' && rulesOf(s).blind); try { return f(); } finally { hideNumbers(false); } }, () => $('ask').setAttribute('aria-pressed', String(tips.asking)));
 
 // ---------- what taps do ----------
 const acts: Record<string, (a: string, b: string) => void> = {
   hire: id => { const n = view.bulk === 'max' ? Math.max(1, affordable(s, id as HelperId)) : view.bulk; hire(s, id as HelperId, n, onEvent); },
   bulk: b => { view.bulk = b === 'max' ? 'max' : (Number(b) as 1 | 10); },
   candle: st => {
-    const stage = st as Stage, r = rulesOf(s), d = s.desk;
+    const stage = st as Stage, r = rulesOf(s), d = s.desk, before = without(s, stage);
     if (r.second) { if (!d.placed || (!r.fixed && d.candle !== stage && d.wander)) moveCandle(s, stage); else moveCandle(s, d.wander === stage ? null : stage, 'wander'); }
     else moveCandle(s, d.candle === stage ? null : stage);
+    litUp = !r.blind && (d.candle === stage || d.wander === stage) ? candleChange(s, before, stage) : '';
   },
+  ask: () => tips.ask(!tips.asking), guide: () => show(guide(s), 'guide'),
   close: () => { closeBook(s, onEvent); }, lamp: () => { toggleLamp(s); },
   go: tab => { if (tab === 'door') { view.tab = 'desk'; acts.door('', ''); } else if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; view.plot = null; view.seating = null; } },
   platform: () => { view.plot = view.plot === PLATFORM ? null : PLATFORM; },
@@ -352,6 +359,7 @@ let incoming: GameState | null = null;
 function menu() {
   show(`<h2>The Last Library</h2>
   <div class="opts"><button class="chip act" data-act="sound" aria-pressed="${s.settings.sound}">Sound: ${s.settings.sound ? 'on' : 'off'}</button><button class="chip act" data-act="calm" aria-pressed="${s.settings.calm}">Calmer fire: ${s.settings.calm ? 'on' : 'off'}</button></div>
+  <button class="chip act wide" data-act="guide">How things work</button>
   <h3>Your save</h3><p class="sub">The game saves itself in this browser every few seconds. To move to another device, or to be safe, copy your save and paste it there. Some phones clear sites you haven’t opened for a week, so adding this page to your Home Screen helps.</p>
   <label for="code">Save code</label><textarea id="code" data-own rows="3" spellcheck="false" placeholder="Paste a save code here to load it"></textarea><p id="codenote" role="status"></p>
   <div class="opts"><button class="chip act" data-act="copy">Copy my save</button><button class="chip act" data-act="savefile">Download it</button><button class="chip act" data-act="check">Load this code</button></div>

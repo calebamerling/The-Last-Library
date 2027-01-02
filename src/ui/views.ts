@@ -22,12 +22,10 @@ import { HELPER_IDS, STAGES, type GameState, type HelperId, type Stage } from '.
 import { STAGE_ART, cover } from './art';
 import { ICON } from './icons';
 import { esc } from './morph';
+import { litLine } from './tips';
 
 export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; plot: number | null; seating: string | null; test: boolean; speed: number }
 const STAGE_NAME: Record<Stage, string> = { letters: 'Letters', words: 'Words', pages: 'Pages', books: 'Books' };
-const LIGHT_TIP: Record<Stage, string> = {
-  letters: 'Your presses count for ten', words: 'Vocabulary grows while it burns here', pages: 'Books grow thicker and leave more ash', books: 'Books are finished sooner',
-};
 const HELPER_OF = Object.fromEntries(HELPER_IDS.map(h => [HELPERS[h].stage, h])) as Record<Stage, HelperId>;
 const bar = (p: number, cls = '') => `<span class="bar ${cls}"><i style="width:${(Math.max(0, Math.min(1, p)) * 100).toFixed(1)}%"></i></span>`;
 
@@ -49,7 +47,7 @@ export function rows(s: GameState, v: View): string {
           ${bar((have % 10) / 10, 'ten')}</button>`;
     const fixed = r.fixed && d.placed;
     const sock = !R.candle ? '' : `<button class="sock ${lit ? 'on' : ''} ${wand ? 'on wander' : ''} ${glow ? 'glow' : ''}" data-act="candle:${st}" ${!canMoveCandle(s) && !canMoveCandle(s, 'wander') ? 'aria-disabled="true"' : ''} aria-pressed="${lit || wand}" aria-label="${lit ? (fixed ? 'Candle stays on' : 'Snuff the candle on') : 'Move the candle to'} ${STAGE_NAME[st]}">${ICON.candle}</button>`;
-    return `<div class="row ${lit || wand ? 'lit' : ''} ${glow ? 'glow' : ''} ${!d.candle && !d.wander && r.dark ? 'inkdark' : ''}" data-k="${st}">${sock}<div class="what"><b>${STAGE_ART[st]}${STAGE_NAME[st]}</b><span class="num">${count[st]}</span><small>${lit || wand ? LIGHT_TIP[st] : rate[st]}</small></div>${hire}</div>${have && !canHire(s, id) && ms - have === 1 ? '' : ''}`;
+    return `<div class="row ${lit || wand ? 'lit' : ''} ${glow ? 'glow' : ''} ${!d.candle && !d.wander && r.dark ? 'inkdark' : ''}" data-k="${st}">${sock}<div class="what"><b>${STAGE_ART[st]}${STAGE_NAME[st]}</b><span class="num">${count[st]}</span><small>${rate[st]}${lit || wand ? litLine(s, st) : ''}</small></div>${hire}</div>${have && !canHire(s, id) && ms - have === 1 ? '' : ''}`;
   }).join('');
 }
 export function bulkBar(s: GameState, v: View): string {
@@ -116,19 +114,19 @@ export function shelvesTab(s: GameState, v: View): string {
   }).join('');
   const found = PAIRS.filter(p => p.id in sh.pairs);
   return `${free ? `<div class="begin"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">Begin a new library</button></div>` : ''}
-  <section><h3>The shelf</h3><p class="sub">${free ? 'Changes stay until the next fire.' : 'These rules hold until you burn this library.'}${bind ? ' Two stories can be bound into one place. Some belong together.' : ''}</p><div class="slots">${slots}</div></section>
+  <section><h3 data-tip="shelf">The shelf</h3><p class="sub">${free ? 'Changes stay until the next fire.' : 'These rules hold until you burn this library.'}${bind ? ' Two stories can be bound into one place. Some belong together.' : ''}</p><div class="slots">${slots}</div></section>
   ${titleSection(s)}
   ${carried(s, v)}
   <section><h3>Stories you saved</h3><div class="cards">${own.map(card).join('')}</div>${lost ? `<h3>Stories without endings</h3><ul class="lost">${lost}</ul>` : ''}</section>
   ${ashTree(s)}
-  ${found.length ? `<section><h3>Special pairs</h3><div class="cards">${found.map(p => `<article class="card pairc" data-k="${p.id}"><div class="stand">${p.of.map(i => cover(i, sh.owned[i]?.edition ?? 1)).join('')}</div><header><h4>${esc(p.title)}</h4></header><p class="sub">${p.of.map(i => esc(ENDING[i].title)).join(' + ')}</p><p>${esc(p.rule)}</p><blockquote>${esc(PAIR[p.id].tale)}</blockquote></article>`).join('')}</div></section>` : ''}
+  ${found.length ? `<section><h3 data-tip="binding">Special pairs</h3><div class="cards">${found.map(p => `<article class="card pairc" data-k="${p.id}"><div class="stand">${p.of.map(i => cover(i, sh.owned[i]?.edition ?? 1)).join('')}</div><header><h4>${esc(p.title)}</h4></header><p class="sub">${p.of.map(i => esc(ENDING[i].title)).join(' + ')}</p><p>${esc(p.rule)}</p><blockquote>${esc(PAIR[p.id].tale)}</blockquote></article>`).join('')}</div></section>` : ''}
   ${s.story.clues.length ? `<section><h3>Scraps that wouldn’t burn</h3><div class="clues">${CLUES.filter(c => s.story.clues.includes(c.id)).map(c => `<figure data-k="${c.id}"><figcaption>${esc(c.title)}</figcaption><p>${esc(c.text)}</p></figure>`).join('')}</div></section>` : ''}
   ${shelvesLater(s)}
   ${sh.burns >= 2 ? forgetOmen(s) : ''}`;
 }
 function ashTree(s: GameState): string {
   const sh = s.shelves;
-  return `<section><h3>Ash <span class="money">${fmt(sh.ash)}</span></h3><p class="sub">What the fire teaches you.${s.phase === 'shelving' ? ' <button class="link" data-act="refund">Take all the ash back</button>' : ''}</p>
+  return `<section><h3 data-tip="ash">Ash <span class="money">${fmt(sh.ash)}</span></h3><p class="sub">What the fire teaches you.${s.phase === 'shelving' ? ' <button class="link" data-act="refund">Take all the ash back</button>' : ''}</p>
   <div class="tree">${BRANCHES.map(b => `<div class="branch" data-k="${b.id}"><h4>${b.title}</h4><small>${b.text}</small>${TREE.filter(n => n.branch === b.id).map(n => {
     const got = sh.tree[n.id], open = !n.needs || sh.tree[n.needs];
     if (!got && !open) { const i = TREE.filter(t => t.branch === b.id).indexOf(n), prev = TREE.filter(t => t.branch === b.id)[i - 1]; if (!(prev && (!prev.needs || sh.tree[prev.needs]))) return ''; }
