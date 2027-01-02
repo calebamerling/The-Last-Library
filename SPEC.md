@@ -393,3 +393,5 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 
 ### Computer first (the player's decision, January 2027)
 - Phones are no longer a target: the game has outgrown them. New screens are designed for a computer. What already works on a phone stays, but it isn't a reason to hold anything back.
+- From 1200 px wide: the desk has a third column with the garden (beds and inks you can pour) and the pet and egg. In every room but the town, the desk comes along on the left as long as something is being written, with the next goals under it. Long rooms have a bar that jumps to each part. The town shows its panel and the goals side by side.
+- Keys: Space writes, Q W E R hire, 1 to 9 change rooms.

@@ -45,6 +45,7 @@ import { dig, gardenTick, movePlant, pickPlant, plant, pourInk, pressGarden, tuc
 import { partsOf, staffTick, toggleManager } from '../core/managers';
 import { gardenTab, pressDialog } from './garden';
 import { plantArt } from './gardenart';
+import { sidePanel } from './sidepanel';
 import { managerCard, managerFace } from './managers';
 import { genreScene } from './genreart';
 import { Tips, candleChange, guide, without } from './tips';
@@ -74,7 +75,9 @@ document.getElementById('app')!.innerHTML = `
     <div class="stage"><div id="spines"></div><div id="page" class="page"></div>
       <div class="press"><button id="write" type="button">Write a letter</button><div id="burnbar"></div></div></div>
     <div class="side"><div id="door"></div><div id="chips" class="chips"></div><div id="rows"></div><div id="bulk"></div></div>
+    <div id="rail"><div id="peeks"></div></div>
   </section>
+  <nav id="jump" aria-label="On this page" hidden></nav>
   <section id="room" hidden></section>
   <aside id="next" aria-label="Next up"></aside>
 </main>
@@ -107,7 +110,7 @@ function onEvent(e: GameEvent) {
   if (e.type === 'knock') { play(knock); news.push(`${readerFor(e.want, s.readers.visit?.who).who} knocked, and is waiting at the door.`); }
   if (e.type === 'returned') { const r = readerFor(e.want, e.who), [a, b] = e.want.split(' '), name = b ? titleText(a, b) : ENDING[a].title; news.push(`“${name}” came back with a note in the margin: “${r.note}”`);
     toast(`“${name}” is back`, `In the margin: “${r.note}”${e.ash.gt(0) ? ` They left ${fmt(e.ash)} ash in an envelope.` : ' It’s a tenth stronger.'}`, b ? 'ending tomed' : 'ending', b ? tome(a, b, 'mini') : cover(a)); play(chime); }
-  if (e.type === 'reveal' && e.id === 'town') { toast('There’s a street outside', 'People have started reading your books by lamplight. Swipe right from the desk, or tap Town, to go and look.', 'clue'); play(creak); news.push('Somebody has propped the front door open. There’s a street out there.'); }
+  if (e.type === 'reveal' && e.id === 'town') { toast('There’s a street outside', `People have started reading your books by lamplight. ${matchMedia('(hover: hover)').matches ? 'Town is at the top left now.' : 'Swipe right from the desk, or tap Town, to go and look.'}`, 'clue'); play(creak); news.push('Somebody has propped the front door open. There’s a street out there.'); }
   if (e.type === 'runaway') { const line = KNACK[HOUSES[e.id]?.likes ?? 'inn'].rule; news.push(`${RUNAWAYS[e.id]} climbed out of a book and asked for a job.`); if (!away) { toast(RUNAWAYS[e.id], `They’ve climbed out of “${ENDING[e.id]?.title}” and would like a job. ${line}`, 'pair', cover(e.id)); play(creak); } }
   if (e.type === 'nextdoor' && !away) toast('Next door burned', `They’ve sent ${fmt(e.ash)} ash round in a bucket.`, 'tiny'), play(whoosh);
   if (e.type === 'post') { const text = POST[e.place]?.[e.index] ?? ''; news.push(`A letter from ${placeTitle(e.place).replace('The ', 'the ')}: “${text}”`); if (!away) { toast(`A letter from ${placeTitle(e.place).replace('The ', 'the ')}`, `${text} There’s ${fmt(e.light)} lamplight folded inside.`, 'letter'); play(knock); } }
@@ -185,8 +188,22 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
 const helpersNow = () => Object.values(s.desk.helpers).reduce((a, b) => a + b, 0);
 /** The room is lit from wherever the candle stands. */
 function lightRoom() {
-  const k = view.tab === 'desk' ? document.querySelector('.sock.on') ?? $('page') : null, r = k?.getBoundingClientRect();
+  const k = view.tab === 'desk' || docked() ? document.querySelector('.sock.on') ?? $('page') : null, r = k?.getBoundingClientRect();
   scene.calm = fx.fx.calm = s.settings.calm; scene.set(view.tab, s.phase === 'shelving', place(s).id); scene.light(...(r ? [r.left + r.width / 2, r.top + r.height * 0.3] : [innerWidth / 2, innerHeight * 0.24]) as [number, number]);
+}
+/** Room for the desk and another room side by side. */
+const wide = matchMedia('(min-width: 1200px)');
+/** A visitor waits in the side column only if something else lives there, so a knock never moves the desk. */
+const placeDoor = (rail: boolean) => { const at = rail ? $('rail') : document.querySelector('.side')!; if ($('door').parentElement !== at) at.prepend($('door')); };
+/** The desk comes with you into every room but the street, as long as there's something being written. */
+const docked = () => wide.matches && s.phase === 'writing' && view.tab !== 'desk' && view.tab !== 'town' && !!s.stats.reveal.quill;
+/** Long rooms get a bar that jumps to each part. */
+let jumpAt = 0;
+function jumpBar() {
+  const bar = $('jump'), heads = wide.matches && view.tab !== 'desk' && view.tab !== 'town' ? [...$('room').querySelectorAll<HTMLElement>('section > h3')].filter(h => h.offsetParent) : [];
+  bar.hidden = heads.length < 3; if (bar.hidden) return;
+  if (performance.now() > jumpAt) { const tops = heads.map(h => h.getBoundingClientRect().top), past = tops.filter(t => t < 53 + bar.offsetHeight + 60), now = past.length ? tops.indexOf(Math.max(...past)) : 0; /* side by side, the first one wins */ bar.dataset.at = String(Math.max(0, innerHeight + scrollY > document.documentElement.scrollHeight - 4 ? heads.findIndex(h => h.getBoundingClientRect().top > 0) : now)); }
+  paint(bar, heads.map((h, i) => `<button data-k="${i}" data-act="jumpto:${i}" ${bar.dataset.at === String(i) ? 'aria-current="true"' : ''}>${esc((h.firstChild?.textContent ?? '').trim().replace(/[?.]$/, ''))}</button>`).join(''));
 }
 let lastTab = '', street: HTMLElement | null = null;
 /** Stepping outside: start at the library door, and let the street fold or unfold if it has changed. */
@@ -205,19 +222,21 @@ function draw() {
   const blind = s.phase === 'writing' && rulesOf(s).blind;
   hideNumbers(blind); document.body.classList.toggle('blind', blind);
   document.body.dataset.room = view.tab; document.body.dataset.place = place(s).id;
-  const desk = view.tab === 'desk';
-  if (lastTab !== view.tab) { lastTab = view.tab; $('desk').hidden = !desk; $('room').hidden = desk; window.scrollTo(0, 0); $('room').classList.remove('fold', 'unfold'); $('tabs').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); const r = $(desk ? 'desk' : 'room'); r.classList.remove('enter'); void r.offsetWidth; r.classList.add('enter'); setTimeout(() => r.classList.remove('enter'), 900); }
+  const desk = view.tab === 'desk', dock = docked();
+  if (document.body.classList.toggle('docked', dock) !== ($('next').parentElement === $('desk'))) (dock ? $('desk') : document.querySelector('main')!).append($('next')); $('desk').hidden = !desk && !dock;
+  if (lastTab !== view.tab) { lastTab = view.tab; $('room').hidden = desk; window.scrollTo(0, 0); $('room').classList.remove('fold', 'unfold'); $('tabs').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); const r = $(desk ? 'desk' : 'room'); r.classList.remove('enter'); void r.offsetWidth; r.classList.add('enter'); setTimeout(() => r.classList.remove('enter'), 900); }
   document.body.classList.toggle('opening', !R.quill);
   document.body.classList.toggle('dark', !s.desk.candle && !!R.candle && !s.desk.wander);
-  if (desk) {
-    paint($('door'), doorStrip(s)); paint($('rows'), rows(s, view)); paint($('chips'), extras(s)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s));
-    if (landed && s.desk.books) flyBook(lastStory || s.desk.book.story); landed = 0; lastStory = s.desk.book.story;
-    if (leveled) { const t = $('spines').querySelector('.perch')?.getBoundingClientRect(); if (t && !busy) { fx.rise(mid(t).x - 24, t.top - 4, `Level ${leveled}`); fx.sparks(mid(t).x, mid(t).y, 12, '#ffcf70', 0.8); } leveled = 0; }
-    if (learnt) { const t = $('chips').querySelector('.gchip')?.getBoundingClientRect(); if (t && !busy) { fx.rise(t.left + 12, t.top, `Level ${learnt.level}`); fx.sparks(t.left + 20, mid(t).y, 12, '#ffcf70', 0.8); } learnt = null; }
+  if (desk || dock) {
+    paint($('door'), doorStrip(s)); paint($('rows'), rows(s, view)); paint($('chips'), extras(s)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s)); paint($('peeks'), desk && wide.matches ? sidePanel(s) : ''); const rail = !!$('peeks').innerHTML; $('desk').classList.toggle('norail', !rail); placeDoor(rail || dock);
+    if (desk && landed && s.desk.books) flyBook(lastStory || s.desk.book.story); landed = 0; lastStory = s.desk.book.story;
+    if (leveled) { const t = $('spines').querySelector('.perch')?.getBoundingClientRect(); if (t?.width && !busy) { fx.rise(mid(t).x - 24, t.top - 4, `Level ${leveled}`); fx.sparks(mid(t).x, mid(t).y, 12, '#ffcf70', 0.8); } leveled = 0; }
+    if (learnt) { const t = $('chips').querySelector('.gchip')?.getBoundingClientRect(); if (t?.width && !busy) { fx.rise(t.left + 12, t.top, `Level ${learnt.level}`); fx.sparks(t.left + 20, mid(t).y, 12, '#ffcf70', 0.8); } learnt = null; }
     $('write').textContent = R.words ? 'Write' : 'Write a letter';
-  } else landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'garden' ? gardenTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
+  }
+  if (!desk) landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'garden' ? gardenTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
   if (view.tab === 'town') walkOut();
-  paint($('next'), nextPanel(s, view));
+  paint($('next'), nextPanel(s, view)); jumpBar();
   hideNumbers(false); lightRoom(); tips.tick();
   const dye = GENRE[s.genres.pick]?.hue ?? ''; if (document.body.dataset.genre !== s.genres.pick) { document.body.dataset.genre = s.genres.pick; document.body.style.setProperty('--genre', dye || 'transparent'); }
   if (genresOpen(s) && !R.genres && !busy && !dlg.open) { R.genres = true; toast('Stories come in kinds', s.phase === 'shelving' ? 'Choose which kind the next library will write. Each one has its own rule.' : 'After your next fire, you can choose which kind the library writes. Each one has its own rule.', 'genrenews', genreScene('sea')); }
@@ -265,6 +284,9 @@ const acts: Record<string, (a: string, b: string) => void> = {
   moving: a => { view.moving = a === 'x' ? null : Number(a); if (a !== 'x') $('room').querySelector('.beds')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   gplant: (a, id) => { if (plant(s, Number(a), id)) { view.bed = null; save(); } }, gdig: a => { if (dig(s, Number(a))) save(); },
   gpick: a => { const n = pickPlant(s, Number(a)); if (n) { const t = $('room').querySelector(`.bed[data-k="${Number(a)}"]`)?.getBoundingClientRect(); if (t) fx.rise(t.left + 10, t.top + 20, `${n} ${n === 1 ? 'drop' : 'drops'}`); save(); } },
+  tobed: a => { view.tab = 'garden'; view.bed = Number(a); view.moving = null; },
+  jumpto: a => { const h = [...$('room').querySelectorAll<HTMLElement>('section > h3')].filter(x => x.offsetParent)[Number(a)]; if (!h) return; $('jump').dataset.at = a; jumpAt = performance.now() + 900; const short = () => h.getBoundingClientRect().top - 53 - $('jump').offsetHeight - 20; window.scrollTo({ top: short() + scrollY, behavior: calmNow() ? 'auto' : 'smooth' });
+    window.addEventListener('scrollend', () => { if (h.isConnected && Math.abs(short()) < 80) window.scrollBy(0, short()); }, { once: true }); /* numbers above it may have changed height on the way */ },
   tuck: a => { if (tuckPlant(s, Number(a))) save(); },
   pour: id => { if (pourInk(s, id)) save(); }, gpress: () => show(pressDialog()), gpressyes: () => { if (pressGarden(s)) { view.bed = view.moving = null; play(bell); save(); } closeDlg(); },
   genre: id => { if (chooseGenre(s, id)) save(); },
@@ -431,7 +453,15 @@ write.addEventListener('pointerdown', e => { if (e.button) return; onePress(); h
 for (const ev of ['pointerup', 'pointercancel', 'blur'] as const) window.addEventListener(ev, letGo);
 write.addEventListener('contextmenu', e => e.preventDefault());
 write.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onePress(); } });
-document.addEventListener('keydown', e => { if (e.key === ' ' && e.target === document.body && view.tab === 'desk') { e.preventDefault(); onePress(); } });
+document.addEventListener('keydown', e => { if (e.key === ' ' && e.target === document.body && !dlg.open && (view.tab === 'desk' || docked())) { e.preventDefault(); onePress(); } });
+
+// Keys for a computer: numbers for rooms, Q W E R to hire, space to write.
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || busy || dlg.open || (e.target as Element).closest?.('input, textarea, select')) return;
+  const room = /^[1-9]$/.test(e.key) ? $('tabs').querySelectorAll<HTMLElement>('button')[Number(e.key) - 1] : null, row = 'qwer'.indexOf(e.key.toLowerCase());
+  const b = room ?? (row >= 0 && (view.tab === 'desk' || docked()) ? document.querySelector<HTMLElement>(`.hire[data-act="hire:${['quill', 'typesetter', 'scribe', 'binder'][row]}"]`) : null);
+  if (b) { e.preventDefault(); b.click(); }
+});
 
 // ---------- walking between the desk and the street ----------
 let touch0: { x: number; y: number; t: number; end: boolean } | null = null;
@@ -457,7 +487,7 @@ function loop(t: number) {
   const before = last;
   if (!busy) catchUp(); else last = Date.now();
   if (holding && t >= nextAuto) { nextAuto = t + 200; onePress(); }
-  if (!busy && view.tab === 'desk') page.update(s, Math.min(0.1, (last - before) / 1000), s.settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (!busy && view.tab === 'desk' && !$('desk').hidden) page.update(s, Math.min(0.1, (last - before) / 1000), s.settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches);
   scene.frame(t);
   if (!busy && t - drawn > 100) { drawn = t; draw(); }
   if (Date.now() - savedAt > 10000 && !busy) { savedAt = Date.now(); save(); }

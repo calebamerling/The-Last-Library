@@ -122,7 +122,7 @@ export class Scene {
     let t = 0; window.addEventListener('resize', () => { if (innerWidth === this.w && Math.abs(innerHeight - this.h) < 160) return; /* only a phone's address bar */ clearTimeout(t); t = window.setTimeout(() => this.paint(), 150); });
     for (let i = 0; i < 46; i++) this.motes.push({ x: Math.random(), y: Math.random(), z: 0.3 + Math.random(), a: Math.random() * 7, ch: 'whisperhush'[i % 11] });
   }
-  set(room: string, ash: boolean, place = 'street') { this.ash = ash; if (room !== this.room || place !== this.place) { const first = !this.room; this.room = room; this.place = place; this.paint(); if (!first) { this.box.classList.remove('swap'); void this.box.offsetWidth; this.box.classList.add('swap'); } } }
+  set(room: string, ash: boolean, place = 'street') { this.ash = ash; if (room !== this.room || place !== this.place) { const first = !this.room; this.room = room; this.place = place; this.paint(); if (!first) { this.box.classList.remove('roomswap'); void this.box.offsetWidth; this.box.classList.add('roomswap'); } } }
   /** Where the light is, in window pixels. */
   light(x: number, y: number) { const a = x / innerWidth, b = y / innerHeight; if (Math.abs(a - this.at.x) + Math.abs(b - this.at.y) < 0.004) return; this.at = { x: a, y: b }; this.lit.style.setProperty('--lx', `${(a * 100).toFixed(1)}%`); this.lit.style.setProperty('--ly', `${(b * 100).toFixed(1)}%`); }
   private paint() {

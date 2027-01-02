@@ -9,7 +9,7 @@ import { esc } from './morph';
 import type { View } from './views';
 
 const does = (s: GameState, id: string) => GIFT[PLANT[id].gift].rule(shareOfPlant(s, id)), drops = (n: number) => `${n} ${n === 1 ? 'drop' : 'drops'}`;
-const inkName = (id: string) => `${INKS[id] ?? 'Black'} ink`;
+export const inkName = (id: string) => `${INKS[id] ?? 'Black'} ink`;
 const beside = (i: number, n: number) => [i % WIDE ? i - 1 : -1, (i + 1) % WIDE ? i + 1 : -1, i - WIDE, i + WIDE].filter(j => j >= 0 && j < n);
 
 function beds(s: GameState, v: View): string {
