@@ -147,7 +147,7 @@ export interface Rail {
 /** `xp` is what its level comes from, `taste` is a story it has eaten. */
 export interface PetMet { xp: number; taste: string }
 export interface Pets {
-  met: Record<string, PetMet>; eggs: { id: string; warm: number }[]; /** a plant tucked round the egg, and its seconds left */ wrap: { id: string; left: number } | null; out: string;
+  met: Record<string, PetMet>; eggs: Egg[]; out: string;
   lit: number; litAt: number; dry: number; // fires you lit yourself, when the last was, and how many since one left anything
   bites: number; hoard: Num; fires: number; blazes: number;
   bonds: [string, string][]; made: string[]; sun: number; letters: number; // pairs sharing a body, special ones found, the library after a blaze, letters brought
@@ -200,3 +200,6 @@ export type GameEvent =
   | { type: 'genre'; id: string; level: number; stays: boolean } | { type: 'together'; index: number } | { type: 'manager'; id: HelperId; level: number; part: number } | { type: 'grew'; id: string } | { type: 'crossed'; id: string; row: boolean }
   | { type: 'decree'; library: number; authority: number }
   | { type: 'autoburn'; ash: Num; times?: number };
+
+/** `need` is settled when it's found, so one hatching never makes the others slower. `wrap` is a plant tucked round it, and its seconds left. */
+export interface Egg { id: string; warm: number; need?: number; wrap?: { id: string; left: number } | null }

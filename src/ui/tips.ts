@@ -1,6 +1,6 @@
 // What everything does: hover, press and hold, or tap "?" and then anything. Also the "How things work" page.
 import { JOBS } from '../content/people';
-import { affordable, bookTarget, canHire, nextMilestone, price, rates, thickShare, thickness, worth } from '../core/engine';
+import { affordable, bookTarget, canHire, nextMilestone, price, rates, realRates, thickShare, thickness, worth } from '../core/engine';
 import { secondsToBook } from '../core/goals';
 import { fmt, fmtTime, type Num } from '../core/num';
 import { genresOpen, slowest, togetherNow } from '../core/genres';
@@ -28,7 +28,7 @@ export function gauge(s: GameState, at: Stage | null): Gauge {
   const d = s.desk, was = d.candle, wand = d.wander;
   d.candle = at; if (at && wand === at) d.wander = null;
   try {
-    const q = rates(s), r = rulesOf(s), b = d.book, k = thickness(s), lit = !r.manual && (d.candle === 'pages' || d.wander === 'pages'), share = thickShare(r);
+    const q = realRates(s), r = rulesOf(s), b = d.book, k = thickness(s), lit = !r.manual && (d.candle === 'pages' || d.wander === 'pages'), share = thickShare(r);
     const gap = bookTarget(s).minus(b.done).max(0).div(b.need).toNumber(), end = lit ? k + gap * share / (1 - share) : k;
     return { light: at ? q.light[at] : 1, book: secondsToBook(s), rate: at ? q[at] : q.words, press: q.press, ash: worth(s, b, end) };
   } finally { d.candle = was; d.wander = wand; }
@@ -45,7 +45,7 @@ export function candleChange(s: GameState, before: Gauge, st: Stage): string {
 /** With and without, for one row. */
 export function without(s: GameState, st: Stage): Gauge {
   const d = s.desk, a = d.candle, w = d.wander; if (a === st) d.candle = null; if (w === st) d.wander = null;
-  try { return { ...gauge(s, d.candle), rate: rates(s)[st], press: rates(s).press }; } finally { d.candle = a; d.wander = w; }
+  try { return { ...gauge(s, d.candle), rate: realRates(s)[st], press: rates(s).press }; } finally { d.candle = a; d.wander = w; }
 }
 function candleTip(s: GameState, st: Stage): Tip {
   const r = rulesOf(s), on = s.desk.candle === st || s.desk.wander === st, a = without(s, st), b = gauge(s, st), now: [string, string][] = [], fast = `${b.light.toFixed(1).replace('.0', '')} times`;

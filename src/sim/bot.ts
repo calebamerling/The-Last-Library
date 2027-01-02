@@ -272,7 +272,7 @@ export class Bot {
   /** Puts two untried parents side by side, fills the rest with what it hasn't grown, and picks what it doesn't need. */
   garden() {
     const s = this.s, g = s.garden; if (!gardenOpen(s) || globalThis.process?.env.NOGARDEN) return;
-    if (coldEgg(s)) { const i = g.plots.map((p, i) => ({ p, i })).filter(x => x.p?.ready).sort((a, b) => wrapRate(b.p!.id) - wrapRate(a.p!.id) || PLANT[b.p!.id].minutes - PLANT[a.p!.id].minutes)[0]?.i; if (i !== undefined) tuckPlant(s, i); }
+    while (coldEgg(s)) { const i = g.plots.map((p, i) => ({ p, i })).filter(x => x.p?.ready).sort((a, b) => wrapRate(b.p!.id) - wrapRate(a.p!.id) || PLANT[b.p!.id].minutes - PLANT[a.p!.id].minutes)[0]?.i; if (i === undefined || !tuckPlant(s, i)) break; }
     if (pressGarden(s)) this.log('pressed the garden', true);
     const next = PLANTS.find(p => p.of && !g.known[p.id] && p.of.every(o => canGrow(s, o))), pool = plantsKnown(s).sort((a, b) => Number(!!g.raised[a.id]) - Number(!!g.raised[b.id]) || b.tier - a.tier);
     if (next) next.of!.forEach((o, i) => { const was = g.plots.findIndex(p => p?.id === o); if (was === i) return; if (was >= 0) movePlant(s, was, i); else { dig(s, i); plant(s, i, o); } });

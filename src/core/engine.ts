@@ -133,6 +133,19 @@ export function rates(s: GameState): Rates {
   return { letters, words, pages, books, general: g, light, press };
 }
 
+/** Presses a second by whoever has the Writing desk. */
+export const clerkPresses = (s: GameState) => (staffed(s, 'writing') ? 2 * skill(s, 'writing') : 0);
+/** Presses a second by anybody but you. */
+export const pressesForYou = (s: GameState, r = rulesOf(s)) => (r.noPress ? 0 : (r.ghost && isStill(s, r) ? r.ghost : 0) + clerkPresses(s) + inkHands(s));
+/** What really comes in each second, presses made for you included. This is what the screen shows. */
+export function realRates(s: GameState): Rates {
+  const q = rates(s), r = rulesOf(s), n = pressesForYou(s, r); if (!n) return q;
+  const out = { ...q }, at = r.pressPush ? s.desk.candle ?? s.desk.wander : null;
+  const add = (st: Stage, v: Num) => { for (let i = STAGES.indexOf(st); i < 4; i++) { const k = STAGES[i]; if (i > STAGES.indexOf(st)) v = v.div(k === 'words' ? B.lettersPerWord : k === 'pages' ? B.wordsPerPage : 1).times(q.light[k]); out[k] = out[k].plus(v); } };
+  add('letters', q.press.times(n)); if (at) add(at, q[at].times(n * r.pressPush));
+  return out;
+}
+
 // ---------- writing ----------
 /** Put finished work into a stage and let it flow on to the stages above. */
 function pour(s: GameState, stage: Stage, amount: Num, light: Record<Stage, number>) {
@@ -310,7 +323,7 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopA
     if (staffed(s, 'hiring') || mouseSkill(s)) until(s.characters.nextHire - d.clock);
     if (staffed(s, 'lights')) until(s.characters.nextLight - d.clock);
     const litPages = d.candle === 'pages' || d.wander === 'pages';
-    const ghost = r.noPress ? 0 : (r.ghost && isStill(s, r) ? r.ghost : 0) + (staffed(s, 'writing') ? 2 * skill(s, 'writing') : 0) + inkHands(s);
+    const ghost = pressesForYou(s, r);
     const pushStage = ghost && r.pressPush ? d.candle ?? d.wander : null;
     const ghostWork = pushStage ? ghost * r.pressPush : 0; // extra seconds of lit-stage work per second
     let bookRate = q.books;
@@ -331,6 +344,7 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopA
     work(s, q.books.times(dt));
     if (ghost) {
       pour(s, 'letters', q.press.times(ghost * dt), q.light);
+      if (!r.noPress && staffed(s, 'writing')) nourish(s, 'octopus', clerkPresses(s) * dt, emit); // somebody else's hands count just like yours
       if (pushStage) pour(s, pushStage, rateOf(q, pushStage).times(ghostWork * dt), q.light);
     }
     d.clock += dt; d.still += dt; d.spell = d.spell - dt > 1e-9 ? d.spell - dt : 0; s.garden.left = s.garden.left - dt > 1e-9 ? s.garden.left - dt : 0; d.sinceBurst += dt; s.stats.totalTime += dt;

@@ -287,7 +287,7 @@ const acts: Record<string, (a: string, b: string) => void> = {
   tobed: a => { view.tab = 'garden'; view.bed = Number(a); view.moving = null; },
   jumpto: a => { const h = [...$('room').querySelectorAll<HTMLElement>('section > h3')].filter(x => x.offsetParent)[Number(a)]; if (!h) return; $('jump').dataset.at = a; jumpAt = performance.now() + 900; const short = () => h.getBoundingClientRect().top - 53 - $('jump').offsetHeight - 20; window.scrollTo({ top: short() + scrollY, behavior: calmNow() ? 'auto' : 'smooth' });
     window.addEventListener('scrollend', () => { if (h.isConnected && Math.abs(short()) < 80) window.scrollBy(0, short()); }, { once: true }); /* numbers above it may have changed height on the way */ },
-  tuck: a => { if (tuckPlant(s, Number(a))) save(); },
+  tuck: (a, b) => { if (tuckPlant(s, Number(a), b || undefined)) save(); },
   pour: id => { if (pourInk(s, id)) save(); }, gpress: () => show(pressDialog()), gpressyes: () => { if (pressGarden(s)) { view.bed = view.moving = null; play(bell); save(); } closeDlg(); },
   genre: id => { if (chooseGenre(s, id)) save(); },
   word: id => { if (toggleWord(s, id)) save(); }, swapwords: () => { if (swapTitle(s)) save(); },

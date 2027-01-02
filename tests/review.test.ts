@@ -46,7 +46,7 @@ describe('anything, in any order', () => {
       if (![s.shelves.ash, s.shelves.totalAsh, d.ash, d.letters, d.words, d.pages, d.book.done, s.characters.memories].every(fine)) throw new Error(`${trail}: bad number`);
       if (![d.clock, s.town.light, s.stats.totalTime, d.books, s.rail.nextAt].every(n => Number.isFinite(n) && n >= 0)) throw new Error(`${trail}: bad clock`);
       if (d.kept > d.books || d.side > d.books) throw new Error(`${trail}: more kept than there are`); if (d.second && !fine(d.second.done)) throw new Error(`${trail}: second desk`);
-      if (s.pets.eggs.length > 2 || s.pets.eggs.some(e => s.pets.met[e.id]) || !fine(s.pets.hoard) || new Set(s.pets.bonds.flat()).size !== s.pets.bonds.length * 2 || (s.pets.out && !s.pets.met[s.pets.out])) throw new Error(`${trail}: creatures`);
+      if (s.pets.eggs.length > 4 || s.pets.eggs.some(e => s.pets.met[e.id]) || !fine(s.pets.hoard) || new Set(s.pets.bonds.flat()).size !== s.pets.bonds.length * 2 || (s.pets.out && !s.pets.met[s.pets.out])) throw new Error(`${trail}: creatures`);
       if (new Set(s.town.plots.filter(Boolean)).size !== s.town.plots.filter(Boolean).length || s.town.plots.length !== 8) throw new Error(`${trail}: street`); if (s.rail.runaways.length > 5 || new Set(s.rail.runaways).size !== s.rail.runaways.length) throw new Error(`${trail}: runaways`);
       if (new Set(s.rail.powers).size !== s.rail.powers.length) throw new Error(`${trail}: same power twice`); if (Object.values(s.shelves.owned).reduce((n, o) => n + o.edition, 0) < ed) throw new Error(`${trail}: lost editions`); if (Object.values(s.shelves.owned).some(o => o.edition > 5)) throw new Error(`${trail}: too many editions`);
     }

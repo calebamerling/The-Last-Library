@@ -64,6 +64,8 @@ export function deserialize(text: string): GameState {
     raw = up(raw);
   }
   const s = merge(newGame(), raw) as GameState;
+  const shared = (raw.pets as { wrap?: { id: string; left: number } } | undefined)?.wrap, lone = s.pets.eggs.find(e => e.id !== 'phoenix'); // from when there was room for one egg
+  if (shared && lone) lone.wrap = shared; delete (s.pets as { wrap?: unknown }).wrap;
   for (const m of Object.values(s.pets.met)) grownBefore(m);
   if (!raw.genres) readBefore(s);
   fitSlots(s);

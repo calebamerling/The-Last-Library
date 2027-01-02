@@ -4,7 +4,8 @@ import { ENDING, ENDINGS } from '../content/endings';
 import { PAIR, PAIRS, pairKey } from '../content/pairs';
 import { STORIES } from '../content/stories';
 import { BRANCHES, TREE } from '../content/tree';
-import { OIL_MAX, affordable, canClose, canHire, canHireKind, canMoveCandle, helperShown, nextMilestone, price, rates, recruitNeed, thickness, worth } from '../core/engine';
+import { OIL_MAX, affordable, canClose, canHire, canHireKind, canMoveCandle, helperShown, nextMilestone, pressesForYou, price, realRates, recruitNeed, thickness, worth } from '../core/engine';
+import { PERSON } from '../content/people';
 import { nextUp, nudge, secondsToBook, SIZES } from '../core/goals';
 import { fmt, fmtTime } from '../core/num';
 import { MAX_EDITION, bindShare, rulesOf, specialOf, strengthIn, storyStrength } from '../core/rules';
@@ -35,7 +36,7 @@ const bar = (p: number, cls = '') => `<span class="bar ${cls}"><i style="width:$
 
 // ---------- desk ----------
 export function rows(s: GameState, v: View): string {
-  const q = rates(s), d = s.desk, r = rulesOf(s), R = s.stats.reveal;
+  const q = realRates(s), d = s.desk, r = rulesOf(s), R = s.stats.reveal, n0 = pressesForYou(s, r), writer = r.noStaff ? undefined : s.characters.jobs.writing;
   const count: Record<Stage, string> = { letters: fmt(d.letters), words: fmt(d.words), pages: fmt(d.pages), books: fmt(d.books) };
   const rate: Record<Stage, string> = { letters: `${fmt(q.letters, 1)}/s`, words: `${fmt(q.words, 1)}/s`, pages: `${fmt(q.pages, 2)}/s`, books: r.manual ? 'the next closes when you say' : `next in ${fmtTime(secondsToBook(s))}` };
   return STAGES.map(st => {
@@ -51,7 +52,7 @@ export function rows(s: GameState, v: View): string {
           ${bar((have % 10) / 10, 'ten')}</button>`;
     const fixed = r.fixed && d.placed;
     const sock = !R.candle ? '' : `<button class="sock ${lit ? 'on' : ''} ${wand ? 'on wander' : ''} ${glow ? 'glow' : ''}" data-act="candle:${st}" ${!canMoveCandle(s) && !canMoveCandle(s, 'wander') ? 'aria-disabled="true"' : ''} aria-pressed="${lit || wand}" aria-label="${lit ? (fixed ? 'Candle stays on' : 'Snuff the candle on') : 'Move the candle to'} ${STAGE_NAME[st]}">${ICON.candle}</button>`;
-    return `<div class="row ${lit || wand ? 'lit' : ''} ${glow ? 'glow' : ''} ${!d.candle && !d.wander && r.dark ? 'inkdark' : ''}" data-k="${st}">${sock}<div class="what"><b>${STAGE_ART[st]}${STAGE_NAME[st]}</b><span class="num">${count[st]}</span><small>${rate[st]}${lit || wand ? litLine(s, st) : ''}</small></div>${hire}</div>${have && !canHire(s, id) && ms - have === 1 ? '' : ''}`;
+    return `<div class="row ${lit || wand ? 'lit' : ''} ${glow ? 'glow' : ''} ${!d.candle && !d.wander && r.dark ? 'inkdark' : ''}" data-k="${st}">${sock}<div class="what"><b>${STAGE_ART[st]}${STAGE_NAME[st]}</b><span class="num">${count[st]}</span><small>${rate[st]}${st === 'letters' && n0 && !r.blind ? `<em class="by">${fmt(q.press.times(n0), 1)} from ${writer ? `${esc(PERSON[writer].name.split(' ')[0])}’s` : 'the'} ${fmt(n0, 1)} presses a second</em>` : ''}${lit || wand ? litLine(s, st) : ''}</small></div>${hire}</div>${have && !canHire(s, id) && ms - have === 1 ? '' : ''}`;
   }).join('');
 }
 export function bulkBar(s: GameState, v: View): string {

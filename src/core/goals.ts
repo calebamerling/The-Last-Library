@@ -1,9 +1,9 @@
 import { PET, PETS } from '../content/pets';
-import { EMBERS, TOP, levelPart, petLevel, petMet, petsMet, petsOpen, warmFor } from './pets';
+import { EMBERS, TOP, levelPart, petLevel, petMet, petsMet, petsOpen, eggNeed, nest } from './pets';
 import { ENDING } from '../content/endings';
 import { PAIRS } from '../content/pairs';
 import { BRANCHES, TREE } from '../content/tree';
-import { bookFill, openEndings, tierOpen, bookTarget, canHireKind, helperShown, nextMilestone, price, rates, canClose, thickShare, thickness, written } from './engine';
+import { bookFill, openEndings, tierOpen, bookTarget, canHireKind, helperShown, nextMilestone, price, realRates, canClose, thickShare, thickness, written } from './engine';
 import { fmt } from './num';
 import { GENRE, GENRES, TOGETHER } from '../content/genres';
 import { PLANTS } from '../content/garden';
@@ -36,7 +36,7 @@ export const SIZES: { id: Size; title: string }[] = [
 export interface Goal { id: string; size: Size; title: string; detail: string; progress: number; tab: string }
 const clamp = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
 /** With the candle on Pages, most of the work goes into making the book longer, so the end moves away as it's written. */
-export const secondsToBook = (s: GameState) => bookTarget(s).minus(s.desk.book.done).max(0).div(rates(s).books.times(!rulesOf(s).manual && (s.desk.candle === 'pages' || s.desk.wander === 'pages') ? 1 - thickShare(rulesOf(s)) : 1).max(1e-12)).toNumber();
+export const secondsToBook = (s: GameState) => bookTarget(s).minus(s.desk.book.done).max(0).div(realRates(s).books.times(!rulesOf(s).manual && (s.desk.candle === 'pages' || s.desk.wander === 'pages') ? 1 - thickShare(rulesOf(s)) : 1).max(1e-12)).toNumber();
 
 export function goals(s: GameState): Goal[] {
   const out: Goal[] = [], d = s.desk, sh = s.shelves, r = rulesOf(s);
@@ -114,8 +114,8 @@ export function goals(s: GameState): Goal[] {
 /** An egg to warm, somebody to raise, or somebody still to meet. */
 function petGoals(s: GameState, add: Add) {
   if (!petsOpen(s)) return;
-  const t = s.pets, e = t.eggs.find(x => PET[x.id]), id = t.out, m = petMet(s, id), n = petsMet(s).length;
-  if (e) { const need = e.id === 'phoenix' ? EMBERS : warmFor(s); add(need - e.warm > 7200 ? 'week' : 'today', `egg-${e.id}`, 'Hatch the egg', e.id === 'phoenix' ? `${e.warm} of ${EMBERS} fires` : s.pets.wrap ? 'It’s tucked up, and warming fast' : gardenOpen(s) ? 'Fires and grown plants hurry it along' : 'Every fire you light hurries it along', e.warm / need, 'pets'); }
+  const t = s.pets, e = nest(s).sort((a, b) => eggNeed(s, a) - a.warm - eggNeed(s, b) + b.warm)[0] ?? t.eggs.find(x => PET[x.id]), id = t.out, m = petMet(s, id), n = petsMet(s).length;
+  if (e) { const need = e.id === 'phoenix' ? EMBERS : eggNeed(s, e); add(need - e.warm > 7200 ? 'week' : 'today', `egg-${e.id}`, nest(s).length > 1 ? 'Hatch the next egg' : 'Hatch the egg', e.id === 'phoenix' ? `${e.warm} of ${EMBERS} fires` : e.wrap ? 'It’s tucked up, and warming fast' : gardenOpen(s) ? 'Fires and grown plants hurry it along' : 'Every fire you light hurries it along', e.warm / need, 'pets'); }
   if (m) { const l = petLevel(s, id), to = [10, 20, 30, 40, TOP].find(n => n > l); if (to) add(to > 20 ? 'week' : 'today', `grow-${id}-${to}`, `Raise the ${PET[id].title.toLowerCase()} to level ${to}`, `Level ${l}. It grows from: ${PET[id].food[0].toLowerCase()}${PET[id].food.split('.')[0].slice(1)}`, levelPart(s, id, to), 'pets'); }
   if (n < PETS.length) add('long', 'creatures', 'Meet every ash creature', `${n} of ${PETS.length}`, n / PETS.length, 'pets');
 }

@@ -8,7 +8,7 @@ import { N, ZERO, type Num } from './num';
 import { has, fireproofed } from './powers';
 import { rulesOf, specialOf, touch } from './rules';
 import { deliver } from './town';
-import type { GameState, Piece } from './types';
+import type { Egg, GameState, Piece } from './types';
 
 export const PET_FIRES = 3, EMBERS = 3;                // fires before they appear, and fires to hatch the phoenix
 const HOUR = 3600;
@@ -121,9 +121,13 @@ const CALL: Record<PetId, (s: GameState, n: number) => number> = {
   phoenix: (s, n) => (petsMet(s).filter(p => p.id !== 'phoenix').length >= 4 && s.shelves.slots.every(x => !x) ? n / 5 : 0),
 };
 export const calls = (s: GameState, id: PetId) => { const n = written(s); return n < 3 ? Math.min(0.5, CALL[id](s, n)) : Math.min(1, CALL[id](s, n)); };
-/** There's only room for one egg by the candle. The phoenix's stays in the ashes, so it's never in the way. */
-export const nestFull = (s: GameState) => s.pets.eggs.some(e => e.id !== 'phoenix');
-export const warmFor = (s: GameState) => WARM[Math.min(WARM.length - 1, petsMet(s).filter(p => p.id !== 'phoenix').length)];
+/** There's room for three eggs by the candle, all warming at once. The phoenix's stays in the ashes, so it's never in the way. */
+export const NEST = 3;
+export const nest = (s: GameState) => s.pets.eggs.filter(e => e.id !== 'phoenix' && PET[e.id]);
+export const nestFull = (s: GameState) => nest(s).length >= NEST;
+/** What the next egg would take: each one you find is slower than the last, hatched or not. */
+export const warmFor = (s: GameState, before = nest(s).length) => WARM[Math.min(WARM.length - 1, petsMet(s).filter(p => p.id !== 'phoenix').length + before)];
+export const eggNeed = (s: GameState, e: Egg) => e.need ?? warmFor(s, nest(s).indexOf(e));
 const missing = (s: GameState) => PETS.filter(p => !petMet(s, p.id) && !petEgg(s, p.id));
 export const NEAR = 0.75;
 /** The creature the fire is leaning towards: one you haven't got, and nearly or completely earned. */
@@ -151,11 +155,10 @@ export function petsAtFire(s: GameState, ash: Num, auto: boolean, emit: Emit): P
     const first = !petsOpen(s) && s.shelves.burns >= PET_FIRES;
     nourish(s, 'phoenix', Math.min(1, written(s) / 5), emit); nourish(s, 'snail', (Math.min(24 * HOUR, s.desk.clock) / HOUR) ** 1.3, emit);
     for (const e of [...t.eggs]) if (e.id === 'phoenix' && ++e.warm >= EMBERS) hatch(s, e.id, emit);
-    const e = t.eggs.find(x => x.id !== 'phoenix');
-    if (e) { const need = warmFor(s), was = e.warm; e.warm = Math.max(was, Math.min(need - 1, was + need * FIRE_WARMTH * Math.min(1, written(s) / 5))); warmed = e.warm - was; } // it waits for the next library to come out
+    for (const e of nest(s)) { const need = e.need = eggNeed(s, e), was = e.warm; e.warm = Math.max(was, Math.min(need - 1, was + need * FIRE_WARMTH * Math.min(1, written(s) / 5))); warmed = Math.max(warmed, e.warm - was); } // it waits for the next library to come out
     if ((petsOpen(s) || first) && !nestFull(s)) {
       found = missing(s).find(p => calls(s, p.id) >= 1)?.id ?? (first ? (['mouse', 'crab', 'moth'] as const)[roll(s, 503, 3)] : byLuck(s));
-      if (found) { t.eggs.push({ id: found, warm: 0 }); t.dry = 0; emit({ type: 'egg', id: found }); } else if (missing(s).length) t.dry++;
+      if (found) { t.eggs.push(found === 'phoenix' ? { id: found, warm: 0 } : { id: found, warm: 0, need: warmFor(s) }); t.dry = 0; emit({ type: 'egg', id: found }); } else if (missing(s).length) t.dry++;
     }
     if (first) { s.stats.reveal.pets = true; emit({ type: 'reveal', id: 'pets' }); }
     t.litAt = s.stats.totalTime;
@@ -197,17 +200,19 @@ export function feedBook(s: GameState, emit: Emit): boolean {
   s.desk.ash = s.desk.ash.minus(b.worth).max(0); s.desk.last = null; nourish(s, 'worm', b.size, emit); freshRush(s); return true;
 }
 function hatch(s: GameState, id: string, emit: Emit) {
-  const t = s.pets; t.eggs = t.eggs.filter(e => e.id !== id); if (id !== 'phoenix') t.wrap = null;
+  const t = s.pets; t.eggs = t.eggs.filter(e => e.id !== id);
   if (!PET[id] || t.met[id]) return;
   t.met[id] = { xp: 0, taste: '' }; if (!petMet(s, t.out)) t.out = id;
   touch(s); emit({ type: 'hatch', id });
 }
 /** Time keeps the egg warm and raises whoever's on the desk. */
 export function petTime(s: GameState, dt: number, emit: Emit) {
-  const t = s.pets; for (const x of onDesk(s)) gain(s, x, HOURLY * dt / HOUR, emit);
-  const e = t.eggs.find(x => x.id !== 'phoenix'), w = t.wrap; if (!e) return;
-  e.warm += dt; if (w) { e.warm += Math.min(dt, w.left) * (wrapRate(w.id) - 1); if ((w.left -= dt) <= 1e-9) t.wrap = null; }
-  if (e.warm >= warmFor(s)) hatch(s, e.id, emit);
+  for (const x of onDesk(s)) gain(s, x, HOURLY * dt / HOUR, emit);
+  const l = nest(s); for (const e of l) e.need = eggNeed(s, e);
+  for (const e of l) {
+    const w = e.wrap; e.warm += dt; if (w) { e.warm += Math.min(dt, w.left) * (wrapRate(w.id) - 1); if ((w.left -= dt) <= 1e-9) e.wrap = null; }
+    if (e.warm >= e.need!) hatch(s, e.id, emit);
+  }
 }
 export const canSwap = (s: GameState) => s.phase === 'shelving' || !petMet(s, s.pets.out);
 export function bringOut(s: GameState, id: string): boolean {
