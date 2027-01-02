@@ -4,9 +4,10 @@ import { AUTHOR_TREE, CLAUSE } from '../content/author';
 import { ENDING } from '../content/endings';
 import { MEMORY_BRANCHES, MEMORY_TREE, WING_BRANCHES, WING_TREE, type LaterNode } from '../content/latertrees';
 import { JOBS, PEOPLE, PERSON } from '../content/people';
+import { MANAGERS } from '../content/managers';
 import { SETS } from '../content/sets';
 import { fmt, fmtTime, type Num } from '../core/num';
-import { feelingsAt, jobOpen, levelCost, offers, sceneNeed, skill } from '../core/people';
+import { feelingsAt, jobOpen, lessons, levelCost, offers, sceneNeed, skill } from '../core/people';
 import { authorCost, authorityFor, canBuyLater, clauseRoom, clausesOpen, cursesOpen, decreePoints, decreeProblem, decreeTarget, deepCost, deepOpen, forgetReady, forgetSigns, hasLater, lastReady, lastSigns, lecterns, memoryGain, unwriteReady, unwriteSigns, whisperGain, type Sign } from '../core/resets';
 import { STAGES, type GameState } from '../core/types';
 import { cover, portrait } from './art';
@@ -48,8 +49,8 @@ export function charactersTab(s: GameState, v: View): string {
     const id = c.jobs[j.id], open = jobOpen(s, j.id), p = id && PERSON[id];
     if (!open) return `<div class="desk shut" data-k="${j.id}"><h4>${j.title}</h4><p>This desk is still under a dust sheet. Look in the Staffroom branch.</p></div>`;
     const set = j.id === 'fire' && p ? `<div class="setter"><button class="chip act" data-act="fireat:-1" aria-label="One book fewer">−</button><span>${c.fireAt ? `Burn at ${c.fireAt} books` : 'Hold the match'}</span><button class="chip act" data-act="fireat:1" aria-label="One book more">+</button></div>${c.jobs.shelves ? '' : '<p class="warn">Waiting for somebody in Shelves.</p>'}`
-      : j.id === 'lights' && p ? `<div class="setter">${STAGES.map(t => `<button class="chip act" data-act="plan:${t}" aria-pressed="${c.plan.includes(t)}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>` : '';
-    return `<div class="desk ${p ? '' : 'free'}" data-k="${j.id}"><h4>${j.title}</h4><p>${j.does}</p>
+      : j.id === 'lights' && p ? `<div class="setter">${STAGES.map(t => `<button class="chip act" data-act="plan:${t}" aria-pressed="${c.plan.includes(t)}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>` : j.id === 'hiring' && p ? overseerLine(s) : '';
+    return `<div class="desk ${p ? '' : 'free'}" data-k="${j.id}"><h4>${j.sign ?? j.title}</h4><p>${j.does}</p>
       ${p ? `<p class="sits">${portrait(p.id)}<b>${esc(p.name)}</b> ${times(skill(s, j.id))}</p>${feelingsAt(s, j.id).map(f => `<p class="${f.factor > 1 ? 'like' : 'warn'}">${esc(f.text)}</p>`).join('')}${set}<button class="link" data-act="seat:${j.id}:">Send ${esc(p.name)} home</button>` : ''}
       ${who && id !== who ? `<button class="chip act hot" data-act="seat:${j.id}:${who}">${p ? 'Swap in' : 'Sit'} ${esc(PERSON[who].name)}${p ? '' : ' here'}</button>` : !p ? '<p class="sub">Empty. Choose somebody below.</p>' : ''}</div>`;
   }).join('');
@@ -65,6 +66,10 @@ export function charactersTab(s: GameState, v: View): string {
   ${tree(s, 'Memories', c.memories, 'memories', 'What’s left when the library forgets. Spend them here, or on teaching people.', MEMORY_BRANCHES, MEMORY_TREE)}
   ${forgetOmen(s)}
   ${s.author.ended || (c.forgets < 2 && !s.wing.unwrites) ? '' : omen(unwriteReady(s) ? 'A door has appeared' : s.wing.unwrites ? 'Unwrite again' : 'There is a door that wasn’t here before', s.rail.trips ? 'It opens when all three of these are true.' : 'It opens when any three of these are true.', unwriteSigns(s), unwriteReady(s) ? `<button class="big wake" data-act="unwriteask">Unwrite, for ${whisperGain(s)} whispers</button>` : '')}`;
+}
+function overseerLine(s: GameState): string {
+  const alone = MANAGERS.filter(m => !s.staff[m.id].met && s.stats.reveal[m.id]).map(m => m.runs), resting = MANAGERS.filter(m => s.staff[m.id].met && !s.staff[m.id].on).map(m => m.runs), has = MANAGERS.some(m => s.staff[m.id].met), and = (l: string[]) => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  return `${has ? `<p class="like">Managers learn ${lessons(s).toFixed(1)}× as fast.</p>` : ''}${alone.length ? `<p>Hiring ${and(alone)} in person.</p>` : ''}${resting.length ? `<p>Leaving ${and(resting)} alone, because you told their manager${resting.length > 1 ? 's' : ''} to stop.</p>` : ''}`;
 }
 export function forgetDialog(s: GameState, pick: string | null): string {
   const o = offers(s);

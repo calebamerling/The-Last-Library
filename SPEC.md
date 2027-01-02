@@ -396,3 +396,4 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 - From 1200 px wide: the desk has a third column with the garden (beds and inks you can pour) and the pet and egg. In every room but the town, the desk comes along on the left as long as something is being written, with the next goals under it. Long rooms have a bar that jumps to each part. The town shows its panel and the goals side by side.
 - Keys: Space writes, Q W E R hire, 1 to 9 change rooms.
 - The rows show what really comes in, presses made for you included. Presses by whoever has the Writing desk feed the octopus just like yours.
+- The old Hiring job is the Overseer (same job id, so saves carry over): managers keep hiring while you're away and learn up to 3× as fast, and everyone works a little quicker. It hires in person for rows without a manager, and leaves rows alone whose manager was told to stop.

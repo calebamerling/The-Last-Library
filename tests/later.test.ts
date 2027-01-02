@@ -7,7 +7,7 @@ import { LAST_PAGE } from '../src/content/lastpage';
 import { SETS } from '../src/content/sets';
 import { advance, awayWork, goAway, hire, press } from '../src/core/engine';
 import { N } from '../src/core/num';
-import { assign, skill } from '../src/core/people';
+import { assign, lessons, skill } from '../src/core/people';
 import { buyDeep, buyLater, decreeProblem, endStory, forget, forgetReady, forgetSigns, lastReady, toggleClause, toggleCurse, unwrite, unwriteReady } from '../src/core/resets';
 import { rulesOf, touch } from '../src/core/rules';
 import { deserialize, serialize } from '../src/core/save';
@@ -107,5 +107,20 @@ describe('content', () => {
   it('has what was promised, and it all connects', () => {
     expect(PEOPLE).toHaveLength(10); expect(CURSES).toHaveLength(10); expect(SETS).toHaveLength(8); expect(CLAUSES).toHaveLength(30); expect(JOBS).toHaveLength(5);
     const ids = ENDINGS.map(e => e.id); expect(PEOPLE.every(p => ids.includes(p.from))).toBe(true); expect(SETS.every(x => x.of.every(i => ids.includes(i)))).toBe(true); expect(LAST_PAGE.length).toBeGreaterThan(300);
+  });
+});
+
+describe('the Overseer', () => {
+  const staff = (jobs: Record<string, string>) => { const s = ready(); forget(s, 'wick'); for (const n of ['m1', 'm2', 'm3']) s.characters.tree[n] = true; for (const [j, id] of Object.entries(jobs)) { s.characters.met[id] ??= { level: 1, work: 0, scene: 0, tenure: 0 }; expect(assign(s, id, j as never)).toBe(true); } return s; };
+  const office = (jobs: Record<string, string>) => { const s = staff(jobs); s.shelves.burns = 9; for (const h of ['quill', 'typesetter'] as const) { s.staff[h].met = s.staff[h].on = true; s.staff[h].hires = 5000; } begin(s); s.desk.words = N(1e6); return s; };
+  it('keeps managers hiring while you’re away, covers empty rows, and leaves a stopped manager alone', () => {
+    const s = office({ hiring: 'pip' }); s.staff.typesetter.on = false; const was = { ...s.desk.hired }; advance(s, 600);
+    expect(s.desk.hired.quill).toBeGreaterThan(was.quill); expect(s.desk.hired.typesetter).toBe(was.typesetter); expect(s.desk.hired.scribe).toBeGreaterThan(was.scribe);
+    const none = office({}), before = none.desk.hired.quill; advance(none, 600); expect(none.desk.hired.quill).toBe(before);
+  });
+  it('teaches managers faster, up to three times, but nobody gets noticed sooner', () => {
+    const a = office({ hiring: 'pip' }), b = office({}), from = a.staff.quill.hires, empty = a.staff.binder.hires; hire(a, 'quill', 10); hire(b, 'quill', 10); expect(b.staff.quill.hires - from).toBe(10);
+    expect((a.staff.quill.hires - from) / 10).toBeCloseTo(lessons(a), 6); expect(lessons(a)).toBeGreaterThan(1); a.characters.met.pip.level = 200; expect(lessons(a)).toBe(3);
+    a.desk.words = N(1e12); a.stats.reveal.binder = true; if (hire(a, 'binder', 1)) expect(a.staff.binder.hires).toBe(empty + 1);
   });
 });

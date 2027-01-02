@@ -1,8 +1,8 @@
 export type Job = 'writing' | 'hiring' | 'lights' | 'fire' | 'shelves';
 /** Order matters: people react to whoever has the desk next to theirs. */
-export const JOBS: { id: Job; title: string; does: string; bonus: string }[] = [
+export const JOBS: { id: Job; title: string; /** the name on the desk, if it isn't the same */ sign?: string; does: string; bonus: string }[] = [
   { id: 'writing', title: 'Writing', does: 'Presses the button for you.', bonus: 'Presses' },
-  { id: 'hiring', title: 'Hiring', does: 'Hires helpers as soon as there are words for them.', bonus: 'Speed' },
+  { id: 'hiring', title: 'Overseeing', sign: 'Overseer', does: 'Runs your managers. They keep hiring while you’re away, learn faster, and everyone works a little quicker. Does the hiring in person for any row with no manager yet.', bonus: 'Speed' },
   { id: 'lights', title: 'Lights', does: 'Carries the candle around the stages you choose.', bonus: 'Brightness' },
   { id: 'fire', title: 'Fire', does: 'Burns the library at a size you set. Needs somebody in Shelves.', bonus: 'Ash' },
   { id: 'shelves', title: 'Shelves', does: 'Puts your shelf back after a fire and opens the next library.', bonus: 'Survivors' },

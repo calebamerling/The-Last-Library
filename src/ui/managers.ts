@@ -1,6 +1,8 @@
 // The managers: a small row of portraits under the desk, and a card for each.
 import { MANAGER, MANAGERS, PARTS, PERKS } from '../content/managers';
 import { managerFill, managerGain, managerLevel, managersOpen, met, partsOf, unread } from '../core/managers';
+import { PERSON } from '../content/people';
+import { lessons, staffed } from '../core/people';
 import type { GameState, HelperId } from '../core/types';
 import { esc } from './morph';
 const FACE: Record<HelperId, string> = {
@@ -20,10 +22,10 @@ export function managerStrip(s: GameState): string {
 export function managerCard(s: GameState, id: HelperId): string {
   const m = MANAGER[id], x = s.staff[id];
   if (!x.met) return `<div class="mcard"><header>${managerFace(id, false)}<div><h2>Nobody runs the ${m.runs} yet</h2><p class="sub">Hire ${Math.ceil(m.need - x.hires)} more, in this library or any other, and somebody’s going to notice.</p></div></header><span class="bar"><i style="width:${Math.min(100, (x.hires / m.need) * 100).toFixed(0)}%"></i></span><p>A manager does the hiring for you, and makes the ${m.runs} faster. They get better at both.</p><div class="acts"><button class="big" data-act="cancel">Close</button></div></div>`;
-  const l = managerLevel(s, id), parts = partsOf(s, id);
+  const boss = staffed(s, 'hiring') ? PERSON[s.characters.jobs.hiring!] : undefined, l = managerLevel(s, id), parts = partsOf(s, id);
   return `<div class="mcard"><header>${managerFace(id)}<div><h2>${esc(m.name)}</h2><p class="sub">Runs the ${m.runs}. Level ${l}. “${esc(m.motto)}”</p></div></header><span class="bar"><i style="width:${(managerFill(s, id) * 100).toFixed(0)}%"></i></span>
   <p><b>${m.runs[0].toUpperCase()}${m.runs.slice(1)} work ${Math.round(managerGain(l) * 100)}% faster.</b> Every one that’s hired, by either of you, teaches ${esc(m.name.split(' ')[0] === 'Brother' ? 'Brother Recto' : m.name.split(' ')[0])} a little more.</p>
-  <button class="switch" role="switch" aria-checked="${x.on}" data-act="managing:${id}"><span></span>${x.on ? `Hiring ${m.runs}` : 'Not hiring'}</button>
+  <button class="switch" role="switch" aria-checked="${x.on}" data-act="managing:${id}"><span></span>${x.on ? `Hiring ${m.runs}` : 'Not hiring'}</button>${s.characters.forgets ? `<p class="sub">${boss ? `${esc(boss.name)} is overseeing, so they learn ${lessons(s).toFixed(1)}× as fast${x.on ? ' and keep hiring while you’re away' : ''}.` : 'They only hire while you’re here. Put somebody at the Overseer’s desk, in Characters, and they’ll carry on without you.'}</p>` : ''}
   <ul class="mperks">${PERKS.map(p => `<li class="${l >= p.level ? 'got' : ''}"><em>${p.level}</em>${esc(p.text(m.runs))}</li>`).join('')}</ul>
   <div class="mtale">${m.tale.slice(0, parts).map(([t, b], i) => `<details ${i === parts - 1 ? 'open' : ''}><summary>${esc(t)}</summary><p>${esc(b)}</p></details>`).join('')}${parts < PARTS.length ? `<p class="sub">There’s more to this, at level ${PARTS[parts]}.</p>` : ''}</div>
   <div class="acts"><button class="big" data-act="cancel">Back to work</button></div></div>`;

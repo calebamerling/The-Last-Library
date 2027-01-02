@@ -84,10 +84,10 @@ export function work(s: GameState, dt: number, emit: Emit) {
   }
 }
 /** The best next helper for what it costs, looking at words and at books. */
-export function bestHire(s: GameState): HelperId | null {
+export function bestHire(s: GameState, rows = HELPER_IDS): HelperId | null {
   const q = rates(s), d = s.desk, r = rulesOf(s);
   let best: HelperId | null = null, top = 0;
-  for (const id of HELPER_IDS) {
+  for (const id of rows) {
     if (!canHire(s, id) || !r.who[id]) continue;
     const p = price(s, id);
     if (r.hoard && p.times(6).gt(d.words)) continue;
@@ -98,12 +98,17 @@ export function bestHire(s: GameState): HelperId | null {
   }
   return best;
 }
+/** The Overseer keeps the managers at it, here or away, and covers the rows that haven't got one. A manager told to stop stays stopped. */
+export const overseen = (s: GameState) => HELPER_IDS.filter(id => !s.staff[id].met || s.staff[id].on);
+/** How many times faster managers learn with somebody at the Overseer's desk. */
+export const LESSON_MOST = 3;
+export const lessons = (s: GameState) => (staffed(s, 'hiring') ? Math.min(LESSON_MOST, 1 + 0.2 * skill(s, 'hiring')) : 1);
 export function clerkHires(s: GameState, emit: Emit) {
-  const c = s.characters, d = s.desk;
-  const able = staffed(s, 'hiring') ? skill(s, 'hiring') : mouseSkill(s);
+  const c = s.characters, d = s.desk, boss = staffed(s, 'hiring'), rows = boss ? overseen(s) : HELPER_IDS;
+  const able = boss ? skill(s, 'hiring') : mouseSkill(s);
   if (!able || d.clock < c.nextHire) return;
   c.nextHire = d.clock + Math.max(8 / able, d.clock * 0.01);
-  for (let i = 0; i < 12; i++) { const id = bestHire(s); if (!id) return; const n = affordable(s, id); hire(s, id, n >= 20 ? Math.floor(n / 2) : 1, emit); }
+  for (let i = 0; i < 12; i++) { const id = bestHire(s, rows); if (!id) return; const n = affordable(s, id); hire(s, id, n >= 20 ? Math.floor(n / 2) : 1, emit); }
 }
 /** They won't burn a library younger than this: everyone needs time to find their hat. */
 const AUTO_MINIMUM = 120;

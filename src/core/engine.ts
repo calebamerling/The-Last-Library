@@ -1,5 +1,5 @@
 import { ENDING, ENDINGS } from '../content/endings';
-import { autoBurn, clerkHires, skill, staffed, work as peopleWork } from './people';
+import { autoBurn, clerkHires, lessons, skill, staffed, work as peopleWork } from './people';
 import { readersTick } from './readers';
 import { deliver, townLevels, townTick } from './town';
 import { bookLetsOut, deskTwoPace, has, helpfulBooks, powersTick, slowPay } from './powers';
@@ -427,7 +427,7 @@ export function hire(s: GameState, id: HelperId, count = 1, emit: Emit = quiet):
   if (!canHire(s, id, count)) return false;
   const d = s.desk;
   d.words = d.words.minus(price(s, id, count)).max(0);
-  d.helpers[id] += count * (third(s, 'wildfire') && inRush(s) ? 2 : 1); d.hired[id] += count; nourish(s, 'mouse', count, emit); practise(s, id, count, emit);
+  d.helpers[id] += count * (third(s, 'wildfire') && inRush(s) ? 2 : 1); d.hired[id] += count; nourish(s, 'mouse', count, emit); practise(s, id, s.staff[id].met ? count * lessons(s) : count, emit);
   d.kinds = HELPER_IDS.filter(h => d.helpers[h] > 0).length;
   reveal(s, emit);
   return true;
