@@ -88,6 +88,13 @@ export function pickPlant(s: GameState, i: number): number {
   const { ink, tier } = PLANT[p.id], n = DROPS[tier];
   s.garden.ink[ink] = (s.garden.ink[ink] ?? 0) + n; p.ready = false; p.grown = 0; p.picked = true; touch(s); return n;
 }
+/** The egg by the candle, if there's one with nothing round it. */
+export const coldEgg = (s: GameState) => !s.pets.wrap && s.pets.eggs.some(e => e.id !== 'phoenix');
+/** A plant keeps an egg warm for as long as it took to grow. Like picking, it leaves the roots. */
+export function tuckPlant(s: GameState, i: number): boolean {
+  const p = at(s, i) < 0 ? null : s.garden.plots[i]; if (!p?.ready || !PLANT[p.id] || !coldEgg(s)) return false;
+  s.pets.wrap = { id: p.id, left: PLANT[p.id].minutes * 60 }; p.ready = false; p.grown = 0; p.picked = true; touch(s); return true;
+}
 export const pickable = (s: GameState) => s.garden.plots.flatMap((p, i) => (p?.ready && PLANT[p.id] ? [i] : []));
 
 // ---------- ink ----------

@@ -9,6 +9,9 @@ import type { GameState } from '../core/types';
 import { cover } from './art';
 import { esc } from './morph';
 import { fused } from './fusionart';
+import { PLANT, wrapRate } from '../content/garden';
+import { gardenOpen, pickable } from '../core/garden';
+import { plantArt } from './gardenart';
 import { egg, pet } from './petart';
 import type { View } from './views';
 
@@ -34,12 +37,20 @@ export function flameLine(s: GameState): { turn: number; text: string; short: st
 }
 export function afterFire(s: GameState, f?: PetFire): string {
   if (!f) return '';
-  return `${f.found ? `<div class="lump">${egg(f.found)}<p><b>There’s something in the ashes.</b>${f.found === 'phoenix' ? `It’s too hot to pick up. It wants more fire, not less: ${EMBERS} more, and it might open.` : `It’s round, and warm, and it’s looking forward to something. You put it by the candle.`}</p></div>` : ''}${f.blaze.gt(0) ? `<div class="lump">${bondOf(s, 'phoenix') ? fused(...bondOf(s, 'phoenix')!) : pet('phoenix')}<p><b>The phoenix went up with it.</b>It gave back ${fmt(f.blaze)} ash, and climbed out of the grate looking pleased.</p></div>` : ''}`;
+  return `${f.found ? `<div class="lump">${egg(f.found)}<p><b>There’s something in the ashes.</b>${f.found === 'phoenix' ? `It’s too hot to pick up. It wants more fire, not less: ${EMBERS} more, and it might open.` : `It’s round, and warm, and it’s looking forward to something. You put it by the candle.`}</p></div>` : ''}${f.warmed >= 1 ? `<div class="lump">${egg(s.pets.eggs.find(e => e.id !== 'phoenix')?.id ?? 'mouse')}<p><b>The egg enjoyed that.</b>It’s ${fmtTime(f.warmed)} closer to hatching.</p></div>` : ''}${f.blaze.gt(0) ? `<div class="lump">${bondOf(s, 'phoenix') ? fused(...bondOf(s, 'phoenix')!) : pet('phoenix')}<p><b>The phoenix went up with it.</b>It gave back ${fmt(f.blaze)} ash, and climbed out of the grate looking pleased.</p></div>` : ''}`;
 }
 
+/** What's round the egg, or what could be. */
+function hurry(s: GameState): string {
+  const w = s.pets.wrap, by = 'Every fire you light warms it by up to a tenth.';
+  if (w && PLANT[w.id]) return `<div class="wrap">${plantArt(w.id)}<p><strong>${PLANT[w.id].title} is tucked round it.</strong> It’s warming ${wrapRate(w.id)}× as fast for another ${fmtTime(Math.ceil(w.left))}.</p></div><p>${by}</p>`;
+  if (!gardenOpen(s)) return `<p><strong>To hurry it along:</strong> light a fire. ${by.replace('Every fire you light', 'Each one')}</p>`;
+  const l = pickable(s).sort((a, b) => wrapRate(s.garden.plots[b]!.id) - wrapRate(s.garden.plots[a]!.id) || PLANT[s.garden.plots[b]!.id].minutes - PLANT[s.garden.plots[a]!.id].minutes).slice(0, 4);
+  return `<p><strong>To hurry it along:</strong> ${l.length ? 'tuck a grown plant round it, or light a fire.' : 'light a fire, or tuck a grown plant round it. Nothing in the garden’s ready yet.'} ${by.replace('Every fire you light', 'Each fire')}</p>${l.length ? `<div class="tucks">${l.map(i => { const id = s.garden.plots[i]!.id; return `<button class="chip act" data-k="${i}" data-act="tuck:${i}">${plantArt(id)}<span>${esc(PLANT[id].title)}<small>${wrapRate(id)}× for ${fmtTime(PLANT[id].minutes * 60)}</small></span></button>`; }).join('')}</div>` : ''}`;
+}
 function eggs(s: GameState): string {
   const l = s.pets.eggs.filter(e => PET[e.id]); if (!l.length) return '';
-  return `<section class="nest">${l.map(e => { const ph = e.id === 'phoenix', need = ph ? EMBERS : warmFor(s); return `<div class="lump" data-k="${e.id}">${egg(e.id)}<div><b>${ph ? 'An egg that’s too hot to touch' : 'A warm egg'}</b><p>${ph ? `It only hatches in a fire. Light ${EMBERS - e.warm === 1 ? 'one more' : `${EMBERS - e.warm} more`}, with it still in the grate.` : `It’s by the candle. About ${fmtTime(Math.max(1, need - e.warm))} of work to go. Time away counts, more slowly.`}</p>${bar(e.warm / need)}</div></div>`; }).join('')}</section>`;
+  return `<section class="nest">${l.map(e => { const ph = e.id === 'phoenix', need = ph ? EMBERS : warmFor(s); return `<div class="lump" data-k="${e.id}">${egg(e.id)}<div><b>${ph ? 'An egg that’s too hot to touch' : 'A warm egg'}</b><p>${ph ? `It only hatches in a fire. Light ${EMBERS - e.warm === 1 ? 'one more' : `${EMBERS - e.warm} more`}, with it still in the grate.` : `It’s by the candle. About ${fmtTime(Math.max(1, need - e.warm))} of work to go. Time away counts, more slowly.`}</p>${bar(e.warm / need)}${ph ? '' : hurry(s)}</div></div>`; }).join('')}</section>`;
 }
 /** What the level bar is counting towards. */
 function nextStep(s: GameState, id: string): string {

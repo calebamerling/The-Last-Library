@@ -299,3 +299,4 @@ body.asking .what { outline-offset: 3px !important; } .top:not(:has(#tabs button
 .pressing .acts { align-items: center; justify-content: space-between; margin-top: 10px; }
 @media (max-width: 620px) { .beds { gap: 14px 8px; } .wells { grid-template-columns: repeat(3, minmax(0, 1fr)); } } @media (prefers-reduced-motion: reduce) { .psway, .shine, .card.tilt { animation: none !important; } }
 @media (max-width: 420px) { .ht b { font-size: .92em; letter-spacing: -.01em; } .hn { font-size: 21px; } }
+.wrap { display: flex; align-items: center; gap: 10px; } .wrap .plantart { flex: none; width: 48px; } .tucks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .tucks button { display: flex; align-items: center; gap: 9px; text-align: left; } .tucks .plantart { flex: none; width: 34px; } .tucks small { display: block; } .nest .psway { animation: none; }

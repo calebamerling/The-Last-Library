@@ -1,7 +1,7 @@
 // The ink garden's own page: the beds, what's planted, the inks, and the plant book.
-import { CROSS, GIFT, INKS, PLANT, PLANTS, TIER_NAME, crossKey, type Plant } from '../content/garden';
+import { CROSS, GIFT, INKS, PLANT, PLANTS, TIER_NAME, crossKey, wrapRate, type Plant } from '../content/garden';
 import { GENRE, GENRES } from '../content/genres';
-import { DROPS, INK, INK_MATCH, POUR, WIDE, canGrow, canPour, canPress, crossed, gardenOpen, growTime, inkMatches, isDull, needOf, nextRow, plantsKnown, plotCount, pourSize, raisedNow, shareOfPlant, talks } from '../core/garden';
+import { DROPS, INK, INK_MATCH, POUR, WIDE, canGrow, canPour, canPress, coldEgg, crossed, gardenOpen, growTime, inkMatches, isDull, needOf, nextRow, plantsKnown, plotCount, pourSize, raisedNow, shareOfPlant, talks } from '../core/garden';
 import { fmtTime } from '../core/num';
 import type { GameState } from '../core/types';
 import { bottle, gardenDefs, plantArt } from './gardenart';
@@ -34,7 +34,7 @@ function panel(s: GameState, v: View): string {
   if (v.moving !== null) return '<div class="gpanel" data-k="move"><p><b>Where should it go?</b> Tap another bed. If there’s something in it, they’ll swap.</p><button class="chip act" data-act="moving:x">Leave it where it is</button></div>';
   if (k) return `<div class="gpanel" data-k="p${i}"><div class="gwho">${plantArt(p!.id)}<div><h4>${esc(k.title)}</h4><small>${TIER_NAME[k.tier]}</small><p>${esc(k.say)}</p></div></div>
     <p><b>While it stands here:</b> ${esc(does(s, k.id))}</p><p><b>If you pick it:</b> ${drops(DROPS[k.tier])} of ${inkName(k.ink).toLowerCase()}. It keeps its roots, and grows back in half the time.</p>${talkLine(s, i)}
-    <div class="acts">${p!.ready ? `<button class="big" data-act="gpick:${i}" style="--hue:${GENRE[k.ink].hue}">Pick it</button>` : ''}<button class="chip act" data-act="moving:${i}">Move it</button><button class="chip act" data-act="gdig:${i}">Dig it up</button></div></div>`;
+    <div class="acts">${p!.ready ? `<button class="big" data-act="gpick:${i}" style="--hue:${GENRE[k.ink].hue}">Pick it</button>` : ''}${p!.ready && coldEgg(s) ? `<button class="chip act" data-act="tuck:${i}">Tuck it round the egg: ${wrapRate(k.id)}× for ${fmtTime(k.minutes * 60)}</button>` : ''}<button class="chip act" data-act="moving:${i}">Move it</button><button class="chip act" data-act="gdig:${i}">Dig it up</button></div></div>`;
   const near = beside(i, n).map(j => g.plots[j]?.id).filter((x): x is string => !!x), list = plantsKnown(s);
   return `<div class="gpanel" data-k="e${i}"><h4>What goes here?</h4><p class="sub">You keep the word, so plant it as often as you like.</p><div class="seeds">${list.sort((a, b) => b.tier - a.tier).map(x => { const dull = near.some(y => isDull(s, x.id, y)), know = near.some(y => { const c = CROSS[crossKey(x.id, y)]; return c && g.known[c]; });
     return `<button data-k="${x.id}" data-act="gplant:${i}:${x.id}" class="seed ${dull ? 'dull' : ''}">${plantArt(x.id)}<b>${esc(x.title)}</b><small>${fmtTime(growTime(s, x.id))}${g.raised[x.id] ? '' : ', new'}</small>${dull ? '<small>Nothing to say to its neighbour</small>' : know ? '<small>You’ve seen what these make</small>' : ''}</button>`; }).join('')}</div></div>`;

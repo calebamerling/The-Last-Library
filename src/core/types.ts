@@ -147,7 +147,7 @@ export interface Rail {
 /** `xp` is what its level comes from, `taste` is a story it has eaten. */
 export interface PetMet { xp: number; taste: string }
 export interface Pets {
-  met: Record<string, PetMet>; eggs: { id: string; warm: number }[]; out: string;
+  met: Record<string, PetMet>; eggs: { id: string; warm: number }[]; /** a plant tucked round the egg, and its seconds left */ wrap: { id: string; left: number } | null; out: string;
   lit: number; litAt: number; dry: number; // fires you lit yourself, when the last was, and how many since one left anything
   bites: number; hoard: Num; fires: number; blazes: number;
   bonds: [string, string][]; made: string[]; sun: number; letters: number; // pairs sharing a body, special ones found, the library after a blaze, letters brought

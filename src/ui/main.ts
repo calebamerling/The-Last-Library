@@ -41,7 +41,7 @@ import { GENRE, TOGETHER, pct } from '../content/genres';
 import { chooseGenre, genresOpen, staysAt } from '../core/genres';
 import { PLANT } from '../content/garden';
 import { MANAGER } from '../content/managers';
-import { dig, gardenTick, movePlant, pickPlant, plant, pourInk, pressGarden } from '../core/garden';
+import { dig, gardenTick, movePlant, pickPlant, plant, pourInk, pressGarden, tuckPlant } from '../core/garden';
 import { partsOf, staffTick, toggleManager } from '../core/managers';
 import { gardenTab, pressDialog } from './garden';
 import { plantArt } from './gardenart';
@@ -170,7 +170,7 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   else if (act === 'word' || act === 'swapwords') { const t = document.querySelector('.plinth .tome:not(.none)')?.getBoundingClientRect(); play(thump); if (t) { const m = mid(t); fx.sparks(m.x, m.y, 22, '#ff9d45', 1.1); } else fx.sparks(p.x, p.y, 8, '#ff9d45', 0.6); }
   else if (act === 'build' || act === 'raise') { play(act === 'build' ? thump : chime); const t = document.querySelector('.plot.sel')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, t.top + t.height * 0.5, 30, '#ffd070', 1.3); fx.dust(mid(t).x, t.bottom, t.width / 2); fx.ring(mid(t).x, mid(t).y, '#ffd98a', t.width * 0.7); } }
   else if (act === 'gplant' || act === 'gdig') { play(flip); fx.dust(p.x, at.bottom, at.width / 2); }
-  else if (act === 'gpick' || act === 'pour') { play(chime); const col = act === 'pour' ? GENRE[s.garden.on]?.hue ?? '#6fb7c4' : '#6fb7c4'; fx.sparks(p.x, p.y, 26, col, 1.1); fx.ring(p.x, p.y, col, 1); }
+  else if (act === 'gpick' || act === 'tuck' || act === 'pour') { play(chime); const col = act === 'pour' ? GENRE[s.garden.on]?.hue ?? '#6fb7c4' : '#6fb7c4'; fx.sparks(p.x, p.y, 26, col, 1.1); fx.ring(p.x, p.y, col, 1); }
   else if (act === 'genre') { play(flip); fx.sparks(p.x, at.top + 44, 20, GENRE[document.activeElement?.getAttribute('data-k') ?? '']?.hue ?? '#ffcf70', 1); fx.dust(p.x, at.bottom, at.width / 3); }
   else if (act === 'plot' || act === 'platform' || act === 'ticket' || act === 'chair') play(clink);
   else if (act === 'sit') play(thump);
@@ -265,6 +265,7 @@ const acts: Record<string, (a: string, b: string) => void> = {
   moving: a => { view.moving = a === 'x' ? null : Number(a); if (a !== 'x') $('room').querySelector('.beds')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   gplant: (a, id) => { if (plant(s, Number(a), id)) { view.bed = null; save(); } }, gdig: a => { if (dig(s, Number(a))) save(); },
   gpick: a => { const n = pickPlant(s, Number(a)); if (n) { const t = $('room').querySelector(`.bed[data-k="${Number(a)}"]`)?.getBoundingClientRect(); if (t) fx.rise(t.left + 10, t.top + 20, `${n} ${n === 1 ? 'drop' : 'drops'}`); save(); } },
+  tuck: a => { if (tuckPlant(s, Number(a))) save(); },
   pour: id => { if (pourInk(s, id)) save(); }, gpress: () => show(pressDialog()), gpressyes: () => { if (pressGarden(s)) { view.bed = view.moving = null; play(bell); save(); } closeDlg(); },
   genre: id => { if (chooseGenre(s, id)) save(); },
   word: id => { if (toggleWord(s, id)) save(); }, swapwords: () => { if (swapTitle(s)) save(); },

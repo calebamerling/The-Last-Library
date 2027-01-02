@@ -80,4 +80,9 @@ export const GIFT: Record<Gift, { pieces: (v: number) => Piece[]; rule: (v: numb
   read: { pieces: () => [], rule: v => `Every kind of story is learned ${pc(2 * v)} faster.` },
 };
 export const INKS: Record<string, string> = { ghost: 'Ghost', sea: 'Sea', office: 'Office', love: 'Love', mystery: 'Mystery', tall: 'Tall tale' };
+/** Plants that are warm to the touch. Tucked round an egg, they work harder than the rest. */
+const WARM_ONES = ['fire', 'burning', 'soup', 'matchmoss', 'scorchwing', 'nettlesoup', 'poppy', 'camomile', 'nightlight', 'lamprose'];
+export const isWarm = (id: string) => WARM_ONES.includes(id);
+/** How many times faster an egg warms with this plant round it. */
+export const wrapRate = (id: string) => (isWarm(id) ? 5 : 3);
 export const TIER_NAME = ['From a word', 'Crossed', 'Twice crossed', 'One of a kind'];

@@ -115,7 +115,7 @@ export function goals(s: GameState): Goal[] {
 function petGoals(s: GameState, add: Add) {
   if (!petsOpen(s)) return;
   const t = s.pets, e = t.eggs.find(x => PET[x.id]), id = t.out, m = petMet(s, id), n = petsMet(s).length;
-  if (e) { const need = e.id === 'phoenix' ? EMBERS : warmFor(s); add(need - e.warm > 7200 ? 'week' : 'today', `egg-${e.id}`, 'Hatch the egg', e.id === 'phoenix' ? `${e.warm} of ${EMBERS} fires` : 'It’s keeping warm by the candle', e.warm / need, 'pets'); }
+  if (e) { const need = e.id === 'phoenix' ? EMBERS : warmFor(s); add(need - e.warm > 7200 ? 'week' : 'today', `egg-${e.id}`, 'Hatch the egg', e.id === 'phoenix' ? `${e.warm} of ${EMBERS} fires` : s.pets.wrap ? 'It’s tucked up, and warming fast' : gardenOpen(s) ? 'Fires and grown plants hurry it along' : 'Every fire you light hurries it along', e.warm / need, 'pets'); }
   if (m) { const l = petLevel(s, id), to = [10, 20, 30, 40, TOP].find(n => n > l); if (to) add(to > 20 ? 'week' : 'today', `grow-${id}-${to}`, `Raise the ${PET[id].title.toLowerCase()} to level ${to}`, `Level ${l}. It grows from: ${PET[id].food[0].toLowerCase()}${PET[id].food.split('.')[0].slice(1)}`, levelPart(s, id, to), 'pets'); }
   if (n < PETS.length) add('long', 'creatures', 'Meet every ash creature', `${n} of ${PETS.length}`, n / PETS.length, 'pets');
 }

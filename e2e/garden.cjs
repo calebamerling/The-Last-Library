@@ -18,6 +18,8 @@ async function run(b, name, options) {
   await press('.bed[data-k="0"] .soil'); await press('[data-act="gpick:0"]'); assert.equal(await get(() => library.s.garden.ink.ghost), 1); await press('.bed[data-k="1"] .soil'); await press('[data-act="moving:1"]'); await press('.bed[data-k="2"] .soil'); assert.deepEqual(await get(() => library.s.garden.plots.map(x => x?.id ?? '')), ['moon', '', 'key']);
   await press('.well[data-k=ghost]'); assert.equal(await get(() => library.s.garden.on), 'ghost'); await press('#tabs [data-k=desk]'); await p.waitForSelector('.chip[data-k=inked]'); assert.match(await text('.chip[data-k=inked]'), /Ghost ink: 2×/);
   assert(await get(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); await p.reload(); await calm(); assert.equal(await get(() => library.s.garden.plots[2].id), 'key');
+  // a grown plant round an egg
+  await get(() => { const s = library.s; s.stats.reveal.pets = true; s.pets.met = { mouse: { xp: 0, taste: '' } }; s.pets.out = 'mouse'; s.pets.eggs = [{ id: 'moth', warm: 0 }]; s.garden.plots[0] = { id: 'fire', grown: 600, ready: true, picked: false }; library.view.tab = 'pets'; library.draw(); }); await press('.tucks [data-act="tuck:0"]'); await p.waitForSelector('.nest .wrap'); assert.match(await text('.nest'), /Fireweed is tucked round it.*5× as fast/s);
   // pressing it
   await get(async () => { const s = library.s; s.garden.raised = new Proxy({}, { get: () => true }); library.view.tab = 'garden'; library.draw(); }); await press('[data-act=gpress]'); await press('[data-act=gpressyes]'); assert.equal(await get(() => library.s.garden.pressed), 1); assert.equal(await get(() => library.s.garden.plots.filter(Boolean).length), 0);
   // a story leans towards its partner

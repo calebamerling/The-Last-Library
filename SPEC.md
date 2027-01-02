@@ -334,7 +334,7 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 - They open at the third fire, which always leaves an egg. Only fires you light yourself leave anything.
 - Ten creatures. Each has one way to be found for certain (`CALL` in `core/pets.ts`), shown as a riddle on the Pets page and as plain words after 12 fires. Any fire can also leave one by luck, and the odds rise with every fire that doesn't.
 - When one is nearly or fully earned, the flame changes to that creature's colour on the burn button, in the burn question and in the fire.
-- There's room for one egg at a time, and each takes longer to hatch than the last (3 minutes to 50 hours of work). The phoenix's egg is separate and hatches in the third fire around it.
+- There's room for one egg at a time, and each takes longer to hatch than the last (3 minutes to 50 hours of work). The phoenix's egg is separate and hatches in the third fire around it. Every fire you light warms an ordinary egg by up to a tenth of its wait (in full from five books), and one grown garden plant at a time can be tucked round it: 3× as fast, or 5× for warm plants, for as long as the plant took to grow.
 - One creature sits on the desk and helps. It can be swapped between libraries. Only creatures on the desk grow.
 - Each has one level bar, up to 50, and levels up from its own thing (`FOOD` in `core/pets.ts`), plus a little for every hour on the desk:
   mouse, helpers hired; crab, books carried out of fires; moth, books finished while the candle isn't on Books; octopus, presses; worm, books eaten; snail, how long the library stood; fox, books in the rush; owl, hours away; toad, books stamped; phoenix, fires and train trips.
@@ -390,3 +390,6 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 
 ### Finding special pairs
 - When you arrange the shelf you're told how many undiscovered pairs you own. Choose a story, and three others lean; one of them is its partner.
+
+### Computer first (the player's decision, January 2027)
+- Phones are no longer a target: the game has outgrown them. New screens are designed for a computer. What already works on a phone stays, but it isn't a reason to hold anything back.

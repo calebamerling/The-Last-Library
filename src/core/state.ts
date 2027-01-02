@@ -48,7 +48,7 @@ export const newGame = (now = 0): GameState => ({
   readers: { visit: null, loan: null, next: 0, helped: 0, notes: {} },
   town: { light: 0, total: 0, plots: [null, null, null, null, null, null, null, null], levels: {}, seen: 0 },
   rail: { trips: 0, powers: [], offer: [], cards: [], eraUnwrites: 0, helpedAt: 0, libraryAt: 0, postAt: 0, since: 0, phoenix: '', rises: {}, blank: '', next: ['', ''], nextAt: 0, cat: { slot: 0, mood: 0, tempted: false }, runaways: [], run: 0 },
-  pets: { met: {}, eggs: [], out: '', lit: 0, litAt: 0, dry: 0, bites: 0, hoard: N(0), fires: 0, blazes: 0, bonds: [], made: [], sun: 0, letters: 0 },
+  pets: { met: {}, eggs: [], wrap: null, out: '', lit: 0, litAt: 0, dry: 0, bites: 0, hoard: N(0), fires: 0, blazes: 0, bonds: [], made: [], sun: 0, letters: 0 },
   genres: { xp: {}, pick: '', second: '', at: {} },
   staff: { quill: nobody(), typesetter: nobody(), scribe: nobody(), binder: nobody() },
   garden: { plots: [null, null, null], known: {}, raised: {}, talk: {}, dull: {}, ink: {}, on: '', left: 0, pressed: 0 },

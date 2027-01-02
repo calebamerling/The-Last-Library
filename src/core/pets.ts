@@ -1,5 +1,6 @@
 // Creatures: how they're found, how they grow, and the few things they do that aren't ordinary rules.
 import { PET, PETS, crabCarry, type PetId } from '../content/pets';
+import { wrapRate } from '../content/garden';
 import { NIGHT_POST, fusionOf } from '../content/fusions';
 import { roll } from './charred';
 import { worth, written, type Emit } from './engine';
@@ -137,15 +138,19 @@ function byLuck(s: GameState): PetId | null {
   const pool = missing(s).filter(p => p.id !== 'phoenix' || petsMet(s).length >= 2).flatMap(p => Array<PetId>([8, 4, 2, 1][p.tier]).fill(p.id));
   return pool.length ? pool[roll(s, 502, pool.length)] : null;
 }
-export interface PetFire { found: PetId | null; blaze: Num }
+/** A fire you light yourself is worth up to a tenth of the egg's whole wait. Five books make a proper fire. */
+export const FIRE_WARMTH = 0.1;
+export interface PetFire { found: PetId | null; blaze: Num; warmed: number }
 /** What the creatures make of a fire. Only ones you light yourself leave anything in the ashes. */
 export function petsAtFire(s: GameState, ash: Num, auto: boolean, emit: Emit): PetFire {
-  const t = s.pets; let found: PetId | null = null;
+  const t = s.pets; let found: PetId | null = null, warmed = 0;
   if (!auto) {
     t.lit++;
     const first = !petsOpen(s) && s.shelves.burns >= PET_FIRES;
     nourish(s, 'phoenix', Math.min(1, written(s) / 5), emit); nourish(s, 'snail', (Math.min(24 * HOUR, s.desk.clock) / HOUR) ** 1.3, emit);
     for (const e of [...t.eggs]) if (e.id === 'phoenix' && ++e.warm >= EMBERS) hatch(s, e.id, emit);
+    const e = t.eggs.find(x => x.id !== 'phoenix');
+    if (e) { const need = warmFor(s), was = e.warm; e.warm = Math.max(was, Math.min(need - 1, was + need * FIRE_WARMTH * Math.min(1, written(s) / 5))); warmed = e.warm - was; } // it waits for the next library to come out
     if ((petsOpen(s) || first) && !nestFull(s)) {
       found = missing(s).find(p => calls(s, p.id) >= 1)?.id ?? (first ? (['mouse', 'crab', 'moth'] as const)[roll(s, 503, 3)] : byLuck(s));
       if (found) { t.eggs.push({ id: found, warm: 0 }); t.dry = 0; emit({ type: 'egg', id: found }); } else if (missing(s).length) t.dry++;
@@ -155,7 +160,7 @@ export function petsAtFire(s: GameState, ash: Num, auto: boolean, emit: Emit): P
   }
   const blaze = phoenixSaves(s, ash, auto), sh = s.shelves;
   if (blaze.gt(0)) { sh.ash = sh.ash.plus(blaze); sh.eraAsh = sh.eraAsh.plus(blaze); sh.totalAsh = sh.totalAsh.plus(blaze); if (!auto) emit({ type: 'blaze', ash: blaze }); }
-  return { found, blaze };
+  return { found, blaze, warmed };
 }
 
 // ---------- raising them ----------
@@ -190,7 +195,7 @@ export function feedBook(s: GameState, emit: Emit): boolean {
   s.desk.ash = s.desk.ash.minus(b.worth).max(0); s.desk.last = null; nourish(s, 'worm', b.size, emit); freshRush(s); return true;
 }
 function hatch(s: GameState, id: string, emit: Emit) {
-  const t = s.pets; t.eggs = t.eggs.filter(e => e.id !== id);
+  const t = s.pets; t.eggs = t.eggs.filter(e => e.id !== id); if (id !== 'phoenix') t.wrap = null;
   if (!PET[id] || t.met[id]) return;
   t.met[id] = { xp: 0, taste: '' }; if (!petMet(s, t.out)) t.out = id;
   touch(s); emit({ type: 'hatch', id });
@@ -198,7 +203,9 @@ function hatch(s: GameState, id: string, emit: Emit) {
 /** Time keeps the egg warm and raises whoever's on the desk. */
 export function petTime(s: GameState, dt: number, emit: Emit) {
   const t = s.pets; for (const x of onDesk(s)) gain(s, x, HOURLY * dt / HOUR, emit);
-  const e = t.eggs.find(x => x.id !== 'phoenix'); if (e && (e.warm += dt) >= warmFor(s)) hatch(s, e.id, emit);
+  const e = t.eggs.find(x => x.id !== 'phoenix'), w = t.wrap; if (!e) return;
+  e.warm += dt; if (w) { e.warm += Math.min(dt, w.left) * (wrapRate(w.id) - 1); if ((w.left -= dt) <= 1e-9) t.wrap = null; }
+  if (e.warm >= warmFor(s)) hatch(s, e.id, emit);
 }
 export const canSwap = (s: GameState) => s.phase === 'shelving' || !petMet(s, s.pets.out);
 export function bringOut(s: GameState, id: string): boolean {
