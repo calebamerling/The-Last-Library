@@ -373,15 +373,15 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 - Pace for a casual player: all six at 5 by about day 3, at 10 by about day 10, at 25 around day 21 to 30. Late targets were raised with the garden and the managers so the ending stays a little over a month away (simulated: days 29, 37 and 39).
 - Code: `content/genres.ts`, `core/genres.ts`, `ui/genres.ts`, `ui/genreart.ts`. Tests: `tests/genres.test.ts`, `e2e/genres.cjs`.
 
-### The ink garden (added later)
-- Behind the library from the sixth fire, once two words have been pulled out of fires. Its own page.
-- You plant words you own and keep them. 24 word plants (10 to 30 minutes) and 28 crosses (hours; the three rarest about a day). Growth runs on real time, including while closed. Nothing dies.
-- Two grown plants in touching beds: if they make something they always do; if not, you're told in three minutes. Riddles in the plant book appear once you could plant both halves.
-- Three beds, then six at 3 discoveries and nine at 9.
-- A grown plant either stands (a small steady bonus) or is picked for 1, 3, 8 or 24 drops of ink, and then grows back in half the time.
-- Six inks, one for each kind of story. A drop is a minute: everyone twice as fast, or three times and double lessons when the ink matches the library. At most an hour poured at once. It waits through fires.
-- Pressing is optional and repeatable: every plant must have been grown since the last one. Plots clear; discoveries and ink stay; plants are a fifth stronger and a little quicker for good.
-- Code: `content/garden.ts`, `core/garden.ts`, `ui/garden.ts`, `ui/gardenart.ts`.
+### The garden (rebuilt January 2027: the player had stopped caring for the beds, and found them too much upkeep)
+- Where the pets live when they aren't on the desk. Nothing in it needs looking after. It runs on real time, including while closed.
+- A pet out there learns (60 XP an hour as shown, against 200 on the desk), brings something about once an hour (ink, lamplight, ash or buttons, depending on the pet) and helps dig for new plants. Each one also warms the eggs 30% faster.
+- Six homes, each suiting two or three pets, paid for in buttons and improved up to level 10. Pets move in by themselves. At home they're 1.75 times as fast, rising to 4 times. Two places each, three from level 5.
+- Six pairs get on especially well when they share a home: a quarter faster, and after 24 hours together they make a keepsake with a permanent bonus.
+- All 52 plants stand for good and give their bonus. Words come up by themselves. The other 28 are dug up in order once both parents are growing (12, 60 and 200 hours of digging, shared by everybody). When they're all up, the garden blooms again and again, each time a fifth stronger.
+- Ink pours itself when it matches the kind of story being written (3 times as fast). With no kind chosen, the fullest pours (twice as fast).
+- Saves from before keep every plant, all ink and every pressing, and get some buttons for the work.
+- Code: `content/garden.ts`, `content/homes.ts`, `core/garden.ts`, `ui/garden.ts`, `ui/gardenart.ts`, `ui/yardart.ts`.
 
 ### Managers (asked for by the player)
 - One for each row: Hester Blott (quills), Ignatius Sorts (typesetters), Brother Recto (scribes), Gudrun Boards (binders). From the second fire, each turns up after enough of their helpers have been hired in all (200, 150, 100, 40).

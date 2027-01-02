@@ -156,9 +156,8 @@ export interface Pets {
 }
 /** `at` is the fire each genre was last written before. */
 export interface Genres { xp: Record<string, number>; pick: string; second: string; at: Record<string, number> }
-export interface Plot { id: string; grown: number; ready: boolean; picked: boolean }
-/** `raised` is every plant grown since the last pressing, `on` is the ink in use and `left` its seconds. */
-export interface Garden { plots: (Plot | null)[]; known: Record<string, boolean>; raised: Record<string, boolean>; talk: Record<string, number>; dull: Record<string, boolean>; ink: Record<string, number>; on: string; left: number; pressed: number }
+/** `on` is the ink in use and `left` its seconds. `dug` is how close each pet is to its next find, in hours, `hunt` is hours spent on the next plant, and `pressed` is how often it has all bloomed. */
+export interface Garden { known: Record<string, boolean>; ink: Record<string, number>; on: string; left: number; pressed: number; buttons: number; homes: Record<string, number>; dug: Record<string, number>; hunt: number; friends: Record<string, number>; brought: number; notes: { id: string; what: string; n: number }[] }
 export interface GameState {
   version: number;
   phase: 'writing' | 'shelving';
@@ -199,7 +198,7 @@ export type GameEvent =
   | { type: 'returned'; want: string; who: number; ash: Num }
   | { type: 'runaway'; id: string } | { type: 'nextdoor'; ash: Num } | { type: 'post'; place: string; index: number; light: number }
   | { type: 'egg'; id: string } | { type: 'hatch'; id: string } | { type: 'grown'; id: string; stage: number } | { type: 'petclimb'; id: string; tier: number } | { type: 'nightpost'; index: number; ash: Num; light: number } | { type: 'petlevel'; id: string; level: number } | { type: 'blaze'; ash: Num }
-  | { type: 'genre'; id: string; level: number; stays: boolean } | { type: 'together'; index: number } | { type: 'manager'; id: HelperId; level: number; part: number } | { type: 'grew'; id: string } | { type: 'crossed'; id: string; row: boolean }
+  | { type: 'genre'; id: string; level: number; stays: boolean } | { type: 'together'; index: number } | { type: 'manager'; id: HelperId; level: number; part: number } | { type: 'crossed'; id: string } | { type: 'bloom'; times: number } | { type: 'friends'; id: string } | { type: 'haul'; buttons: number; ink: number; light: number; ash: Num }
   | { type: 'decree'; library: number; authority: number }
   | { type: 'autoburn'; ash: Num; times?: number };
 

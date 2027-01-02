@@ -5,7 +5,7 @@ import { STORIES } from '../src/content/stories';
 import { PAGES, pagePieces, pageRule, wholeText } from '../src/content/pages';
 import { WORD, WORDS } from '../src/content/words';
 import { CHAR, STOCK, allPages, charredBy, drawWords, fillAll, fillGap, inkPage, knownWords, nextWord, openPages, pinPage } from '../src/core/charred';
-import { canGrow } from '../src/core/garden';
+import { grows } from '../src/core/garden';
 
 import { advance, moveCandle, press, rates, worth } from '../src/core/engine';
 import { N } from '../src/core/num';
@@ -47,7 +47,7 @@ describe('burnt pages', () => {
     const s = game(['miser']), seen: GameEvent[] = [], e = (x: GameEvent) => seen.push(x); s.charred.words = { patient: 1, fire: 2, moon: 1 };
     expect(fillGap(s, 'patient fire', 'moon', e)).toBe(false); expect(fillGap(s, 'patient chair', 'patient', e)).toBe(false); expect(fillGap(s, 'nope', 'moon', e)).toBe(false); expect(fillGap(s, 'patient fire', 'fire', e)).toBe(true); expect(fillGap(s, 'patient fire', 'fire', e)).toBe(false); expect(s.charred.words.fire).toBe(1); expect(rulesOf(s).lastWords).toBe(0);
     expect(fillGap(s, 'patient fire', 'patient', e)).toBe(true); expect(seen).toEqual([{ type: 'page', id: 'patient fire' }]); expect(s.charred.done).toEqual({ 'patient fire': 0 }); expect(rulesOf(s).lastWords).toBeCloseTo(0.2);
-    expect(s.charred.words).toEqual({ patient: 0, fire: 1, moon: 1 }); expect(knownWords(s).length).toBe(3); expect(canGrow(s, 'patient')).toBe(true); expect(openPages(s).map(p => p.key)).toEqual(['moth moon', 'quiet bell', 'hungry door']);
+    expect(s.charred.words).toEqual({ patient: 0, fire: 1, moon: 1 }); expect(knownWords(s).length).toBe(3); expect(grows(s, 'patient')).toBe(true); expect(openPages(s).map(p => p.key)).toEqual(['moth moon', 'quiet bell', 'hungry door']);
   });
   it('fill all puts the pinned page first and carries on into pages it uncovers', () => {
     const s = game(['miser']); s.charred.words = { bell: 1, quiet: 1, clock: 1, patient: 1 }; pinPage(s, 'quiet bell'); expect(fillAll(s)).toBe(3); expect(s.charred.done).toEqual({ 'quiet bell': 0 }); expect(s.charred.words.clock).toBe(1);

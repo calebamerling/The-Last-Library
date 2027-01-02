@@ -3,6 +3,7 @@ import { PET, PETS, crabCarry, type PetId } from '../content/pets';
 import { wrapRate } from '../content/garden';
 import { NIGHT_POST, fusionOf } from '../content/fusions';
 import { roll } from './charred';
+import { sitters } from './garden';
 import { thickness, worth, written, type Emit } from './engine';
 import { N, ZERO, type Num } from './num';
 import { has, fireproofed } from './powers';
@@ -185,6 +186,8 @@ export function nourish(s: GameState, id: PetId, amount: number, emit: Emit) {
   if (MANY[id]) { const f = s.desk.fed, was = f[id] ?? 0; f[id] = was + amount; amount = Math.sqrt(f[id]!) - Math.sqrt(was); }
   if (onDesk(s).includes(id)) for (const x of [id, mateOf(s, id)]) if (x) gain(s, x, amount * FOOD[id], emit); // two in one body grow from either's
 }
+/** What they learn in the garden. */
+export const growOutside = (s: GameState, id: PetId, xp: number, emit: Emit) => gain(s, id, xp, emit);
 function gain(s: GameState, id: string, xp: number, emit: Emit) {
   const m = petMet(s, id); if (!m) return;
   const was = petLevel(s, id), st = stageOf(s, id), up = climbs(s, id);
@@ -219,8 +222,9 @@ function hatch(s: GameState, id: string, emit: Emit) {
 export function petTime(s: GameState, dt: number, emit: Emit) {
   for (const x of onDesk(s)) gain(s, x, HOURLY * dt / HOUR, emit);
   const l = nest(s); for (const e of l) e.need = eggNeed(s, e);
+  const sit = sitters(s);
   for (const e of l) {
-    const w = e.wrap; e.warm += dt; if (w) { e.warm += Math.min(dt, w.left) * (wrapRate(w.id) - 1); if ((w.left -= dt) <= 1e-9) e.wrap = null; }
+    const w = e.wrap; e.warm += dt * sit; if (w) { e.warm += Math.min(dt, w.left) * (wrapRate(w.id) - 1); if ((w.left -= dt) <= 1e-9) e.wrap = null; }
     if (e.warm >= e.need!) hatch(s, e.id, emit);
   }
 }

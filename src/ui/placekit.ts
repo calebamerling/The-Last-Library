@@ -2,7 +2,7 @@
 import type { GameState } from '../core/types';
 import type { View } from './views';
 
-export interface Place { /** the whole picture, if it isn't a board with things on it */ stage?: (s: GameState, v: View) => string; /** the picture */ art: (s: GameState) => string; /** things standing in it */ things: (s: GameState, v: View) => string; /** what opens beside it: how wide, and what's in it */ panel: (s: GameState, v: View, key: string, id: string) => [width: 'slim' | 'wide', html: string] | null; /** how far across the thing that's open stands, so the picture can move over for the panel */ x?: (key: string, id: string) => number }
+export interface Place { /** the whole picture, if it isn't a board with things on it */ stage?: (s: GameState, v: View) => string; /** the picture */ art: (s: GameState) => string; /** things standing in it */ things: (s: GameState, v: View) => string; /** what opens beside it: how wide, and what's in it */ panel: (s: GameState, v: View, key: string, id: string) => [width: 'slim' | 'wide', html: string] | null; /** how far across the thing that's open stands, so the picture can move over for the panel */ x?: (key: string, id: string, s: GameState) => number }
 export const bar = (p: number) => `<span class="bar"><i style="width:${(Math.max(0, Math.min(1, p)) * 100).toFixed(1)}%"></i></span>`;
 export const at = (x: number, y: number, w: number) => `left:${Math.round(x - w / 2)}px;top:${Math.round(y)}px;width:${Math.round(w)}px`;
 /** A name, a small line under it, and a number. */

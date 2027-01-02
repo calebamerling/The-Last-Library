@@ -7,8 +7,9 @@ import { bookFill, openEndings, tierOpen, bookTarget, canHireKind, helperShown, 
 import { fmt } from './num';
 import { GENRE, GENRES, TOGETHER } from '../content/genres';
 import { PLANTS } from '../content/garden';
+import { HOMES } from '../content/homes';
 import { MANAGERS, PARTS } from '../content/managers';
-import { crossed, gardenOpen, raisedNow } from './garden';
+import { canHome, crossed, everything, gardenOpen, homeCost, huntNeed } from './garden';
 import { managerFill, managerLevel, managersOpen } from './managers';
 import { STAYS, genreFill, genreLevel, genresOpen, togetherNow } from './genres';
 import { rulesOf } from './rules';
@@ -62,9 +63,10 @@ export function goals(s: GameState): Goal[] {
   if (sh.burns > 0 && unearned[0]) { const e = unearned[0]; add('today', `ending-${e.id}`, `Find how “${e.title}” ends`, (s.story.seen[e.id] ?? 0) >= 3 ? e.hint : 'Read it on the page for a clue', endingProgress(s, e.id), 'shelves'); }
   if (managersOpen(s)) for (const m of MANAGERS) { const x = s.staff[m.id]; if (!x.met) add(m.need - x.hires < 60 ? 'minutes' : 'today', `manager-${m.id}`, `Find somebody to run the ${m.runs}`, `${Math.floor(x.hires)} of ${m.need} hired. They’ll do the hiring from then on`, Math.min(0.99, x.hires / m.need), 'desk'); else { const l = managerLevel(s, m.id), to = PARTS.find(n => n > l); if (to) add(to > 10 ? 'week' : 'today', `manager-${m.id}-${to}`, `Get ${m.name} to level ${to}`, `Level ${l}. There’s more of their story`, (l - 1 + managerFill(s, m.id)) / (to - 1), 'desk'); } }
   if (gardenOpen(s)) {
-    const n = crossed(s), to = [1, 3, 9, 15, 21, 28].find(x => x > n);
-    if (to) add(n < 3 ? 'today' : 'week', `plants-${to}`, to === 1 ? 'Grow something nobody planted' : `Fill ${to} pages of the plant book`, to === 1 ? 'The garden’s riddles say how' : `${n} so far${to === 3 || to === 9 ? '. There’s another row of beds in it' : ''}`, n / to, 'garden');
-    add('long', `press-${s.garden.pressed + 1}`, 'Grow every plant in the garden', `${raisedNow(s)} of ${PLANTS.length}`, Math.min(0.99, raisedNow(s) / PLANTS.length), 'garden');
+    const g = s.garden, n = crossed(s), to = [1, 3, 9, 15, 21, 28].find(x => x > n), next = HOMES.filter(h => !g.homes[h.id])[0], up = HOMES.filter(h => g.homes[h.id] && homeCost(s, h.id) < Infinity).sort((a, b) => homeCost(s, a.id) - homeCost(s, b.id))[0], home = next ?? up;
+    if (home) { const c = homeCost(s, home.id); add(c < 50 ? 'today' : 'week', `home-${home.id}-${g.homes[home.id] ?? 0}`, next ? 'Make another home in the garden' : `Improve ${home.title.replace('The', 'the')}`, canHome(s, home.id) ? 'You’ve got the buttons for it' : `${Math.floor(g.buttons)} of ${c} buttons`, Math.min(1, g.buttons / c), 'garden'); }
+    if (to) add(n < 3 ? 'today' : 'week', `plants-${to}`, to === 1 ? 'Dig up something nobody planted' : `Dig up ${to} plants nobody planted`, to === 1 ? 'Pets in the garden do the digging' : `${n} so far`, n / to, 'garden');
+    else if (everything(s)) add('long', `bloom-${g.pressed + 1}`, 'See the whole garden bloom', `${PLANTS.length} plants, and every one a fifth stronger`, Math.min(0.99, g.hunt / huntNeed(s)), 'garden');
   }
   if (genresOpen(s)) {
     const id = s.genres.pick, l = genreLevel(s, id), to = STAYS.find(([n]) => n > l), all = TOGETHER[togetherNow(s)];
@@ -116,7 +118,7 @@ export function goals(s: GameState): Goal[] {
 function petGoals(s: GameState, add: Add) {
   if (!petsOpen(s)) return;
   const t = s.pets, e = nest(s).sort((a, b) => eggNeed(s, a) - a.warm - eggNeed(s, b) + b.warm)[0] ?? t.eggs.find(x => PET[x.id]), id = seats(s).find(x => petLevel(s, x) < TOP) ?? t.out, m = petMet(s, id), n = petsMet(s).length;
-  if (e) { const need = e.id === 'phoenix' ? EMBERS : eggNeed(s, e); add(need - e.warm > 7200 ? 'week' : 'today', `egg-${e.id}`, nest(s).length > 1 ? 'Hatch the next egg' : 'Hatch the egg', e.id === 'phoenix' ? `${e.warm} of ${EMBERS} fires` : e.wrap ? 'It’s tucked up, and warming fast' : gardenOpen(s) ? 'Fires and grown plants hurry it along' : 'Every fire you light hurries it along', e.warm / need, 'pets'); }
+  if (e) { const need = e.id === 'phoenix' ? EMBERS : eggNeed(s, e); add(need - e.warm > 7200 ? 'week' : 'today', `egg-${e.id}`, nest(s).length > 1 ? 'Hatch the next egg' : 'Hatch the egg', e.id === 'phoenix' ? `${e.warm} of ${EMBERS} fires` : e.wrap ? 'It’s tucked up, and warming fast' : gardenOpen(s) ? 'Fires hurry it along, and so do pets in the garden' : 'Every fire you light hurries it along', e.warm / need, 'pets'); }
   if (m) { const l = petLevel(s, id), to = [10, 20, 30, 40, TOP].find(n => n > l); if (to) add(to > 20 ? 'week' : 'today', `grow-${id}-${to}`, `Raise the ${PET[id].title.toLowerCase()} to level ${to}`, `Level ${l}. It grows from: ${PET[id].food[0].toLowerCase()}${PET[id].food.split('.')[0].slice(1)}`, levelPart(s, id, to), 'pets'); }
   if (n < PETS.length) add('long', 'creatures', 'Meet every ash creature', `${n} of ${PETS.length}`, n / PETS.length, 'pets');
 }

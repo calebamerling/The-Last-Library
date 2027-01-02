@@ -1,8 +1,7 @@
 // What's in the room right now: who's working, what's burning, what's out of the window, and what you've earned.
 import { ENDING } from '../content/endings';
-import { PLANT } from '../content/garden';
 import { place } from '../core/rail';
-import { gardenOpen, needOf, pickable, plotCount } from '../core/garden';
+import { gardenOpen } from '../core/garden';
 import { managersOpen, met } from '../core/managers';
 import { staffed } from '../core/people';
 import { canLend, isTitle, readerFor } from '../core/readers';
@@ -11,7 +10,8 @@ import { HELPERS } from '../core/state';
 import { HELPER_IDS, type GameState, type HelperId } from '../core/types';
 import { CLOTH } from './art';
 import { KEPT, STOREY, TABLE, callerArt, clutter, dustSheet, emptyChair, flame, quillAt, study, windowFrame, worker, type Furniture } from './deskart';
-import { gardenDefs, plantArt } from './gardenart';
+import { homeWaiting, sillPlant } from './garden';
+import { plantArt } from './gardenart';
 import { FACE } from './managers';
 import { flameLine } from './pets';
 import { skyline } from './railart';
@@ -80,8 +80,8 @@ export function spotsNow(s: GameState): string {
   if (R.shelves) out.push('<button data-k="cabinet" class="spot cabinet" data-act="go:shelves" aria-label="Your saved stories"></button>');
   if (R.burn) out.push('<button data-k="hearth" class="spot hearth" data-act="hearth" aria-label="The fire"></button>');
   if (gardenOpen(s)) {
-    const g = s.garden, ripe = pickable(s), beds = g.plots.slice(0, plotCount(s)), i = ripe[0] ?? beds.findIndex(Boolean), p = beds[i], k = p && PLANT[p.id];
-    out.push(`${gardenDefs}<button data-k="pot" class="spot pot ${ripe.length ? 'ripe' : ''}" data-act="peek:garden" aria-label="The garden${ripe.length ? `: ${ripe.length} grown` : ''}">${k ? plantArt(p!.id, p!.ready ? 1 : Math.floor(Math.min(1, p!.grown / needOf(s, p!)) * 24) / 25) : ''}<svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 8l5 21h30l5-21Z" fill="#b5603a"/><path d="M4 8l5 21h9L13 8Z" fill="#d98a5c"/><rect x="1" y="2" width="46" height="8" rx="2" fill="#c8704a"/></svg></button>`);
+    const id = sillPlant(s), waiting = homeWaiting(s);
+    out.push(`<button data-k="pot" class="spot pot ${waiting ? 'ripe' : ''}" data-act="go:garden" aria-label="The garden${waiting ? ': there are enough buttons for another home' : ''}">${id ? plantArt(id) : ''}<svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 8l5 21h30l5-21Z" fill="#b5603a"/><path d="M4 8l5 21h9L13 8Z" fill="#d98a5c"/><rect x="1" y="2" width="46" height="8" rx="2" fill="#c8704a"/></svg></button>`);
   }
   return out.join('');
 }

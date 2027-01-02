@@ -43,9 +43,10 @@ import { GENRE, TOGETHER, pct } from '../content/genres';
 import { chooseGenre, genresOpen, staysAt } from '../core/genres';
 import { PLANT } from '../content/garden';
 import { MANAGER } from '../content/managers';
-import { dig, gardenTick, movePlant, pickPlant, plant, pourInk, pressGarden, tuckPlant } from '../core/garden';
+import { buildHome, gardenTick } from '../core/garden';
+import { FRIENDS, HOME, type HomeId } from '../content/homes';
 import { partsOf, staffTick, toggleManager } from '../core/managers';
-import { gardenTab, pressDialog } from './garden';
+import { gardenTab } from './garden';
 import { plantArt } from './gardenart';
 import { sidePanel } from './sidepanel';
 import { managerCard, managerFace } from './managers';
@@ -70,7 +71,7 @@ import { BLAZE, flame } from './deskart';
 
 const q = new URLSearchParams(location.search), test = q.has('test');
 const file = new SaveFile(localStorage, test ? 'last-library-test' : 'last-library');
-const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, person: null, plot: null, bed: null, moving: null, seating: null, test, speed: 1, room: false, peek: null, look: null };
+const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, person: null, plot: null, seating: null, test, speed: 1, room: false, peek: null, look: null };
 let s: GameState = newGame(Date.now()), busy = false, asleep = false, choice: string | null = null;
 
 // ---------- frame ----------
@@ -86,7 +87,6 @@ document.getElementById('app')!.innerHTML = `
     <div class="side"><div id="door"></div><div id="chips" class="chips"></div><div id="rows"></div><div id="bulk"></div></div>
     <div id="rail"><div id="peeks"></div></div>
   </section>
-  <nav id="jump" aria-label="On this page" hidden></nav>
   <section id="room" hidden></section>
   <aside id="next" aria-label="Next up"></aside>
 </main>
@@ -132,9 +132,11 @@ function onEvent(e: GameEvent) {
   if (e.type === 'nightpost') news.push(`The night post came: “${NIGHT_POST[e.index]}” There was ${fmt(e.ash)} ash and ${fmt(e.light)} lamplight in the envelope.`);
   if (e.type === 'genre') { const g = GENRE[e.id]; if (e.stays) { news.push(`${g.title} reached level ${e.level}.`); if (!away) { toast(`${g.title}: level ${e.level}`, `You know them so well that ${pct(staysAt(e.level))} of their rule now works in every library.`, 'genrenews', genreScene(e.id)); play(chime); } } else if (!away) learnt = { id: e.id, level: e.level }; }
   if (e.type === 'manager') { const m = MANAGER[e.id]; if (e.part) { news.push(`${m.name} ${e.part === 1 ? `wants to run the ${m.runs}` : `reached level ${e.level}`}.`); toast(e.part === 1 ? m.name : `${m.name}: ${m.tale[e.part - 1][0]}`, e.part === 1 ? `${m.ask} From now on, they’ll hire ${m.runs} for you.` : `They’re level ${e.level}, and there’s more to their story. Tap their picture under the desk.`, 'mgrnews', managerFace(e.id)); play(e.part === 1 ? knock : chime); } }
-  if (e.type === 'reveal' && e.id === 'garden') { toast('Something’s growing out the back', 'The burnt words took root. There’s a garden behind the library now.', 'plantnews', plantArt('fire')); news.push('There’s something growing behind the library, where the ash gets tipped.'); play(chime); }
-  if (e.type === 'grew') news.push(`The ${PLANT[e.id].title.toLowerCase()} is fully grown.`);
-  if (e.type === 'crossed') { const p = PLANT[e.id]; news.push(`Something new came up in the garden: ${p.title.toLowerCase()}.`); if (!away) { toast(p.title, `${p.say}${e.row ? ' It’s pushed the weeds back, too. There’s another row of beds.' : ' It’s in the plant book now, and you can plant it.'}`, 'plantnews', plantArt(e.id)); play(bell); } }
+  if (e.type === 'reveal' && e.id === 'garden') { toast('Something’s growing out the back', 'The burnt words took root. There’s a garden behind the library now, and pets that aren’t on the desk will live there.', 'plantnews', plantArt('fire')); news.push('There’s something growing behind the library, where the ash gets tipped.'); play(chime); }
+  if (e.type === 'crossed') { const p = PLANT[e.id]; news.push(`Something new came up in the garden: ${p.title.toLowerCase()}.`); if (!away) { toast(p.title, `${p.say} Your pets dug it up, and it’s in the border for good.`, 'plantnews', plantArt(e.id)); play(bell); } }
+  if (e.type === 'friends') { const f = FRIENDS.find(x => x.id === e.id)!; news.push(`In ${HOME[f.home].title.replace('The', 'the')}: ${f.title.toLowerCase()}. ${f.tale}`); if (!away) { toast(f.title, f.tale, 'petnews', pet(f.of[0])); play(chime); } }
+  if (e.type === 'bloom') { news.push('Everything in the garden bloomed at once. Every plant’s a fifth stronger.'); if (!away) { toast('The whole garden’s in bloom', 'Every plant is a fifth stronger from now on.', 'plantnews', plantArt('paperoak')); play(bell); } }
+  if (e.type === 'haul') { const got = [e.light ? `${fmt(e.light)} lamplight` : '', e.ash.gt(0) ? `${fmt(e.ash)} ash` : '', e.ink ? `${e.ink} drops of ink` : '', `${e.buttons} buttons`].filter(Boolean); news.push(`Your pets in the garden brought in ${got.length > 1 ? `${got.slice(0, -1).join(', ')} and ` : ''}${got.at(-1)}.`); }
   if (e.type === 'together') { const t = TOGETHER[e.index]; news.push(`All six kinds of story are at level ${t.level}. ${t.text}`); toast(t.title, `All six kinds are at level ${t.level}. ${t.text}`, 'pair'); play(bell); }
   if (e.type === 'book') landed++;
 }
@@ -198,8 +200,7 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   else if (act === 'fillall' || act === 'inkpage') { play(chime); fx.sparks(p.x, p.y, 28, '#ffcf70', 1.1); fx.ring(p.x, p.y, '#ffd98a', at.width * 0.5); }
   else if (act === 'pinpage') play(clink);
   else if (act === 'build' || act === 'raise') { play(act === 'build' ? thump : chime); const t = document.querySelector('.plot.sel')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, t.top + t.height * 0.5, 30, '#ffd070', 1.3); fx.dust(mid(t).x, t.bottom, t.width / 2); fx.ring(mid(t).x, mid(t).y, '#ffd98a', t.width * 0.7); } }
-  else if (act === 'gplant' || act === 'gdig') { play(flip); fx.dust(p.x, at.bottom, at.width / 2); }
-  else if (act === 'gpick' || act === 'tuck' || act === 'pour') { play(chime); const col = act === 'pour' ? GENRE[s.garden.on]?.hue ?? '#6fb7c4' : '#6fb7c4'; fx.sparks(p.x, p.y, 26, col, 1.1); fx.ring(p.x, p.y, col, 1); }
+  else if (act === 'nook') { play(thump); fx.dust(p.x, at.bottom, at.width / 2); fx.sparks(p.x, p.y, 26, '#ffcf7a', 1.1); }
   else if (act === 'genre') { play(flip); fx.sparks(p.x, at.top + 44, 20, GENRE[document.activeElement?.getAttribute('data-k') ?? '']?.hue ?? '#ffcf70', 1); fx.dust(p.x, at.bottom, at.width / 3); }
   else if (act === 'plot' || act === 'platform' || act === 'ticket' || act === 'chair') play(clink);
   else if (act === 'sit') play(thump);
@@ -255,14 +256,6 @@ function fitPlace() {
   const b = s.phase === 'shelving' ? 84 : 0, d = (docked() ? $('desk').offsetHeight : 0) + b, top = document.querySelector<HTMLElement>('.top')!.offsetHeight, w = document.documentElement.clientWidth, h = Math.max(360, innerHeight - top - d - (test ? $('test').offsetHeight : 0)), k = Math.min(w / 1440, h / 760), m = document.querySelector('main')!.style;
   m.setProperty('--ph', `${h + b}px`); m.setProperty('--ag', `${b}px`); m.setProperty('--wn', String(w)); m.setProperty('--hn', String(h)); m.setProperty('--z', Math.min(1.3, Math.max(1, 0.8 / k)).toFixed(3)); m.setProperty('--pk', k.toFixed(4)); m.setProperty('--px', `${((w - 1440 * k) / 2).toFixed(1)}px`); m.setProperty('--py', `${((h - 760 * k) * 0.55).toFixed(1)}px`);
 }
-/** Long rooms get a bar that jumps to each part. */
-let jumpAt = 0;
-function jumpBar() {
-  const bar = $('jump'), heads = wide.matches && !inPlace() && view.tab !== 'desk' && view.tab !== 'town' ? [...$('room').querySelectorAll<HTMLElement>('section > h3')].filter(h => h.offsetParent) : [];
-  bar.hidden = heads.length < 3; if (bar.hidden) return;
-  if (performance.now() > jumpAt) { const tops = heads.map(h => h.getBoundingClientRect().top), past = tops.filter(t => t < 53 + bar.offsetHeight + 60), now = past.length ? tops.indexOf(Math.max(...past)) : 0; /* side by side, the first one wins */ bar.dataset.at = String(Math.max(0, innerHeight + scrollY > document.documentElement.scrollHeight - 4 ? heads.findIndex(h => h.getBoundingClientRect().top > 0) : now)); }
-  paint(bar, heads.map((h, i) => `<button data-k="${i}" data-act="jumpto:${i}" ${bar.dataset.at === String(i) ? 'aria-current="true"' : ''}>${esc((h.firstChild?.textContent ?? '').trim().replace(/[?.]$/, ''))}</button>`).join(''));
-}
 let lastTab = '', street: HTMLElement | null = null;
 /** Stepping outside: start at the library door, and let the street fold or unfold if it has changed. */
 function walkOut() {
@@ -297,7 +290,7 @@ function draw() {
   if (placed) { landed = 0; fitPlace(); paint($('room'), placeTab(s, view)); }
   else if (!desk) landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'garden' ? gardenTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
   if (view.tab === 'town') walkOut();
-  paint($('next'), nextPanel(s, view)); jumpBar();
+  paint($('next'), nextPanel(s, view));
   hideNumbers(false); lightRoom(); tips.tick();
   const dye = GENRE[s.genres.pick]?.hue ?? ''; if (document.body.dataset.genre !== s.genres.pick) { document.body.dataset.genre = s.genres.pick; document.body.style.setProperty('--genre', dye || 'transparent'); }
   if (genresOpen(s) && !R.genres && !busy && !dlg.open) { R.genres = true; toast('Stories come in kinds', s.phase === 'shelving' ? 'Choose which kind the next library will write. Each one has its own rule.' : 'After your next fire, you can choose which kind the library writes. Each one has its own rule.', 'genrenews', genreScene('sea')); }
@@ -346,15 +339,7 @@ hearth: () => acts.burn('', ''),
   node: id => { if (buyNode(s, id)) save(); }, refund: () => { refundTree(s); },
   manager: id => { show(managerCard(s, id as HelperId), 'mgrdlg'); s.staff[id as HelperId].read = partsOf(s, id as HelperId); },
   managing: id => { if (toggleManager(s, id as HelperId)) { paint(dlg, managerCard(s, id as HelperId)); save(); } },
-  bed: a => { const i = Number(a); if (view.moving !== null) { const from = view.moving; view.moving = null; if (from !== i && movePlant(s, from, i)) { view.bed = i; save(); } return; } view.bed = view.bed === i ? null : i; },
-  moving: a => { view.moving = a === 'x' ? null : Number(a); if (a !== 'x') $('room').querySelector('.beds')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
-  gplant: (a, id) => { if (plant(s, Number(a), id)) { view.bed = null; save(); } }, gdig: a => { if (dig(s, Number(a))) save(); },
-  gpick: a => { const n = pickPlant(s, Number(a)); if (n) { const t = $('room').querySelector(`.bed[data-k="${Number(a)}"]`)?.getBoundingClientRect(); if (t) fx.rise(t.left + 10, t.top + 20, `${n} ${n === 1 ? 'drop' : 'drops'}`); save(); } },
-  tobed: a => { view.tab = 'garden'; view.bed = Number(a); view.moving = null; },
-  jumpto: a => { const h = [...$('room').querySelectorAll<HTMLElement>('section > h3')].filter(x => x.offsetParent)[Number(a)]; if (!h) return; $('jump').dataset.at = a; jumpAt = performance.now() + 900; const short = () => h.getBoundingClientRect().top - 53 - $('jump').offsetHeight - 20; window.scrollTo({ top: short() + scrollY, behavior: calmNow() ? 'auto' : 'smooth' });
-    window.addEventListener('scrollend', () => { if (h.isConnected && Math.abs(short()) < 80) window.scrollBy(0, short()); }, { once: true }); /* numbers above it may have changed height on the way */ },
-  tuck: (a, b) => { if (tuckPlant(s, Number(a), b || undefined)) save(); },
-  pour: id => { if (pourInk(s, id)) save(); }, gpress: () => show(pressDialog()), gpressyes: () => { if (pressGarden(s)) { view.bed = view.moving = null; play(bell); save(); } closeDlg(); },
+  nook: id => { if (buildHome(s, id as HomeId)) save(); },
   genre: id => { if (chooseGenre(s, id)) save(); },
   gap: (word, key) => { if (fillGap(s, key, word, onEvent)) save(); }, fillall: () => { if (fillAll(s, onEvent)) save(); }, pinpage: key => { if (pinPage(s, key)) save(); }, inkpage: key => { if (inkPage(s, key)) save(); },
   door: () => { if (!s.readers.visit) return; choice = null; show(readerDialog(s, null, false), 'reader'); },

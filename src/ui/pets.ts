@@ -12,7 +12,7 @@ import { cover } from './art';
 import { esc } from './morph';
 import { fused } from './fusionart';
 import { PLANT, wrapRate } from '../content/garden';
-import { gardenOpen, pickable } from '../core/garden';
+import { sitters } from '../core/garden';
 import { plantArt } from './gardenart';
 import { egg, pet } from './petart';
 import type { View } from './views';
@@ -42,16 +42,15 @@ export function afterFire(s: GameState, f?: PetFire): string {
   return `${f.found ? `<div class="lump">${egg(f.found)}<p><b>There’s something in the ashes.</b>${f.found === 'phoenix' ? `It’s too hot to pick up. It wants more fire, not less: ${EMBERS} more, and it might open.` : `It’s round, and warm, and it’s looking forward to something. You put it by the candle.`}</p></div>` : ''}${f.warmed.length ? `<div class="lump"><div class="clutch">${f.warmed.map(x => egg(x.id)).join('')}</div><p><b>${f.warmed.length > 1 ? 'The eggs enjoyed that.' : 'The egg enjoyed that.'}</b>${f.warmed.map((x, i) => `${f.warmed.length > 1 ? `The ${['first', 'second', 'third'][i]} is ` : 'It’s '}${x.by >= 1 ? `${fmtTime(x.by)} closer to hatching` : 'ready, and waiting for the next library'}.`).join(' ')}</p></div>` : ''}${f.blaze.gt(0) ? `<div class="lump">${bondOf(s, 'phoenix') ? fused(...bondOf(s, 'phoenix')!) : pet('phoenix')}<p><b>The phoenix went up with it.</b>It gave back ${fmt(f.blaze)} ash, and climbed out of the grate looking pleased.</p></div>` : ''}`;
 }
 
-/** What's round the egg, or what could be. */
+/** A plant that was tucked round it, before the pets took over. */
 function hurry(s: GameState, e: Egg): string {
   const w = e.wrap;
   if (w && PLANT[w.id]) return `<div class="wrap">${plantArt(w.id)}<p><strong>${PLANT[w.id].title} is tucked round it.</strong> It’s warming ${wrapRate(w.id)}× as fast for another ${fmtTime(Math.ceil(w.left))}.</p></div>`;
-  const l = gardenOpen(s) ? pickable(s).sort((a, b) => wrapRate(s.garden.plots[b]!.id) - wrapRate(s.garden.plots[a]!.id) || PLANT[s.garden.plots[b]!.id].minutes - PLANT[s.garden.plots[a]!.id].minutes).slice(0, 4) : [];
-  return l.length ? `<div class="tucks">${l.map(i => { const id = s.garden.plots[i]!.id; return `<button class="chip act" data-k="${i}" data-act="tuck:${i}:${e.id}">${plantArt(id)}<span>${PLANT[id].title}<small>${wrapRate(id)}× for ${fmtTime(PLANT[id].minutes * 60)}</small></span></button>`; }).join('')}</div>` : '';
+  return '';
 }
 export function eggs(s: GameState): string {
   const l = s.pets.eggs.filter(e => PET[e.id]), n = nest(s).length; if (!l.length) return '';
-  const how = !n ? '' : `<p class="sub nestline">${n >= NEST ? 'All three places by the candle are taken, so fires won’t leave another egg until one hatches. They all warm at once.' : n > 1 ? `${n} of ${NEST} places by the candle are taken, and they all warm at once.` : `There’s room by the candle for ${NEST - n} more.`} To hurry ${n > 1 ? 'them' : 'it'} along, light a fire yourself, which warms every egg by up to a tenth${gardenOpen(s) ? `, or tuck a grown plant round ${n > 1 ? 'each' : 'it'}${pickable(s).length || nest(s).every(e => e.wrap) ? '' : '. Nothing in the garden’s ready yet'}` : ''}.</p>`;
+  const how = !n ? '' : `<p class="sub nestline">${n >= NEST ? 'All three places by the candle are taken, so fires won’t leave another egg until one hatches. They all warm at once.' : n > 1 ? `${n} of ${NEST} places by the candle are taken, and they all warm at once.` : `There’s room by the candle for ${NEST - n} more.`} To hurry ${n > 1 ? 'them' : 'it'} along, light a fire yourself, which warms every egg by up to a tenth${sitters(s) > 1 ? `. Pets in the garden take turns sitting on ${n > 1 ? 'them' : 'it'}, so ${n > 1 ? 'they’re' : 'it’s'} warming ${Number(sitters(s).toFixed(1))}× as fast` : ''}.</p>`;
   return `${how}<section class="nest">${l.map(e => { const ph = e.id === 'phoenix', need = ph ? EMBERS : eggNeed(s, e); return `<div class="lump" data-k="${e.id}">${egg(e.id)}<div><b>${ph ? 'An egg that’s too hot to touch' : 'A warm egg'}</b><p>${ph ? `It only hatches in a fire. Light ${EMBERS - e.warm === 1 ? 'one more' : `${EMBERS - e.warm} more`}, with it still in the grate.` : `About ${fmtTime(Math.max(1, need - e.warm))} of work to go. Time away counts, more slowly.`}</p>${bar(e.warm / need)}${ph ? '' : hurry(s, e)}</div></div>`; }).join('')}</section>`;
 }
 /** What the level bar is counting towards. */

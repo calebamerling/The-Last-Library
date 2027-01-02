@@ -2,6 +2,7 @@ import { N, isNum } from './num';
 import { newGame, SAVE_VERSION } from './state';
 import { fitSlots } from './shelves';
 import { pagesBefore } from './charred';
+import { gardenBefore } from './garden';
 import { readBefore } from './genres';
 import { xpFor } from './pets';
 import type { GameState, PetMet } from './types';
@@ -68,6 +69,7 @@ export function deserialize(text: string): GameState {
   const shared = (raw.pets as { wrap?: { id: string; left: number } } | undefined)?.wrap, lone = s.pets.eggs.find(e => e.id !== 'phoenix'); // from when there was room for one egg
   if (shared && lone) lone.wrap = shared; delete (s.pets as { wrap?: unknown }).wrap;
   for (const m of Object.values(s.pets.met)) grownBefore(m);
+  if ((raw.garden as Raw | undefined)?.plots) gardenBefore(s);
   if (!raw.genres) readBefore(s);
   if (raw.charred && !(raw.charred as Raw).done) pagesBefore(s);
   delete (s.charred as { title?: unknown }).title;

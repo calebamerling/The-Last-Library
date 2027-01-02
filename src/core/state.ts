@@ -51,7 +51,7 @@ export const newGame = (now = 0): GameState => ({
   pets: { met: {}, eggs: [], out: '', more: [], lit: 0, litAt: 0, dry: 0, bites: 0, hoard: N(0), fires: 0, blazes: 0, bonds: [], made: [], sun: 0, letters: 0 },
   genres: { xp: {}, pick: '', second: '', at: {} },
   staff: { quill: nobody(), typesetter: nobody(), scribe: nobody(), binder: nobody() },
-  garden: { plots: [null, null, null], known: {}, raised: {}, talk: {}, dull: {}, ink: {}, on: '', left: 0, pressed: 0 },
+  garden: { known: {}, ink: {}, on: '', left: 0, pressed: 0, buttons: 0, homes: {}, dug: {}, hunt: 0, friends: {}, brought: 0, notes: [] },
   goals: { pins: {} },
   story: { seen: { ordinary_fire: 1 }, clues: [], readClues: 0 },
   settings: { sound: false, calm: false },

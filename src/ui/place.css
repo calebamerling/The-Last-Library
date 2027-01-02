@@ -1,7 +1,7 @@
 /* The other rooms: a 1440 by 760 picture that fills the window, a panel beside it, and your desk along the bottom. */
 body.inplace {
   overflow: hidden;
-  & #scene, & #jump, & #next { display: none !important; }
+  & #scene, & #next { display: none !important; }
   & .top { background: var(--t-wood), linear-gradient(#3b2413, #24140a); box-shadow: 0 1px 0 #d9a441aa, 0 6px 20px #0009; }
   & main { display: flex !important; flex-direction: column; position: relative; gap: 0; flex: none; max-width: none; padding: 0; margin: 0; overflow: hidden; background: #120a10; }
   & #room { order: 1; flex: none; width: 100%; display: block !important; position: relative; height: var(--ph, 700px); margin: 0; padding: 0; overflow: hidden; max-width: none; }
@@ -85,6 +85,13 @@ body.inplace {
   &[data-place=harbour] .streetbox { background: linear-gradient(#163a5c, #3f7a94 45%, #e0a878 66%); } &[data-place=hill] .streetbox { background: linear-gradient(#241c50, #6a5490 45%, #d08a94 66%); } &[data-place=woods] .streetbox { background: linear-gradient(#0f3238, #3a6a58 45%, #c9ac62 66%); }
   & .street .road::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 260px 120px at 88% 14%, #ffb85a66, #0000), radial-gradient(ellipse 50% 70% at 55% 0, #ffd08a30, #0000), linear-gradient(#0000 40%, #0c061066); }
 
+  /* the garden */
+  & .nook { & .body { transform-origin: 50% 100%; } &.bare .body { opacity: .8; } &.bare.ready .body { opacity: 1; } & .plate { z-index: 4; margin-top: 8px; } }
+  & .critter { z-index: 3; & .body { display: block; height: 82px; transform-origin: 50% 100%; transition: transform .25s var(--spring); } & .pet { width: 100%; display: block; } &:hover .body, &.open .body { transform: scale(1.1); } & .plate { position: absolute; z-index: 6; left: 50%; bottom: calc(100% + 4px); translate: -50% 0; width: max-content; opacity: 0; transition: opacity .15s; pointer-events: none; } &:is(:hover, :focus-visible, .open) { z-index: 7; & .plate { opacity: 1; } } & .heart { position: absolute; right: 4px; top: -8px; font: 20px/1 var(--ui); color: #ff8f9c; text-shadow: 0 1px 4px #40101a; animation: lick 1.6s infinite alternate ease-in-out; } }
+  & .sprout { width: 76px; pointer-events: none; & svg { width: 100%; } & .psway { animation: none; } } & .borderbed { & .plate { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; width: max-content; z-index: 4; } &:hover ~ .sprout { filter: brightness(1.08); } }
+  & .crate .six { display: grid; grid-template-columns: repeat(6, 1fr); align-items: end; padding: 0 6px 12px; border-bottom: 12px solid #94603a; border-radius: 3px; box-shadow: 0 8px 10px -4px #0008; & i { display: block; } & svg { display: block; width: 128%; margin-left: -14%; } } & .jar .plate { min-width: 110px; }
+  & .homecard, & .outcard { & .banner { margin-right: 34px; } & p { margin: 0; } & .big { margin-top: 4px; } & .big small { display: block; margin-top: 3px; font: 600 16px/1.2 var(--ui); } }
+
   /* the den */
   & .beast { --lift: 0px; & .body { display: block; height: calc(100% - 0px); transform-origin: 50% 100%; transition: transform .25s var(--spring); } & .pet { width: 100%; display: block; } &:hover .body { transform: scale(1.06); } & .plate { margin: 3px auto 0; width: 158px; position: relative; left: 50%; translate: -50% 0; }
     &.unknown .pet { filter: brightness(0) opacity(.5); } &.unknown .breathe { animation: none; } &.here .body { filter: drop-shadow(0 0 12px #ffbf5a); } &.here .plate { box-shadow: inset 0 0 0 2px #e9a94b; } & .flag { position: absolute; left: 50%; top: -14px; translate: -50% 0; white-space: nowrap; font: 700 calc(14px * var(--z, 1))/1 var(--ui); padding: 5px 9px; border-radius: 12px; background: #ffcf7a; color: #3a1c10; z-index: 2; } }
@@ -92,5 +99,5 @@ body.inplace {
   & .denfire { left: 161px; top: 528px; pointer-events: none; & i { position: absolute; width: 28px; margin: -38px 0 0 -14px; transform: translateX(var(--x)) scale(var(--k)); transform-origin: 50% 90%; } & svg { display: block; transform-origin: 50% 92%; animation: lick 1.1s var(--d) infinite alternate ease-in-out; } } & .beast[data-k=h-phoenix] { z-index: 2; & .plate { margin-top: 86px; } }
 }
 @keyframes adrift { from { transform: translateY(6px) rotate(-3deg); } to { transform: translateY(-10px) rotate(4deg); } }
-@media (prefers-reduced-motion: reduce) { body.inplace :is(.denfire svg, .board .breathe, .adrift, .stir, .candlehere .fl) { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { body.inplace :is(.denfire svg, .heart, .board .breathe, .adrift, .stir, .candlehere .fl) { animation: none !important; } }
 body.inplace.slowed .board * { animation: none !important; }

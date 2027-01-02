@@ -33,7 +33,7 @@ import { managerStrip } from './managers';
 import { genreChip, genreSection } from './genres';
 import { GENRE } from '../content/genres';
 
-export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; plot: number | null; bed: number | null; moving: number | null; seating: string | null; test: boolean; speed: number; /** The desk is drawn as a room, and this is what's open beside it. */ room: boolean; peek: string | null; /** What's open beside the other rooms. */ look: string | null }
+export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; plot: number | null; seating: string | null; test: boolean; speed: number; /** The desk is drawn as a room, and this is what's open beside it. */ room: boolean; peek: string | null; /** What's open beside the other rooms. */ look: string | null }
 const STAGE_NAME: Record<Stage, string> = { letters: 'Letters', words: 'Words', pages: 'Pages', books: 'Books' };
 const HELPER_OF = Object.fromEntries(HELPER_IDS.map(h => [HELPERS[h].stage, h])) as Record<Stage, HelperId>;
 const bar = (p: number, cls = '') => `<span class="bar ${cls}"><i style="width:${(Math.max(0, Math.min(1, p)) * 100).toFixed(1)}%"></i></span>`;
@@ -98,8 +98,8 @@ export function spines(s: GameState, v: View): string {
 /** What to open when you follow a goal to its room. */
 export function lookFor(g: { id: string; tab: string }): string {
   const [k, a = ''] = g.id.split('-'); if (k === 'ending') return `:shelf:${a}`; if (['seat', 'told'].includes(k)) return '';
-  const to = ({ node: 'ash', branch: 'ash', deep: 'ash', genre: 'genres', together: 'genres', page: 'pages', pages: 'pages', words: 'pages', pairs: 'pairs', set: 'ash', forget: 'forget', unwrite: 'unwrite', memory: 'memories', whisper: 'whispers', last: 'last', egg: 'eggs', author: 'authority' } as Record<string, string>)[k];
-  return to ? `:${to}` : ['scene', 'level'].includes(k) ? `:who:${a}` : k === 'grow' ? `:pet:${a}` : '';
+  const to = ({ node: 'ash', branch: 'ash', deep: 'ash', genre: 'genres', together: 'genres', page: 'pages', pages: 'pages', words: 'pages', pairs: 'pairs', set: 'ash', forget: 'forget', unwrite: 'unwrite', memory: 'memories', whisper: 'whispers', last: 'last', egg: 'eggs', plants: 'beds', bloom: 'beds', author: 'authority' } as Record<string, string>)[k];
+  return to ? `:${to}` : ['scene', 'level'].includes(k) ? `:who:${a}` : k === 'grow' ? `:pet:${a}` : k === 'home' ? `:home:${a}` : '';
 }
 export function nextPanel(s: GameState, v: View): string {
   if (!s.stats.reveal.next) return '';
