@@ -4,14 +4,15 @@ import { CURSES } from '../src/content/curses';
 import { ENDINGS } from '../src/content/endings';
 import { JOBS, PEOPLE } from '../src/content/people';
 import { LAST_PAGE } from '../src/content/lastpage';
+import { PAIRS } from '../src/content/pairs';
 import { SETS } from '../src/content/sets';
-import { advance, awayWork, goAway, hire, press } from '../src/core/engine';
+import { LONGEST, advance, awayWork, goAway, hire, press, thickness, worth } from '../src/core/engine';
 import { N } from '../src/core/num';
-import { assign, lessons, skill } from '../src/core/people';
+import { assign, lessons, setFire, skill } from '../src/core/people';
 import { buyDeep, buyLater, decreeProblem, endStory, forget, forgetReady, forgetSigns, lastReady, toggleClause, toggleCurse, unwrite, unwriteReady } from '../src/core/resets';
 import { rulesOf, touch } from '../src/core/rules';
 import { deserialize, serialize } from '../src/core/save';
-import { beginLibrary, burn, canBurn } from '../src/core/shelves';
+import { beginLibrary, burn, buyNode, canBurn, pairBlock, shelvePair } from '../src/core/shelves';
 import { newGame } from '../src/core/state';
 import { HELPER_IDS, type GameState } from '../src/core/types';
 
@@ -123,4 +124,25 @@ describe('the Overseer', () => {
     expect((a.staff.quill.hires - from) / 10).toBeCloseTo(lessons(a), 6); expect(lessons(a)).toBeGreaterThan(1); a.characters.met.pip.level = 200; expect(lessons(a)).toBe(3);
     a.desk.words = N(1e12); a.stats.reveal.binder = true; if (hire(a, 'binder', 1)) expect(a.staff.binder.hires).toBe(empty + 1);
   });
+});
+
+describe('the + on a special pair', () => {
+  const p = PAIRS[0], [a, b] = p.of, other = PAIRS.flatMap(x => x.of).filter(x => x !== a && x !== b)[0];
+  const at = (slots: unknown[]) => { const s = newGame(); s.phase = 'shelving'; s.shelves.burns = 9; s.stats.reveal.binding = true; for (const i of [a, b, other]) s.shelves.owned[i] = { edition: 1, at: 1 }; s.shelves.pairs[p.id] = 0; s.shelves.slots = slots as never; return s; };
+  it('fills an empty place', () => { const s = at([{ a: other }, null]); expect(shelvePair(s, p.id)).toBe(true); expect(s.shelves.slots).toEqual([{ a: other }, { a, b }]); expect(pairBlock(s, p.id)).toBe('up'); expect(shelvePair(s, p.id)).toBe(false); });
+  it('joins whichever is up there alone, even on a full shelf', () => { const s = at([{ a: other }, { a: b }]); expect(shelvePair(s, p.id)).toBe(true); expect(s.shelves.slots).toEqual([{ a: other }, { a, b }]); const t = at([{ a: b }, { a }]); shelvePair(t, p.id); expect(t.shelves.slots).toEqual([null, { a, b }]); });
+  it('says why when it can’t', () => { expect(pairBlock(at([{ a: other }]), p.id)).toBe('full'); expect(pairBlock(at([{ a: other, b: a }, null]), p.id)).toBe('bound'); const s = at([null]); s.phase = 'writing'; expect(pairBlock(s, p.id)).toBe('writing'); expect(shelvePair(s, p.id)).toBe(false); const u = at([null]); delete u.shelves.pairs[p.id]; expect(pairBlock(u, p.id)).toBe('missing'); });
+});
+it('a book can’t get so long that it’s worth nothing', () => {
+  const s = newGame(); s.desk.book.thick = 1e300; s.desk.candle = 'pages'; s.desk.helpers.quill = 9000; s.stats.reveal.quill = true; advance(s, 30); expect(s.desk.book.thick).toBeLessThanOrEqual(LONGEST); expect(worth(s).toNumber()).toBeGreaterThan(1);
+  s.desk.book.thick = 1; s.shelves.owned.would_not_close = { edition: 1, at: 0 }; s.shelves.slots = [{ a: 'would_not_close' }]; touch(s); s.desk.book.done = s.desk.book.need.times('1e900'); expect(thickness(s)).toBe(LONGEST); expect(worth(s).toNumber()).toBeGreaterThan(1);
+});
+it('a shelf place bought mid-library doesn’t appear early after a reload', () => { const s = newGame(); s.shelves.slots = [null]; s.shelves.ash = N(1e9); expect(buyNode(s, 's1')).toBe(true); expect(deserialize(serialize(s)).shelves.slots.length).toBe(1); s.phase = 'shelving'; expect(deserialize(serialize(s)).shelves.slots.length).toBe(2); });
+
+it('the Fire desk burns by books, minutes or ash, and holds when told', () => {
+  const mk = () => { const s = newGame(); s.characters.forgets = 1; s.characters.tree = { m1: true, m2: true, m3: true }; s.characters.met = { ada: { level: 1, work: 0, scene: 0, tenure: 0 }, pip: { level: 1, work: 0, scene: 0, tenure: 0 } }; s.characters.jobs = { fire: 'ada', shelves: 'pip' }; s.shelves.burns = 5; s.phase = 'writing'; s.desk.books = 3; s.desk.ash = N(50); s.desk.clock = 200; s.shelves.bestBurn = N(100); touch(s); return s; }, go = (f: (s: GameState) => void) => { const s = mk(); f(s); advance(s, 0.1); return s.shelves.burns - 5; };
+  expect(go(s => { s.characters.fireAt = 3; })).toBe(1); expect(go(s => { s.characters.fireAt = 4; })).toBe(0); expect(go(s => { s.characters.fireAt = 3; s.characters.fireHold = true; })).toBe(0);
+  expect(go(s => { s.characters.fireBy = 'minutes'; s.characters.fireMin = 3; })).toBe(1); expect(go(s => { s.characters.fireBy = 'minutes'; s.characters.fireMin = 4; })).toBe(0);
+  expect(go(s => { s.characters.fireBy = 'ash'; s.characters.fireAsh = 50; })).toBe(1); expect(go(s => { s.characters.fireBy = 'ash'; s.characters.fireAsh = 75; })).toBe(0);
+  const s = mk(); s.characters.fireBy = 'minutes'; setFire(s, -999); expect(s.characters.fireMin).toBe(2); setFire(s, 5); expect(s.characters.fireMin).toBe(7); expect(deserialize(serialize(s)).characters.fireBy).toBe('minutes');
 });

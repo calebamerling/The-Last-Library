@@ -126,7 +126,8 @@ export interface Characters {
   forgets: number; eraForgets: number; memories: Num; eraMemories: Num;
   tree: Record<string, boolean>; met: Record<string, Met>; jobs: Record<string, string>;
   last: { ash: Num; books: number; deep: number }; // what the last Forget of this Unwrite was worth
-  plan: Stage[]; fireAt: number; nextHire: number; nextLight: number;
+  plan: Stage[]; fireAt: number; fireBy: 'books' | 'minutes' | 'ash'; fireMin: number; fireAsh: number; fireHold: boolean; // what the Fire desk waits for
+  nextHire: number; nextLight: number;
 }
 export interface Wing { unwrites: number; whispers: Num; tree: Record<string, boolean>; open: string[]; beaten: Record<string, boolean> }
 export interface Author { ended: boolean; authority: Num; tree: Record<string, number>; library: number; decree: string[]; best: number }

@@ -3,7 +3,7 @@ import { FEELINGS, JOBS, PEOPLE, PERSON, type Job } from '../content/people';
 import { affordable, bookFill, canHire, hire, moveCandle, nextMilestone, price, rates, type Emit } from './engine';
 import { mouseSkill } from './pets';
 import { rulesOf } from './rules';
-import { burn, beginLibrary, canBurn } from './shelves';
+import { burn, beginLibrary, canBurn, fireAsh } from './shelves';
 import { HELPERS } from './state';
 import { HELPER_IDS, type GameState, type HelperId } from './types';
 
@@ -104,11 +104,24 @@ export const overseen = (s: GameState) => HELPER_IDS.filter(id => !s.staff[id].m
 export const LESSON_MOST = 3;
 export const lessons = (s: GameState) => (staffed(s, 'hiring') ? Math.min(LESSON_MOST, 1 + 0.2 * skill(s, 'hiring')) : 1);
 export function clerkHires(s: GameState, emit: Emit) {
-  const c = s.characters, d = s.desk, boss = staffed(s, 'hiring'), rows = boss ? overseen(s) : HELPER_IDS;
-  const able = boss ? skill(s, 'hiring') : mouseSkill(s);
+  const c = s.characters, d = s.desk, boss = staffed(s, 'hiring'), rows = overseen(s);
+  const able = (boss ? skill(s, 'hiring') : 0) + mouseSkill(s); // the mouse lends the Overseer a paw
   if (!able || d.clock < c.nextHire) return;
   c.nextHire = d.clock + Math.max(8 / able, d.clock * 0.01);
   for (let i = 0; i < 12; i++) { const id = bestHire(s, rows); if (!id) return; const n = affordable(s, id); hire(s, id, n >= 20 ? Math.floor(n / 2) : 1, emit); }
+}
+/** The steps each setting moves in, and how far it goes. Ash is a share of your best fire since you last forgot. */
+export const FIRE_STEP = { books: { step: 1, big: 5, least: 1, most: 500 }, minutes: { step: 1, big: 10, least: 2, most: 720 }, ash: { step: 5, big: 25, least: 5, most: 200 } };
+export const fireSet = (s: GameState) => { const c = s.characters; return c.fireBy === 'minutes' ? c.fireMin : c.fireBy === 'ash' ? c.fireAsh : c.fireAt; };
+export function setFire(s: GameState, by: number) {
+  const c = s.characters, k = FIRE_STEP[c.fireBy], n = Math.max(k.least, Math.min(k.most, fireSet(s) + by));
+  if (c.fireBy === 'minutes') c.fireMin = n; else if (c.fireBy === 'ash') c.fireAsh = n; else c.fireAt = n;
+}
+function fireDue(s: GameState, early: number): boolean {
+  const c = s.characters;
+  if (c.fireBy === 'minutes') return s.desk.clock >= c.fireMin * 60;
+  if (c.fireBy === 'ash') return fireAsh(s).gte(s.shelves.bestBurn.times(c.fireAsh / 100).max(1));
+  return c.fireAt > 0 && s.desk.books >= Math.max(1, c.fireAt - early);
 }
 /** They won't burn a library younger than this: everyone needs time to find their hat. */
 const AUTO_MINIMUM = 120;
@@ -116,9 +129,9 @@ const AUTO_MINIMUM = 120;
 export function autoBurn(s: GameState, emit: Emit): 'stopped' | 'burned' | void {
   if (s.phase !== 'writing') return 'stopped';
   const c = s.characters;
-  if (!staffed(s, 'fire') || !staffed(s, 'shelves') || !canBurn(s) || !c.fireAt) return;
+  if (!staffed(s, 'fire') || !staffed(s, 'shelves') || !canBurn(s) || c.fireHold) return;
   const early = c.jobs.fire === 'wick' && c.met.wick.scene < 4 ? 2 : 0;
-  if (s.desk.clock < AUTO_MINIMUM || s.desk.books < Math.max(1, c.fireAt - early)) return;
+  if (s.desk.clock < AUTO_MINIMUM || !fireDue(s, early)) return;
   const res = burn(s, null, emit, true);
   if (!res) return;
   emit({ type: 'autoburn', ash: res.ash });

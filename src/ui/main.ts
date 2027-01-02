@@ -12,9 +12,9 @@ import { ENDING } from '../content/endings';
 import { PAIR } from '../content/pairs';
 import { STORIES } from '../content/stories';
 import { advance, affordable, closeBook, goAway, hire, moveCandle, press, toggleLamp, type AwayReport } from '../core/engine';
-import { beginLibrary, burn, buyNode, halfBurn, canBurn, keepable, placeEnding, refundTree, takeEnding } from '../core/shelves';
+import { beginLibrary, burn, buyNode, halfBurn, canBurn, keepable, placeEnding, refundTree, takeEnding, shelvePair } from '../core/shelves';
 import { fmt, fmtTime, hideNumbers } from '../core/num';
-import { assign, train } from '../core/people';
+import { assign, train, FIRE_STEP, setFire } from '../core/people';
 import { buyAuthor, buyDeep, buyLater, decreeProblem, endStory, forget, lastReady, toggleClause, toggleCurse, unwrite } from '../core/resets';
 import { SaveError, SaveFile, exportCode, importCode } from '../core/save';
 import { rulesOf, storyStrength } from '../core/rules';
@@ -168,6 +168,8 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   } else if (act === 'candle') { play(whoosh); if (litUp) fx.rise(at.right + 6, at.top + 2, litUp); litUp = ''; if (was.sock) { const a = mid(was.sock); if (Math.abs(a.y - p.y) > 9) fx.carry(a.x, a.y - 14, p.x, p.y - 14); } fx.sparks(p.x, p.y - 16, 8, '#ffb54d', 0.6); }
   else if (['node', 'later', 'author', 'deep'].includes(act)) { play(whoosh); const col = act === 'later' && view.tab === 'wing' ? '#d3a2ff' : '#ff9d45'; fx.sparks(p.x, p.y, 30, col, 1.3); fx.ring(p.x, p.y, col, at.width * 0.6); }
   else if (['pick', 'slot', 'take'].includes(act)) { if (JSON.stringify(s.shelves.slots) !== was.slots) { play(thump); const t = act === 'pick' ? [...document.querySelectorAll('.slot:not(.empty)')].pop()?.getBoundingClientRect() ?? at : at; fx.dust(mid(t).x, t.bottom, t.width / 3); } else play(clink); }
+  else if (act === 'pairup') { play(thump); play(chime); fx.sparks(p.x, p.y, 26, '#ffcf70', 1.1); fx.ring(p.x, p.y, '#ffd98a', at.width * 0.55); }
+  else if (act === 'unpair') play(thump);
   else if (act === 'train' || act === 'meet') { play(chime); fx.sparks(p.x, p.y, 18, '#bfe3a8'); }
   else if (act === 'curse') { play(bell); fx.sparks(p.x, p.y, 26, '#c084f5'); fx.ring(p.x, p.y, '#c084f5', 120); }
   else if (act === 'word' || act === 'swapwords') { const t = document.querySelector('.plinth .tome:not(.none)')?.getBoundingClientRect(); play(thump); if (t) { const m = mid(t); fx.sparks(m.x, m.y, 22, '#ff9d45', 1.1); } else fx.sparks(p.x, p.y, 8, '#ff9d45', 0.6); }
@@ -177,7 +179,7 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   else if (act === 'genre') { play(flip); fx.sparks(p.x, at.top + 44, 20, GENRE[document.activeElement?.getAttribute('data-k') ?? '']?.hue ?? '#ffcf70', 1); fx.dust(p.x, at.bottom, at.width / 3); }
   else if (act === 'plot' || act === 'platform' || act === 'ticket' || act === 'chair') play(clink);
   else if (act === 'sit') play(thump);
-  else if (act === 'bring' || act === 'feed' || act === 'part') { play(act === 'feed' ? flip : chime); const t = document.querySelector('.petcard.here .pen')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, mid(t).y, 22, '#ffb54d', 1.1); fx.dust(mid(t).x, t.bottom, t.width / 3); } }
+  else if (act === 'bring' || act === 'feed' || act === 'part') { play(act === 'feed' ? flip : chime); const t = [...document.querySelectorAll('.petcard.here .pen')].find(x => x.closest('.petcard')?.getAttribute('data-k')?.includes(s.pets.more[s.pets.more.length - 1] || s.pets.out))?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, mid(t).y, 22, '#ffb54d', 1.1); fx.dust(mid(t).x, t.bottom, t.width / 3); } }
   else if (act === 'lunch') { play(flip); const t = (document.querySelector('.perch[data-k*=worm]') ?? document.querySelector('.perch'))?.getBoundingClientRect(); if (t) { fx.carry(p.x, p.y, mid(t).x, mid(t).y); setTimeout(() => fx.dust(mid(t).x, t.bottom, 20), 380); } }
   else if (act === 'tempt') { play(flip); fx.dust(p.x, at.bottom, 30); }
   else if (act === 'door') play(creak);
@@ -278,6 +280,7 @@ const acts: Record<string, (a: string, b: string) => void> = {
   pick: id => { view.picked = view.picked === id ? null : id; if (view.picked) { const i = s.shelves.slots.findIndex(x => !x); if (i >= 0 && placeEnding(s, id, i)) view.picked = null; } },
   slot: i => { if (view.picked && placeEnding(s, view.picked, Number(i))) view.picked = null; },
   take: id => { takeEnding(s, id); },
+  pairup: id => { if (shelvePair(s, id)) { view.picked = null; save(); } }, unpair: id => { for (const x of PAIR[id]?.of ?? []) takeEnding(s, x); save(); },
   node: id => { if (buyNode(s, id)) save(); }, refund: () => { refundTree(s); },
   manager: id => { show(managerCard(s, id as HelperId), 'mgrdlg'); s.staff[id as HelperId].read = partsOf(s, id as HelperId); },
   managing: id => { if (toggleManager(s, id as HelperId)) { paint(dlg, managerCard(s, id as HelperId)); save(); } },
@@ -310,7 +313,7 @@ const acts: Record<string, (a: string, b: string) => void> = {
   deep: () => { buyDeep(s); }, later: id => { if (buyLater(s, id)) save(); }, author: id => { if (buyAuthor(s, id)) save(); },
   person: id => { view.person = view.person === id ? null : id; if (view.person) $('room').scrollIntoView({ block: 'start' }); }, train: id => { train(s, id); },
   seat: (job, id) => { if (id) assign(s, id, job as Job); else assign(s, s.characters.jobs[job], null); view.person = null; save(); },
-  fireat: n => { s.characters.fireAt = Math.max(0, s.characters.fireAt + Number(n)); },
+  fireat: n => { setFire(s, Number(n)); save(); }, fireby: b => { if (b in FIRE_STEP) { s.characters.fireBy = b as keyof typeof FIRE_STEP; save(); } }, firehold: () => { const c = s.characters; c.fireHold = !c.fireHold; if (!c.fireAt) c.fireAt = 12; save(); },
   plan: st => { const c = s.characters, t = st as Stage; c.plan = c.plan.includes(t) ? c.plan.filter(x => x !== t) : [...c.plan, t]; c.nextLight = 0; },
   curse: id => { toggleCurse(s, id); }, clause: id => { toggleClause(s, id); },
   forgetask: () => { choice = null; show(forgetDialog(s, null), 'burning-q'); }, meet: id => { choice = id; paint(dlg, forgetDialog(s, choice)); },

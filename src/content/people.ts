@@ -4,7 +4,7 @@ export const JOBS: { id: Job; title: string; /** the name on the desk, if it isn
   { id: 'writing', title: 'Writing', does: 'Presses the button for you.', bonus: 'Presses' },
   { id: 'hiring', title: 'Overseeing', sign: 'Overseer', does: 'Runs your managers. They keep hiring while you’re away, learn faster, and everyone works a little quicker. Does the hiring in person for any row with no manager yet.', bonus: 'Speed' },
   { id: 'lights', title: 'Lights', does: 'Carries the candle around the stages you choose.', bonus: 'Brightness' },
-  { id: 'fire', title: 'Fire', does: 'Burns the library at a size you set. Needs somebody in Shelves.', bonus: 'Ash' },
+  { id: 'fire', title: 'Fire', does: 'Burns the library for you, over and over, whenever you’ve told them to. Needs somebody in Shelves.', bonus: 'Ash' },
   { id: 'shelves', title: 'Shelves', does: 'Puts your shelf back after a fire and opens the next library.', bonus: 'Survivors' },
 ];
 export interface Person { id: string; name: string; from: string; role: string; habit: string; after: string; best: Job; scenes: [string, string, string, string] }

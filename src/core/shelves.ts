@@ -1,9 +1,9 @@
 import { ENDING } from '../content/endings';
-import { pairKey } from '../content/pairs';
+import { PAIR, pairKey } from '../content/pairs';
 import { NODE, TREE, type Branch } from '../content/tree';
 import { GENRE_OF } from '../content/genres';
 import { CLUES } from '../content/clues';
-import { advance, bookFill, cheapest, earn, openEndings, pickStory, thickness, type Emit } from './engine';
+import { LONGEST, advance, bookFill, cheapest, earn, openEndings, pickStory, thickness, type Emit } from './engine';
 import { drawWords, recordTitle } from './charred';
 import { canHalf, catSettles, duo, fireproofBooks, phoenixBurns, smallBooks } from './powers';
 import { carriedAsh, crabBooks, nourish, petsAtFire, third, type PetFire } from './pets';
@@ -120,7 +120,7 @@ function survivingBook(s: GameState): OpenBook | null {
   const k = thickness(s), grew = b.done.div(b.need).toNumber();
   const fires = Math.min(r.longBook ? MAX_FIRES : 5, b.fires + (!r.longBook || grew >= 1 ? 1 : 0));
   const fill = Math.min(0.999, bookFill(s));
-  return { ...b, need: N(1), thick: r.manual ? 1 : k, done: r.manual ? N(0) : N(fill * k), past: r.manual ? b.past + grew : 0, fires, presses: 0, litFor: 0, lit: {} };
+  return { ...b, need: N(1), thick: r.manual ? 1 : k, done: r.manual ? N(0) : N(fill * k), past: r.manual ? Math.min(LONGEST, b.past + grew) : 0, fires, presses: 0, litFor: 0, lit: {} };
 }
 
 // ---------- the shelf ----------
@@ -156,6 +156,24 @@ export function takeEnding(s: GameState, id: string): boolean {
   touch(s);
   sh.slots[i] = x.b ? { a: x.a === id ? x.b : x.a } : null;
   return true;
+}
+/** What stands between you and a special pair you've already found. Nothing, if both stories can be brought together right now. */
+export type PairBlock = 'up' | 'writing' | 'missing' | 'bound' | 'full' | null;
+export function pairBlock(s: GameState, id: string): PairBlock {
+  const p = PAIR[id], sh = s.shelves; if (!p || !(id in sh.pairs) || !p.of.every(x => sh.owned[x])) return 'missing';
+  const at = p.of.map(x => sh.slots.find(v => v && (v.a === x || v.b === x)));
+  if (at[0] && at[0] === at[1]) return 'up';
+  if (s.phase !== 'shelving') return 'writing';
+  if (at.some(v => v?.b)) return 'bound'; // it's keeping somebody else company
+  return at.some(Boolean) || sh.slots.some(v => !v) ? null : 'full';
+}
+/** Put a found pair on the shelf in one go. If either story is up there alone, the other joins it. */
+export function shelvePair(s: GameState, id: string): boolean {
+  if (pairBlock(s, id)) return false;
+  const sh = s.shelves, [a, b] = PAIR[id].of, alone = (x: string) => sh.slots.findIndex(v => v?.a === x);
+  const i = alone(a) >= 0 ? alone(a) : alone(b) >= 0 ? alone(b) : sh.slots.findIndex(v => !v);
+  for (const x of [a, b]) if (alone(x) >= 0) sh.slots[alone(x)] = null;
+  sh.slots[i] = { a, b }; touch(s); return true;
 }
 export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
   if (s.phase !== 'shelving') return false;

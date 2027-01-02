@@ -68,7 +68,7 @@ export function deserialize(text: string): GameState {
   if (shared && lone) lone.wrap = shared; delete (s.pets as { wrap?: unknown }).wrap;
   for (const m of Object.values(s.pets.met)) grownBefore(m);
   if (!raw.genres) readBefore(s);
-  fitSlots(s);
+  if (s.phase === 'shelving') fitSlots(s); // a place bought mid-library still waits for the fire
   return s;
 }
 

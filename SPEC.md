@@ -399,3 +399,7 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 - The old Hiring job is the Overseer (same job id, so saves carry over): managers keep hiring while you're away and learn up to 3× as fast, and everyone works a little quicker. It hires in person for rows without a manager, and leaves rows alone whose manager was told to stop.
 - Earning a creature's egg needs only what its card says (one finished book at least, no hidden minimum). If several are earned at once the rarest comes first. The card says what's in the way: an unfinished book, a full nest, or another egg in line.
 - The desk has one place for a creature, a second once 3 are met and a third at 6. A fused pair takes one place. All of them help at full strength and each grows only from its own food. A free place can be filled at any time; swapping and sending home happen between libraries.
+- A special pair you've found has a + button that puts both stories on the shelf together between libraries: into an empty place, or joining whichever of them is already up there alone. It never breaks up another bound pair.
+- A book's length stops at 1e300 times the usual, because an endless one would be worth nothing.
+- A manager told to stop is left alone by the Overseer and by any pet that hires.
+- The Fire job burns by itself when the library reaches a number of books, a number of minutes, or a share of the best fire since the last Forget, whichever the player picks, and can be told to hold. Shelves opens the next one. Locked desks say what the job does and which memory opens it.

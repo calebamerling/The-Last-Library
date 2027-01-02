@@ -160,15 +160,17 @@ function work(s: GameState, pages: Num) {
   if (has(s, 'two_desks')) { const two = s.desk.second ??= newBook(b.index, pickStory(s), r.length); two.done = two.done.plus(pages.times(deskTwoPace(s))); }
   b.done = b.done.plus(pages);
   if (!r.manual && (s.desk.candle === 'pages' || s.desk.wander === 'pages'))
-    b.thick += pages.div(b.need).toNumber() * thickShare(r);
+    b.thick = Math.min(LONGEST, b.thick + pages.div(b.need).toNumber() * thickShare(r));
 }
 export const thickShare = (r: Rules) => Math.min(0.93, B.thickShare + r.thicker);
 export const bookTarget = (s: GameState) => s.desk.book.need.times(s.desk.book.thick);
 export const bookFill = (s: GameState) => s.desk.book.done.div(bookTarget(s)).toNumber();
+/** Ordinary numbers stop a little past this, and a book of endless length would be worth nothing at all. */
+export const LONGEST = 1e300;
 /** How long the book is compared with an ordinary one. */
 export function thickness(s: GameState): number {
   const b = s.desk.book;
-  return rulesOf(s).manual ? Math.max(1, b.past + b.done.div(b.need).toNumber()) : b.thick;
+  return rulesOf(s).manual ? Math.min(LONGEST, Math.max(1, b.past + b.done.div(b.need).toNumber())) : b.thick;
 }
 export function worth(s: GameState, b = s.desk.book, k = thickness(s)): Num {
   const r = rulesOf(s), t = s.shelves.tree;

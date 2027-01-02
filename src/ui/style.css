@@ -331,3 +331,5 @@ body.asking .what { outline-offset: 3px !important; } .top:not(:has(#tabs button
 .xp { margin: 4px 0 0; font: 600 15px/1.2 var(--ui); color: #f0dcae; text-align: right; } .lvx { display: flex; justify-content: space-between; gap: 8px; } .lvx em { font-style: normal; font-weight: 600; color: #f0dcae; }
 .nestline { margin: 10px 0 0; max-width: 78ch; } @media (min-width: 1200px) { .nest:has(.lump + .lump) { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } .nest:has(.lump + .lump) .lump { align-items: start; } }
 .clutch { display: flex; justify-content: center; } .clutch > * { width: 62px; margin: 0 -11px; flex: none; } .clutch > :only-child { width: 96px; margin: 0; }
+.pairact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 2px; } .pairact .addpair b { font: 700 20px/0.8 var(--ui, inherit); margin-right: 3px; vertical-align: -1px; } .pairact small { opacity: .85; } .pairact .on { color: #8a3b12; font-weight: 700; opacity: 1; }
+.setter.firepick { gap: 6px; } .firesay { margin: 4px 0; } .firesay b { font: 21px/1.2 var(--book); color: var(--glow); }

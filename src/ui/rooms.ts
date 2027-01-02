@@ -7,7 +7,8 @@ import { JOBS, PEOPLE, PERSON } from '../content/people';
 import { MANAGERS } from '../content/managers';
 import { SETS } from '../content/sets';
 import { fmt, fmtTime, type Num } from '../core/num';
-import { feelingsAt, jobOpen, lessons, levelCost, offers, sceneNeed, skill } from '../core/people';
+import { feelingsAt, jobOpen, lessons, levelCost, offers, sceneNeed, skill, FIRE_STEP, fireSet } from '../core/people';
+import { rulesOf } from '../core/rules';
 import { authorCost, authorityFor, canBuyLater, clauseRoom, clausesOpen, cursesOpen, decreePoints, decreeProblem, decreeTarget, deepCost, deepOpen, forgetReady, forgetSigns, hasLater, lastReady, lastSigns, lecterns, memoryGain, unwriteReady, unwriteSigns, whisperGain, type Sign } from '../core/resets';
 import { STAGES, type GameState } from '../core/types';
 import { cover, portrait } from './art';
@@ -47,8 +48,8 @@ export function charactersTab(s: GameState, v: View): string {
   const c = s.characters, who = v.person;
   const desks = JOBS.map(j => {
     const id = c.jobs[j.id], open = jobOpen(s, j.id), p = id && PERSON[id];
-    if (!open) return `<div class="desk shut" data-k="${j.id}"><h4>${j.title}</h4><p>This desk is still under a dust sheet. Look in the Staffroom branch.</p></div>`;
-    const set = j.id === 'fire' && p ? `<div class="setter"><button class="chip act" data-act="fireat:-1" aria-label="One book fewer">−</button><span>${c.fireAt ? `Burn at ${c.fireAt} books` : 'Hold the match'}</span><button class="chip act" data-act="fireat:1" aria-label="One book more">+</button></div>${c.jobs.shelves ? '' : '<p class="warn">Waiting for somebody in Shelves.</p>'}`
+    if (!open) return `<div class="desk shut" data-k="${j.id}"><h4>${j.title}</h4><p>${j.does}</p><p class="sub">Still under a dust sheet. It opens with “${esc(MEMORY_TREE.find(n => n.id === ({ lights: 'm1', fire: 'm2', shelves: 'm3' } as Record<string, string>)[j.id])?.title ?? 'the Staffroom')}” in the Staffroom branch below.</p></div>`;
+    const set = j.id === 'fire' && p ? fireSetter(s)
       : j.id === 'lights' && p ? `<div class="setter">${STAGES.map(t => `<button class="chip act" data-act="plan:${t}" aria-pressed="${c.plan.includes(t)}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>` : j.id === 'hiring' && p ? overseerLine(s) : '';
     return `<div class="desk ${p ? '' : 'free'}" data-k="${j.id}"><h4>${j.sign ?? j.title}</h4><p>${j.does}</p>
       ${p ? `<p class="sits">${portrait(p.id)}<b>${esc(p.name)}</b> ${times(skill(s, j.id))}</p>${feelingsAt(s, j.id).map(f => `<p class="${f.factor > 1 ? 'like' : 'warn'}">${esc(f.text)}</p>`).join('')}${set}<button class="link" data-act="seat:${j.id}:">Send ${esc(p.name)} home</button>` : ''}
@@ -66,6 +67,13 @@ export function charactersTab(s: GameState, v: View): string {
   ${tree(s, 'Memories', c.memories, 'memories', 'What’s left when the library forgets. Spend them here, or on teaching people.', MEMORY_BRANCHES, MEMORY_TREE)}
   ${forgetOmen(s)}
   ${s.author.ended || (c.forgets < 2 && !s.wing.unwrites) ? '' : omen(unwriteReady(s) ? 'A door has appeared' : s.wing.unwrites ? 'Unwrite again' : 'There is a door that wasn’t here before', s.rail.trips ? 'It opens when all three of these are true.' : 'It opens when any three of these are true.', unwriteSigns(s), unwriteReady(s) ? `<button class="big wake" data-act="unwriteask">Unwrite, for ${whisperGain(s)} whispers</button>` : '')}`;
+}
+/** When to light the match: at a number of books, after a while, or once there's enough ash. */
+function fireSetter(s: GameState): string {
+  const c = s.characters, k = FIRE_STEP[c.fireBy], n = fireSet(s), btn = (d: number) => `<button class="chip act" data-act="fireat:${d}" aria-label="${d > 0 ? 'More' : 'Less'}, by ${Math.abs(d)}" ${off(d > 0 ? n >= k.most : n <= k.least)}>${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`;
+  const say = c.fireHold ? 'Holding the match' : c.fireBy === 'minutes' ? `Burn after ${n} minutes` : c.fireBy === 'ash' ? `Burn at ${n}% of your best fire` : n ? `Burn at ${n} ${n === 1 ? 'book' : 'books'}` : 'Holding the match';
+  const best = s.shelves.bestBurn, note = c.fireBy !== 'ash' || c.fireHold ? '' : `<p class="sub">${best.gt(0) ? `That’s ${fmt(best.times(n / 100))} ash. Your best since you last forgot is ${fmt(best)}.` : 'There hasn’t been a fire to compare with yet, so the first will be a small one.'}</p>`;
+  return `<div class="setter firepick">${(['books', 'minutes', 'ash'] as const).map(b => `<button class="chip act" data-act="fireby:${b}" aria-pressed="${c.fireBy === b}">${b[0].toUpperCase() + b.slice(1)}</button>`).join('')}</div><p class="firesay"><b>${say}</b></p><div class="setter">${btn(-k.big)}${btn(-k.step)}${btn(k.step)}${btn(k.big)}</div>${note}<button class="chip act" data-act="firehold" aria-pressed="${c.fireHold}">${c.fireHold ? 'Carry on burning' : 'Hold the match'}</button>${c.jobs.shelves ? '' : '<p class="warn">Waiting for somebody in Shelves, to open the next library.</p>'}${rulesOf(s).manual && !rulesOf(s).longBook ? '<p class="warn">A story on your shelf makes you close books by hand, and there’s nothing to burn until you do.</p>' : ''}`;
 }
 function overseerLine(s: GameState): string {
   const alone = MANAGERS.filter(m => !s.staff[m.id].met && s.stats.reveal[m.id]).map(m => m.runs), resting = MANAGERS.filter(m => s.staff[m.id].met && !s.staff[m.id].on).map(m => m.runs), has = MANAGERS.some(m => s.staff[m.id].met), and = (l: string[]) => l.join(', ').replace(/, ([^,]*)$/, ' and $1');

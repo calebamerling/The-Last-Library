@@ -41,7 +41,7 @@ export const newGame = (now = 0): GameState => ({
     ash: N(0), totalAsh: N(0), bestBurn: N(0), owned: {}, pile: [], slots: [null], tree: {}, pairs: {}, tried: {}, burns: 0, oil: 0,
     deep: 0, eraAsh: N(0), eraLongest: 0, eraBooks: 0, streak: 0, lastBurn: N(0),
   },
-  characters: { forgets: 0, eraForgets: 0, memories: N(0), eraMemories: N(0), tree: {}, met: {}, jobs: {}, last: { ash: N(0), books: 0, deep: 0 }, plan: ['words', 'books'], fireAt: 12, nextHire: 0, nextLight: 0 },
+  characters: { forgets: 0, eraForgets: 0, memories: N(0), eraMemories: N(0), tree: {}, met: {}, jobs: {}, last: { ash: N(0), books: 0, deep: 0 }, plan: ['words', 'books'], fireAt: 12, fireBy: 'books', fireMin: 10, fireAsh: 50, fireHold: false, nextHire: 0, nextLight: 0 },
   wing: { unwrites: 0, whispers: N(0), tree: {}, open: [], beaten: {} },
   author: { ended: false, authority: N(0), tree: {}, library: 1, decree: [], best: 0 },
   charred: { words: {}, title: [], made: {}, last: [] },

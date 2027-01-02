@@ -10,7 +10,7 @@ import { PERSON } from '../content/people';
 import { nextUp, nudge, secondsToBook, SIZES } from '../core/goals';
 import { fmt, fmtTime } from '../core/num';
 import { MAX_EDITION, bindShare, rulesOf, specialOf, strengthIn, storyStrength } from '../core/rules';
-import { bindingOpen, burnNeed, canBurn, canBuy, fireAsh, keepNeed, keepable, ownedIds, shelved } from '../core/shelves';
+import { bindingOpen, burnNeed, canBurn, canBuy, fireAsh, keepNeed, keepable, ownedIds, pairBlock, shelved } from '../core/shelves';
 import { titleSection } from './door';
 import { place } from '../core/rail';
 import { skyline } from './railart';
@@ -108,6 +108,15 @@ function leanLine(s: GameState, id: string | null, tilt: string[]): string {
   if (!id) { const n = PAIRS.filter(p => !(p.id in s.shelves.pairs) && p.of.every(x => s.shelves.owned[x])).length; return n ? `<p class="lean">${n === 1 ? 'Two of your stories belong' : `${n} pairs of your stories belong`} together, and you haven’t found ${n === 1 ? 'them' : 'them all'} yet. ${s.shelves.slots.some(x => !x) ? 'Fill the shelf first, then choose' : 'Choose'} a story below and watch which others lean.</p>` : ''; }
   const name = esc(ENDING[id]?.title ?? ''); return `<p class="lean">${tilt.length > 1 ? `“${name}” belongs with one of the ${tilt.length} stories that are leaning.` : tilt.length ? `“${name}” belongs with the one that’s leaning.` : `“${name}” has nobody waiting for it among the stories you own.`}</p>`;
 }
+/** One press puts a pair you've found on the shelf, or takes it down again. */
+function pairButton(s: GameState, id: string): string {
+  const no = pairBlock(s, id), free = s.phase === 'shelving';
+  if (no === 'up') return `<div class="pairact"><small class="on">On the shelf</small>${free ? `<button class="link" data-act="unpair:${id}">Take both down</button>` : ''}</div>`;
+  if (no === 'missing') return '';
+  const taken = no === 'bound' ? PAIR[id].of.find(x => s.shelves.slots.some(v => v?.b && (v.a === x || v.b === x))) : '';
+  const why = no === 'writing' ? 'After the next fire.' : no === 'full' ? 'The shelf’s full. Take something down first.' : taken ? `“${esc(ENDING[taken].title)}” is bound to another story.` : '';
+  return `<div class="pairact"><button class="chip act addpair" data-act="pairup:${id}" ${no ? 'aria-disabled="true"' : ''}><b>+</b> Put on the shelf</button>${why ? `<small>${why}</small>` : ''}</div>`;
+}
 export function shelvesTab(s: GameState, v: View): string {
   const tilt = s.phase === 'shelving' ? leaners(s, v.picked) : [];
   const sh = s.shelves, free = s.phase === 'shelving', own = ownedIds(s).filter(id => ENDING[id]), on = shelved(s), bind = bindingOpen(s);
@@ -140,7 +149,7 @@ export function shelvesTab(s: GameState, v: View): string {
   ${carried(s, v)}
   <section><h3>Stories you saved</h3><div class="cards">${own.map(card).join('')}</div>${lost ? `<h3>Stories without endings</h3><ul class="lost">${lost}</ul>` : ''}</section>
   ${ashTree(s)}
-  ${found.length ? `<section><h3 data-tip="binding">Special pairs</h3><div class="cards">${found.map(p => `<article class="card pairc" data-k="${p.id}"><div class="stand">${p.of.map(i => cover(i, sh.owned[i]?.edition ?? 1)).join('')}</div><header><h4>${esc(p.title)}</h4></header><p class="sub">${p.of.map(i => esc(ENDING[i].title)).join(' + ')}</p><p>${esc(p.rule)}</p><blockquote>${esc(PAIR[p.id].tale)}</blockquote></article>`).join('')}</div></section>` : ''}
+  ${found.length ? `<section><h3 data-tip="binding">Special pairs</h3>${free ? '<p class="sub">The + puts both stories on the shelf together.</p>' : ''}<div class="cards">${found.map(p => `<article class="card pairc" data-k="${p.id}"><div class="stand">${p.of.map(i => cover(i, sh.owned[i]?.edition ?? 1)).join('')}</div><header><h4>${esc(p.title)}</h4></header><p class="sub">${p.of.map(i => esc(ENDING[i].title)).join(' + ')}</p><p>${esc(p.rule)}</p>${pairButton(s, p.id)}<blockquote>${esc(PAIR[p.id].tale)}</blockquote></article>`).join('')}</div></section>` : ''}
   ${s.story.clues.length ? `<section><h3>Scraps that wouldn’t burn</h3><div class="clues">${CLUES.filter(c => s.story.clues.includes(c.id)).map(c => `<figure data-k="${c.id}"><figcaption>${esc(c.title)}</figcaption><p>${esc(c.text)}</p></figure>`).join('')}</div></section>` : ''}
   ${shelvesLater(s)}
   ${sh.burns >= 2 ? forgetOmen(s) : ''}`;
