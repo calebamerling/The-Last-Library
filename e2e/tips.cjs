@@ -16,7 +16,7 @@ async function run(b, name, options) {
   if (touch) { await p.tap('.chip[data-k=vocab]'); await tip(/faster, at everything.*Now×1\.6/); } else await point('.chip[data-k=vocab]', /faster, at everything.*Now×1\.6/); await snap('vocab');
   // the candle says what it would do, holding doesn't move it, and the timer stays when it's moved
   await point('[data-act="candle:books"]', /Without → with.*Next book.* → /); await snap('candle'); assert.equal(await get(() => library.s.desk.candle), null, 'explaining does not act');
-  const secs = async () => { const t = await p.textContent('.row[data-k=books] .what small'), m = t.match(/next in (?:(\d+)h ?)?(?:(\d+)m ?)?(?:(\d+)s)?/); assert(m && m[0].length > 8, t); return (+(m[1] || 0) * 60 + +(m[2] || 0)) * 60 + +(m[3] || 0); };
+  const secs = async () => { const t = await p.textContent('.row[data-k=books] .what small'), m = t.match(/next (?:in )?(?:(\d+)h ?)?(?:(\d+)m ?)?(?:(\d+)s)?/); assert(m && (m[1] || m[2] || m[3]), t); return (+(m[1] || 0) * 60 + +(m[2] || 0)) * 60 + +(m[3] || 0); };
   await get(() => { library.s.desk.book.done = library.s.desk.book.need.times(0); library.draw(); }); const was = await secs(); await press('[data-act="candle:books"]'); const now = await secs(); assert(now < was / 2 && now > 0, `${was}s to ${now}s`); assert.match(await p.textContent('.row[data-k=books] .what small'), /×3 by candlelight/); await snap('lit');
   await point('[data-act="hire:quill"]', /Every tenth.*You have12/); assert.equal(await get(() => library.s.desk.helpers.quill), 12);
   // the ? button: tap anything, and nothing happens but words

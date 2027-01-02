@@ -35,7 +35,7 @@ export function gauge(s: GameState, at: Stage | null): Gauge {
 }
 const perSecond = (st: Stage, v: Num) => `${fmt(v, st === 'pages' ? 2 : 1)}/s`;
 /** What the candle is doing for the row it's on, short enough to sit under the number. */
-export const litLine = (s: GameState, st: Stage) => `<em class="by">${times(rates(s).light[st])} by candlelight${{ letters: `, presses ×${B.litPress}`, words: ', vocabulary grows', pages: ', books get thicker', books: '' }[st]}</em>`;
+export const litLine = (s: GameState, st: Stage, short = false) => `<em class="by">${times(rates(s).light[st])} by candlelight${short ? '' : { letters: `, presses ×${B.litPress}`, words: ', vocabulary grows', pages: ', books get thicker', books: '' }[st]}</em>`;
 /** The one number that changes most when the candle lands here. */
 export function candleChange(s: GameState, before: Gauge, st: Stage): string {
   const g = gauge(s, st);
@@ -160,7 +160,7 @@ export class Tips {
   constructor(private get: () => GameState, private draw: (f: () => string) => string, private changed: () => void) {
     this.box.id = 'tip'; this.box.setAttribute('role', 'tooltip'); this.box.setAttribute('popover', 'manual'); document.body.append(this.box);
     const on = (n: string, f: (e: any) => void, o: AddEventListenerOptions = {}) => document.addEventListener(n, f, o);
-    on('pointerover', (e: PointerEvent) => { if (e.pointerType !== 'mouse' || e.buttons) return; const t = tipAt(e.target); if (t?.el === this.at && t) return; this.hide(); if (t) this.wait = window.setTimeout(() => { if (t.el.matches(':hover')) this.show(t.el, t.key); }, this.asking ? 0 : 320); });
+    on('pointerover', (e: PointerEvent) => { if (e.pointerType !== 'mouse' || e.buttons) return; const t = tipAt(e.target); if (t?.el === this.at && t) return; this.hide(); if (t) this.wait = window.setTimeout(() => { if (t.el.matches(':hover')) this.show(t.el, t.key); }, this.asking ? 0 : t.key === 'write' ? 1200 : 320); });
     on('pointerdown', (e: PointerEvent) => {
       if (this.asking && (e.target as Element).closest?.('#write')) e.stopImmediatePropagation();
       this.hide(); if (e.pointerType === 'mouse' || this.asking) return;

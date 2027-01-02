@@ -23,6 +23,8 @@ import { forgetOmen, shelvesLater } from './rooms';
 import { HELPERS } from '../core/state';
 import { HELPER_IDS, STAGES, type GameState, type HelperId, type Stage } from '../core/types';
 import { STAGE_ART, cover } from './art';
+import { CANDLE } from './deskart';
+import { headed, shelfNow } from './deskroom';
 import { ICON } from './icons';
 import { esc } from './morph';
 import { litLine } from './tips';
@@ -31,7 +33,7 @@ import { managerStrip } from './managers';
 import { genreChip, genreSection } from './genres';
 import { GENRE } from '../content/genres';
 
-export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; plot: number | null; bed: number | null; moving: number | null; seating: string | null; test: boolean; speed: number }
+export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; plot: number | null; bed: number | null; moving: number | null; seating: string | null; test: boolean; speed: number; /** The desk is drawn as a room, and this is what's open beside it. */ room: boolean; peek: string | null }
 const STAGE_NAME: Record<Stage, string> = { letters: 'Letters', words: 'Words', pages: 'Pages', books: 'Books' };
 const HELPER_OF = Object.fromEntries(HELPER_IDS.map(h => [HELPERS[h].stage, h])) as Record<Stage, HelperId>;
 const bar = (p: number, cls = '') => `<span class="bar ${cls}"><i style="width:${(Math.max(0, Math.min(1, p)) * 100).toFixed(1)}%"></i></span>`;
@@ -40,7 +42,7 @@ const bar = (p: number, cls = '') => `<span class="bar ${cls}"><i style="width:$
 export function rows(s: GameState, v: View): string {
   const q = realRates(s), d = s.desk, r = rulesOf(s), R = s.stats.reveal, n0 = pressesForYou(s, r), writer = r.noStaff ? undefined : s.characters.jobs.writing;
   const count: Record<Stage, string> = { letters: fmt(d.letters), words: fmt(d.words), pages: fmt(d.pages), books: fmt(d.books) };
-  const rate: Record<Stage, string> = { letters: `${fmt(q.letters, 1)}/s`, words: `${fmt(q.words, 1)}/s`, pages: `${fmt(q.pages, 2)}/s`, books: r.manual ? 'the next closes when you say' : `next in ${fmtTime(secondsToBook(s))}` };
+  const rate: Record<Stage, string> = { letters: `${fmt(q.letters, 1)}/s`, words: `${fmt(q.words, 1)}/s`, pages: `${fmt(q.pages, 2)}/s`, books: r.manual ? (v.room ? 'you close it' : 'the next closes when you say') : `next ${v.room && (d.candle === 'books' || d.wander === 'books') ? '' : 'in '}${fmtTime(secondsToBook(s))}` };
   return STAGES.map(st => {
     const id = HELPER_OF[st], h = HELPERS[id];
     if (!(st === 'letters' ? R.quill : helperShown(s, id) || (st === 'words' && R.words) || (st === 'books' && d.books > 0) || (st === 'pages' && R.candle))) return '';
@@ -53,20 +55,23 @@ export function rows(s: GameState, v: View): string {
           <span class="hi">${ICON[id]}</span><span class="ht"><b>${n > 1 ? `${n} ${h.plural.toLowerCase()}` : h.title}</b><small>${fmt(price(s, id, n))} words</small></span><span class="hn">${have}</span>
           ${bar((have % 10) / 10, 'ten')}</button>`;
     const fixed = r.fixed && d.placed;
-    const sock = !R.candle ? '' : `<button class="sock ${lit ? 'on' : ''} ${wand ? 'on wander' : ''} ${glow ? 'glow' : ''}" data-act="candle:${st}" ${!canMoveCandle(s) && !canMoveCandle(s, 'wander') ? 'aria-disabled="true"' : ''} aria-pressed="${lit || wand}" aria-label="${lit ? (fixed ? 'Candle stays on' : 'Snuff the candle on') : 'Move the candle to'} ${STAGE_NAME[st]}">${ICON.candle}</button>`;
-    return `<div class="row ${lit || wand ? 'lit' : ''} ${glow ? 'glow' : ''} ${!d.candle && !d.wander && r.dark ? 'inkdark' : ''}" data-k="${st}">${sock}<div class="what"><b>${STAGE_ART[st]}${STAGE_NAME[st]}</b><span class="num">${count[st]}</span><small>${rate[st]}${st === 'letters' && n0 && !r.blind ? `<em class="by">${fmt(q.press.times(n0), 1)} from ${writer ? `${esc(PERSON[writer].name.split(' ')[0])}’s` : 'the'} ${fmt(n0, 1)} presses a second</em>` : ''}${lit || wand ? litLine(s, st) : ''}</small></div>${hire}</div>${have && !canHire(s, id) && ms - have === 1 ? '' : ''}`;
+    const sock = !R.candle ? '' : `<button class="sock ${lit ? 'on' : ''} ${wand ? 'on wander' : ''} ${glow ? 'glow' : ''} ${v.room && headed(s, id) ? 'beside' : ''}" data-act="candle:${st}" ${!canMoveCandle(s) && !canMoveCandle(s, 'wander') ? 'aria-disabled="true"' : ''} aria-pressed="${lit || wand}" aria-label="${lit ? (fixed ? 'Candle stays on' : 'Snuff the candle on') : 'Move the candle to'} ${STAGE_NAME[st]}">${v.room ? CANDLE : ICON.candle}</button>`;
+    return `<div class="row ${lit || wand ? 'lit' : ''} ${glow ? 'glow' : ''} ${!d.candle && !d.wander && r.dark ? 'inkdark' : ''}" data-k="${st}">${sock}<div class="what"><b>${STAGE_ART[st]}${STAGE_NAME[st]}</b><span class="num">${count[st]}</span><small>${v.room ? `<span>${rate[st]}</span>${lit || wand ? litLine(s, st, true) : ''}` : rate[st]}${st === 'letters' && n0 && !r.blind ? `<em class="by">${fmt(q.press.times(n0), 1)} from ${writer ? `${esc(PERSON[writer].name.split(' ')[0])}’s` : 'the'} ${fmt(n0, 1)} presses a second</em>` : ''}${(lit || wand) && !v.room ? litLine(s, st) : ''}</small></div>${hire}</div>${have && !canHire(s, id) && ms - have === 1 ? '' : ''}`;
   }).join('');
 }
 export function bulkBar(s: GameState, v: View): string {
   if (s.desk.helpers.quill < 10 && !s.stats.reveal.shelves) return '';
   return `<div class="underdesk">${managerStrip(s)}<div class="bulk" role="group" aria-label="How many to hire">${([1, 10, 'max'] as const).map(b => `<button data-act="bulk:${b}" aria-pressed="${v.bulk === b}">${b === 'max' ? 'Most' : `×${b}`}</button>`).join('')}</div></div>`;
 }
-export function extras(s: GameState): string {
+const closeWords = (s: GameState) => [canClose(s) ? '' : 'aria-disabled="true"', `${fmt(worth(s))} ash at ${fmt(thickness(s), 1)}×`];
+/** In the room this hangs out of the book itself. */
+export const closeRibbon = (s: GameState) => { if (!rulesOf(s).manual) return ''; const [no, what] = closeWords(s); return `<button data-k="close" class="chip closer" data-act="close" ${no}><b>Close the book</b><small>${what}</small></button>`; };
+export function extras(s: GameState, v: View): string {
   const r = rulesOf(s), d = s.desk, out: string[] = [lunchChip(s)];
   if (townNews(s)) out.push('<button data-k="town" class="chip act hot" data-act="go:town">The town has unfolded</button>');
   out.push(...deskNews(s), ...genreChip(s), ...gardenChips(s));
   if (d.vocab > 0.5) out.push(`<span data-k="vocab" class="chip">Vocabulary ×${r.blind ? '▒▒' : ((1 + d.vocab) ** 0.35).toFixed(2)}</span>`);
-  if (r.manual) out.push(`<button data-k="close" class="chip act" data-act="close" ${canClose(s) ? '' : 'aria-disabled="true"'}>Close the book: ${fmt(worth(s))} ash at ${fmt(thickness(s), 1)}× length</button>`);
+  if (r.manual && !v.room) { const [no, what] = closeWords(s); out.push(`<button data-k="close" class="chip act" data-act="close" ${no}>Close the book: ${what} length</button>`); }
   if (r.lamp) out.push(`<button data-k="lamp" class="chip act ${d.lampOn ? 'hot' : ''}" data-act="lamp" ${s.shelves.oil > 0 ? '' : 'aria-disabled="true"'}>${d.lampOn ? 'Put the lamp out' : 'Light the lamp'}: ${fmtTime(s.shelves.oil)} of oil${s.shelves.oil >= OIL_MAX ? ', full' : ''}</button>`);
   if (r.sprintFor) { const left = r.sprintFor + d.sprintExtra - d.clock; out.push(`<span data-k="rush" class="chip ${left > 0 ? 'hot' : ''}">${left > 0 ? `The rush lasts ${fmtTime(left)}` : 'The rush is over'}</span>`); }
   if (r.still) out.push(`<span data-k="still" class="chip ${d.still >= r.stillDelay ? 'hot' : ''}">${d.still >= r.stillDelay ? 'Keeping still. They’re faster.' : `Still in ${Math.ceil(r.stillDelay - d.still)}s`}</span>`);
@@ -82,17 +87,18 @@ export function burnBar(s: GameState): string {
 }
 /** What you can see out of the window, over the top of the shelf. */
 const outlook = (s: GameState) => { const p = place(s).id; return p === 'street' ? '' : `<div class="outlook" data-k="${p}" aria-hidden="true">${skyline(p, false)}${skyline(p, true)}</div>`; };
-export function spines(s: GameState): string {
+export function spines(s: GameState, v: View): string {
   const n = s.desk.books, show = Math.min(n, 26);
-  if (!n) return outlook(s) + perch(s);
+  if (!n && !v.room) return outlook(s) + perch(s);
   const g = [s.genres.pick, s.genres.second].map(x => GENRE[x]?.hue).filter(Boolean), dye = (i: number) => (g.length ? `color-mix(in srgb, ${g[i % g.length]} 62%, ${hue[(i * 5) % 8]})` : hue[(i * 5) % 8]);
   const hue = ['#8a2f20', '#a26a25', '#2f5f4e', '#6b3a60', '#33598a', '#70682c', '#a84e2e', '#454a78'];
+  if (v.room) return shelfNow(s, dye);
   return `${outlook(s)}<div class="spines" style="--pets:${seats(s).length}" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${dye(i)}"></i>`; }).join('')}</div>${perch(s)}`;
 }
 export function nextPanel(s: GameState, v: View): string {
   if (!s.stats.reveal.next) return '';
   const g = nextUp(s, v.tab), tip = nudge(s);
-  return `<h2>Next up</h2><ul>${g.map(x => `<li data-k="${x.size}"><button class="goal" data-act="go:${x.tab}"><small>${SIZES.find(z => z.id === x.size)!.title}</small><b>${esc(x.title)}</b>${x.detail ? `<em>${esc(x.detail)}</em>` : ''}${bar(x.progress)}</button><button class="pin" data-act="pin:${x.size}:${x.id}" aria-pressed="${x.pinned}" aria-label="${x.pinned ? 'Unpin' : 'Pin'} ${esc(x.title)}">${ICON.pin}</button></li>`).join('')}</ul>${tip ? `<p class="nudge">${esc(tip)}</p>` : ''}`;
+  return `<h2>Next up</h2><ul>${g.map(x => `<li data-k="${x.size}"><button class="goal ${x.title.length > 31 ? 'wordy' : ''}" data-act="go:${x.tab}"><small>${SIZES.find(z => z.id === x.size)!.title}</small><b>${esc(x.title)}</b>${x.detail ? `<em>${esc(x.detail)}</em>` : ''}${bar(x.progress)}</button><button class="pin" data-act="pin:${x.size}:${x.id}" aria-pressed="${x.pinned}" aria-label="${x.pinned ? 'Unpin' : 'Pin'} ${esc(x.title)}">${ICON.pin}</button></li>`).join('')}</ul>${tip ? `<p class="nudge">${esc(tip)}</p>` : ''}`;
 }
 
 // ---------- shelves ----------

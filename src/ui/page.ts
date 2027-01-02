@@ -40,6 +40,8 @@ export class PageView {
   private key = ''; private text = ''; private shown = -1;
   private ink: HTMLElement; private wet: HTMLElement; private dry: Text; private head: HTMLElement; private foot: HTMLElement; private canvas: HTMLCanvasElement; private cx: CanvasRenderingContext2D; private pens: HTMLElement[];
   private blur = 0; private scroll = 0; private w = 0; private h = 0; private flipped = 0; private lines: string[] = []; private linesFor = ''; private tipX = 40; private tipY = 70; private size = 21;
+  /** An open book on the desk: two pages, and the writing runs from the left one to the right. */
+  spread = false; private k = 1; private sheet = -1;
   /** Called when a sheet turns. */
   onFlip = () => {};
   constructor(public el: HTMLElement) {
@@ -50,9 +52,11 @@ export class PageView {
     this.canvas = el.querySelector('canvas')!; this.cx = this.canvas.getContext('2d')!;
     new ResizeObserver(() => this.resize()).observe(el); this.resize(); void document.fonts?.ready.then(() => { this.linesFor = ''; this.shown = -1; });
   }
-  private resize() { const k = Math.min(2, devicePixelRatio); this.w = this.el.clientWidth; this.h = this.el.clientHeight; this.canvas.width = this.w * k; this.canvas.height = this.h * k; this.cx.setTransform(k, 0, 0, k, 0, 0); this.linesFor = ''; this.shown = -1; }
+  private resize() { this.k = this.el.getBoundingClientRect().width / (this.el.offsetWidth || 1) || 1; const k = Math.min(2.5, devicePixelRatio * this.k); this.w = this.el.clientWidth; this.h = this.el.clientHeight; this.canvas.width = this.w * k; this.canvas.height = this.h * k; this.cx.setTransform(k, 0, 0, k, 0, 0); this.linesFor = ''; this.shown = -1; }
   /** Where the nib is, in window pixels. */
-  tip() { const b = this.el.getBoundingClientRect(); return { x: b.left + this.tipX, y: b.top + this.tipY }; }
+  tip() { const b = this.el.getBoundingClientRect(); return { x: b.left + this.tipX * this.k, y: b.top + this.tipY * this.k }; }
+  /** The window changed size round it. */
+  refit() { this.resize(); }
   update(s: GameState, dt: number, calm: boolean) {
     const b = s.desk.book, pages = b.done.toNumber(), speed = rates(s).books.toNumber();
     const target = speed > 0.5 ? 1 : speed > 0.25 ? 0.5 : 0;
@@ -61,12 +65,13 @@ export class PageView {
     const whole = !!s.shelves.owned[b.story] || s.desk.found.includes(b.story) || s.shelves.pile.includes(b.story);
     const g = shortOne(s), key = `${b.story}|${s.desk.books - s.desk.side}|${Math.min(n, 1e6)}|${whole}`, busy = this.blur > 0.5;
     if (!busy) {
+      this.pens[0].classList.remove('rest');
       if (key !== this.key) { if (this.key && this.shown > 40) this.turn(calm); this.key = key; this.text = pageText(b.story, whole, s.desk.books - s.desk.side + s.shelves.burns * 3, n % 40, wholeText(pagesDone(s).pop()?.key ?? ''), g.kind, g.tale); this.shown = -1; }
       const c = firstLetters(this.text, Math.round(part * PER_PAGE + 1e-6));
       if (c !== this.shown) {
         const grew = c > this.shown && this.shown >= 0; this.shown = c; const cut = Math.max(0, c - 5); this.dry.nodeValue = this.text.slice(0, cut); this.wet.textContent = this.text.slice(cut, c);
         const box = this.el.getBoundingClientRect(), q = this.wet.getClientRects(), r = q[q.length - 1];
-        if (r && c) { this.tipX = r.right - box.left; this.tipY = r.top - box.top + r.height * 0.72; } else { const i = this.ink.getBoundingClientRect(); this.tipX = i.left - box.left + 4; this.tipY = i.top - box.top + 22; }
+        const k = this.k; if (r && c) { this.tipX = (r.right - box.left) / k; this.tipY = (r.top - box.top + r.height * 0.72) / k; } else { const i = this.ink.getBoundingClientRect(); this.tipX = (i.left - box.left) / k + 4; this.tipY = (i.top - box.top) / k + (this.spread ? 18 : 22); }
         this.pen(0, this.tipX, this.tipY, calm); if (grew && !calm) { const q0 = this.pens[0]; q0.classList.remove('dab'); void q0.offsetWidth; q0.classList.add('dab'); }
       }
     } else if ((this.flipped += dt) > 2.6) { this.flipped = 0; this.turn(calm); }
@@ -91,35 +96,41 @@ export class PageView {
   }
   /** Fast writing: real lines from the book, with up to three quills finishing them at once. */
   private fast(story: string, dt: number, speed: number, hands: number, calm: boolean) {
-    const c = this.cx, left = this.w * 0.09 + 8, room = this.w * 0.82 - 8, small = this.w < 480;
-    this.size = small ? 18 : 21; const gap = this.size * 1.42, font = `${this.size}px "IM Fell English", serif`, tag = `${story}|${Math.round(this.w)}`;
+    const c = this.cx, { left, room, gap, top, rows, size } = this.plan(); this.size = size; const font = `${this.size}px "IM Fell English", serif`, tag = `${story}|${Math.round(this.w)}|${this.spread}`;
     if (tag !== this.linesFor) {
       this.linesFor = tag; this.lines = []; c.font = font; let line = '';
       for (const w of `${STORIES[story]?.body ?? ''} ${FRAGMENTS.join(' ')}`.split(/\s+/)) { if (c.measureText(`${line} ${w}`).width > room) { this.lines.push(line); line = w; } else line = line ? `${line} ${w}` : w; }
     }
-    this.scroll += dt * (calm ? 0.4 : 1.1 + speed * 0.4);
+    this.scroll += dt * (calm ? 0.4 : 1.1 + speed * (this.spread ? 0.25 : 0.4));
+    const sheet = this.spread ? Math.floor(this.scroll / rows) : -1; if (sheet !== this.sheet) { if (this.sheet >= 0 && sheet > 0) this.turn(calm); this.sheet = sheet; } // a real book fills both pages, and then you turn over
     c.clearRect(0, 0, this.w, this.h); c.font = font; c.textBaseline = 'alphabetic';
-    const top = small ? 66 : 84, rows = Math.floor((this.h - top - 44) / gap) + 1, base = Math.floor(this.scroll), f = this.scroll - base, feed = gap * (1 - Math.min(1, f / 0.16)) ** 2;
-    for (let r = 0; r < rows; r++) {
-      const text = this.lines[(base + r) % this.lines.length], back = rows - 1 - r, y = top + r * gap + feed, seen = back < hands ? Math.min(1, (f + back) / hands) : 1;
+    const line = Math.floor(this.scroll), f = this.scroll - line, base = this.spread ? sheet * rows : line, now = this.spread ? line - base : rows - 1, feed = this.spread ? 0 : gap * (1 - Math.min(1, f / 0.16)) ** 2;
+    for (let r = 0; r <= now; r++) {
+      const text = this.lines[(base + r) % this.lines.length], back = now - r, [x0, y0] = this.spot(r, left, top, gap), y = y0 + feed, seen = back < hands ? Math.min(1, (f + back) / hands) : 1;
       const cut = Math.round(text.length * seen), t = text.slice(0, cut);
-      c.globalAlpha = r === 0 ? Math.max(0, 1 - f * 1.4) : 0.72 + 0.28 * (r / rows); c.fillStyle = back < hands ? '#150e22' : '#332013'; c.fillText(t, left, y);
-      if (back < hands) { const x = left + c.measureText(t).width + 1; this.pen(back, x, y, calm); if (!back) { this.tipX = x; this.tipY = y; } this.pens[back].style.setProperty('--w', `${Math.sin(this.scroll * 47 + back * 2) * 5}deg`); }
+      c.globalAlpha = r === 0 && !this.spread ? Math.max(0, 1 - f * 1.4) : 0.72 + 0.28 * (r / rows); c.fillStyle = back < hands ? '#150e22' : '#332013'; c.fillText(t, x0, y);
+      if (back < hands) { const x = x0 + c.measureText(t).width + 1; this.pen(back, x, y, calm); if (!back) { this.tipX = x; this.tipY = y; } this.pens[back].style.setProperty('--w', `${Math.sin(this.scroll * 47 + back * 2) * 5}deg`); }
     }
-    c.globalAlpha = 1;
+    c.globalAlpha = 1; this.pens.forEach((q, i) => q.classList.toggle('rest', i > now)); // on a fresh sheet, the others wait until there’s a line for them
   }
-  /** Where each visible letter sits, for the fire to lift. */
+  /** How the quick writing is laid out: one column, or seven lines on each page of the spread. */
+  private plan() {
+    if (this.spread) return { left: 30, room: 256, gap: 24, top: 30, rows: 14, size: 17.5 };
+    const small = this.w < 480, size = small ? 18 : 21, gap = size * 1.42, top = small ? 66 : 84; return { left: this.w * 0.09 + 8, room: this.w * 0.82 - 8, gap, top, rows: Math.floor((this.h - top - 44) / gap) + 1, size };
+  }
+  private spot(r: number, left: number, top: number, gap: number): [number, number] { return this.spread && r > 6 ? [left + 302, top + (r - 7) * gap] : [left, top + r * gap]; }
+  /** Where each visible letter sits on screen, for the fire to lift. */
   letters(): Glyph[] {
     const out: Glyph[] = [], box = this.el.getBoundingClientRect();
     if (this.blur <= 0.5) {
-      for (const node of [this.dry, this.wet.firstChild]) { const t = node?.nodeValue ?? '', r = document.createRange(); for (let i = 0; i < t.length; i++) { if (/\s/.test(t[i])) continue; r.setStart(node!, i); r.setEnd(node!, i + 1); const q = r.getBoundingClientRect(); out.push({ ch: t[i], x: q.left - box.left, y: q.top - box.top + q.height * 0.72, size: parseFloat(getComputedStyle(this.ink).fontSize) }); } }
+      for (const node of [this.dry, this.wet.firstChild]) { const t = node?.nodeValue ?? '', r = document.createRange(); for (let i = 0; i < t.length; i++) { if (/\s/.test(t[i])) continue; r.setStart(node!, i); r.setEnd(node!, i + 1); const q = r.getBoundingClientRect(); out.push({ ch: t[i], x: q.left - box.left, y: q.top - box.top + q.height * 0.72, size: parseFloat(getComputedStyle(this.ink).fontSize) * this.k }); } }
       return out;
     }
-    const c = this.cx, small = this.w < 480, left = this.w * 0.09 + 8, gap = this.size * 1.42, top = small ? 66 : 84, rows = Math.floor((this.h - top - 44) / gap) + 1, base = Math.floor(this.scroll); c.font = `${this.size}px "IM Fell English", serif`;
-    for (let r = 0; r < rows; r++) { const t = this.lines[(base + r) % this.lines.length] ?? ''; for (let i = 0; i < t.length; i++) if (t[i] !== ' ') out.push({ ch: t[i], x: left + c.measureText(t.slice(0, i)).width, y: top + r * gap, size: this.size }); }
+    const c = this.cx, k = this.k, { left, gap, top, rows } = this.plan(), line = Math.floor(this.scroll), base = this.spread ? Math.floor(line / rows) * rows : line, last = this.spread ? line - base : rows - 1; c.font = `${this.size}px "IM Fell English", serif`;
+    for (let r = 0; r <= last; r++) { const t = this.lines[(base + r) % this.lines.length] ?? ''; for (let i = 0; i < t.length; i++) if (t[i] !== ' ') { const [x0, y0] = this.spot(r, left, top, gap); out.push({ ch: t[i], x: (x0 + c.measureText(t.slice(0, i)).width) * k, y: y0 * k, size: this.size * k }); } }
     return out;
   }
-  title() { return this.head.textContent ?? ''; }
+  title() { const b = this.el.getBoundingClientRect(), h = this.head.getBoundingClientRect(); return { text: this.head.textContent ?? '', x: h.left - b.left + h.width / 2, y: h.top - b.top + h.height * (this.spread ? 0.72 : 0.6), size: parseFloat(getComputedStyle(this.head).fontSize) * this.k }; }
 }
 export interface Glyph { ch: string; x: number; y: number; size: number }
 const big = (n: number) => (n < 1e4 ? String(n) : n < 1e6 ? `${Math.floor(n / 1000)}K` : n < 1e9 ? `${(n / 1e6).toFixed(1)}M` : n.toExponential(1).replace('+', ''));

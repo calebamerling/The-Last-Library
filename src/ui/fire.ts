@@ -101,7 +101,7 @@ export function burnPage(page: PageView, opts: { seconds: number; calm: boolean;
 function drawSheet(page: PageView, r: DOMRect, letters: Glyph[], k: number): HTMLCanvasElement {
   const v = document.createElement('canvas'); v.width = r.width * k; v.height = r.height * k; const c = v.getContext('2d')!; c.scale(k, k);
   const g = c.createRadialGradient(r.width * 0.42, r.height * 0.22, 0, r.width * 0.42, r.height * 0.22, r.width * 0.85); g.addColorStop(0, '#f9efd6'); g.addColorStop(0.55, '#eddebb'); g.addColorStop(1, '#d6bf8c'); c.fillStyle = g; c.fillRect(0, 0, r.width, r.height); if (TILE.paper) { c.fillStyle = c.createPattern(TILE.paper, 'repeat')!; c.fillRect(0, 0, r.width, r.height); }
-  c.fillStyle = '#6d4a30'; c.textAlign = 'center'; c.font = 'italic 18px "IM Fell English", serif'; c.fillText(page.title(), r.width / 2, r.width < 480 ? 34 : 45);
+  c.fillStyle = '#6d4a30'; c.textAlign = 'center'; const h = page.title(); c.font = `italic ${h.size}px "IM Fell English", serif`; c.fillText(h.text, h.x, h.y);
   c.fillStyle = '#2b1a12'; c.textAlign = 'left'; for (const l of letters) { c.font = `${l.size}px "IM Fell English", serif`; c.fillText(l.ch, l.x, l.y); }
   return v;
 }

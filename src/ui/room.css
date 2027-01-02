@@ -1,0 +1,132 @@
+/* The desk as a room: a 1440 by 900 board that grows or shrinks to fit the window. Layers, from the back:
+   1 walls, window  2 fire, caller, shelf  3 people  4 smoke  5 shade (the dark)  6 glow  7 things to press  8 your own desk  9 what's on it  12 drawer */
+#roomart, #spots, #ribbon { display: none; }
+body.inroom {
+  overflow: hidden;
+  & .top { background: var(--t-wood), linear-gradient(#3b2413, #24140a); box-shadow: 0 1px 0 #d9a441aa, 0 6px 20px #0009; }
+  & #scene { display: none; }
+  & main { display: block; position: relative; flex: none; height: var(--tall, 800px); max-width: none; padding: 0; overflow: hidden; background: #1a0d10; }
+  & #desk { position: absolute; left: 0; top: 0; display: block; width: 1440px; height: 900px; transform: translate(var(--x), var(--y)) scale(var(--k)); transform-origin: 0 0; isolation: isolate; }
+  & :is(#roomart, #spots) { display: contents; } & #ribbon { display: block; }
+  & :is(.stage, .side, .press, #rail, #spines, #rows, .underdesk, .managers) { display: contents; }
+
+  /* the picture */
+  & #roomart > *, & .pane, & .crew { position: absolute; }
+  & #walls { left: -700px; top: -500px; width: 2840px; height: 1140px; z-index: 1; & svg { display: block; width: 100%; height: 100%; } }
+  & #window { left: 480px; top: 60px; width: 440px; height: 340px; z-index: 1; & > svg { position: absolute; inset: 0; width: 100%; height: 100%; } }
+  & .pane { left: 102px; top: 52px; width: 236px; height: 218px; overflow: hidden; container-type: size; clip-path: path("M0 218V99Q0 0 118 0T236 99V218Z"); filter: brightness(1.45) saturate(1.15); & > * { position: absolute; } & svg { display: block; width: 100%; height: 100%; } & .psky { left: -88px; top: -6px; width: 480px; height: 250px; } & .proofs { left: -60px; bottom: 0; width: 620px; height: 92px; } & .proofs.near { left: -130px; height: 66px; width: 700px; } & .w { fill: #ffd27a; } & .fall { inset: 0; width: 100%; height: 100%; transform: none; } & .fall i:nth-child(n+17) { display: none; } }
+  & #caller { left: 20px; top: 120px; width: 180px; height: 280px; z-index: 2; & svg { display: block; width: 100%; height: 100%; } & .bystove { position: absolute; left: 1090px; top: 282px; width: 117px; height: 195px; } }
+
+  /* light: a dark sheet laid over the room, with holes of light in it, and then the glow itself */
+  & .lights { left: -700px; top: -500px; width: 2840px; height: 1140px; pointer-events: none; } /* drawn by deskglow.ts */
+  & .dusk { z-index: 5; mix-blend-mode: multiply; }
+  & .gleam { z-index: 6; mix-blend-mode: screen; }
+  & #desk.inky { & .row .what { background: #0d1130ee; box-shadow: 0 0 0 1px #7f8fe055; } } /* a story that works best with the lights out */
+  &.opening #woodtop::after { opacity: 1; background: radial-gradient(620px 330px at 1420px 190px, transparent 40%, #12081af2), var(--t-wood); }
+  & #desk.calm :is(.fig, .flames) :is(svg, .tool) { animation: none; }
+
+  /* the fire you burn it all in */
+  & #fires { left: 1289px; top: 572px; z-index: 6; }
+  & .flames { position: absolute; transform: scale(var(--size)); transform-origin: 0 0; filter: hue-rotate(var(--turn)); transition: transform 1.2s var(--out); & span { position: absolute; left: var(--x); bottom: 0; width: 28px; margin-left: -14px; transform: scale(var(--k)); transform-origin: 50% 100%; } & svg { display: block; overflow: visible; transform-origin: 50% 92%; animation: lick .9s var(--d) infinite alternate ease-in-out; } & span:nth-child(2) svg { animation-duration: .7s; } & span:nth-child(3) svg { animation-duration: 1.15s; } }
+  & .flames { transition: transform 1.2s var(--out), opacity 1.5s; } & #desk.nofire .flames { opacity: 0; }
+
+  /* the people, who come up from behind their tables */
+  & #crew { left: 0; top: 0; z-index: 3; }
+  & .crew { top: 264px; width: 258px; height: 162px; } & .seats { position: absolute; inset: 0 -8px 0 -8px; padding: 0; overflow: hidden; } & .seats > * { margin-left: 8px; }
+  & .fig { position: absolute; bottom: 0; width: 126px; animation: popup .6s var(--spring) backwards; & svg { display: block; width: 100%; overflow: visible; transform-origin: 50% 100%; animation: atwork 2.6s var(--d) infinite alternate ease-in-out; } }
+  & .fig.far { width: 84px; filter: brightness(.9); } & .fig.near svg { animation-duration: 2.1s; } & .fig.chief { width: 128px; & svg { animation-duration: 3.8s; } } & .fig.chair { width: 62px; & svg { animation: none; } }
+  & .fig.q { width: 58px; & svg { animation: none; } } & .fig.q.far { width: 38px; filter: brightness(.82); & svg { animation: hangabout 3.3s var(--d) infinite alternate ease-in-out; } }
+  & .clutter { position: absolute; left: 0; bottom: 0; width: 258px; & svg { display: block; width: 100%; overflow: visible; } } & .clutter:not(.mid) { left: 0; }
+  & .tool { transform-box: fill-box; } & .nib { animation: scribble .9s var(--d) infinite steps(5); } & .hammer { transform-origin: 20% 90%; animation: tapping 1.1s var(--d) infinite steps(4); } & .settype { animation: setting 1.7s var(--d) infinite steps(4); }
+  & .dust { position: absolute; left: 0; bottom: -62px; width: 258px; transition: transform .9s var(--out), opacity .7s .15s; & svg { display: block; width: 100%; } } & .dust.off { transform: translateY(-70px) rotate(-9deg) scale(1.08, .8); opacity: 0; }
+
+  /* this library's books, on the shelf behind everybody */
+  & .spines { position: absolute; left: 214px; top: 104px; width: 300px; height: 262px; z-index: 2; margin: 0; padding: 0; display: block; transform: rotate(-.8deg); transform-origin: 150px 262px; &::after { display: none; } & i { position: absolute; filter: brightness(1.5) saturate(1.1); border-radius: 2px 2px 0 0; } }
+
+  /* who's sitting about */
+  & .perch { z-index: 9; right: auto; bottom: auto; left: 1050px; top: 600px; width: 114px; filter: none; & svg { display: block; width: 100%; } }
+  & .perch:not(.warm):not([style*="--i:0"]) { z-index: 4; width: 96px; top: 149px; left: calc(1166px + (var(--i) - 1) * 130px); } & .perch.warm { left: calc(398px + var(--i) * 56px); top: 838px; width: 58px; } & .perch:hover { transform: translateY(-3px) scale(1.04); }
+
+  /* things you can reach for */
+  & .spot { position: absolute; z-index: 7; border-radius: 10px; transition: box-shadow .3s, background .3s; &:hover { box-shadow: 0 0 0 2px #ffcf7a88, 0 0 30px #ffb64855; } }
+  & .window { left: 582px; top: 112px; width: 236px; height: 218px; border-radius: 118px 118px 6px 6px; } & .cabinet { left: 884px; top: 92px; width: 246px; height: 190px; }
+  & .pot { z-index: 9; left: 1078px; top: 706px; width: 70px; height: 88px; &::before { content: ""; position: absolute; left: 8px; right: 2px; bottom: 2px; height: 12px; border-radius: 50%; background: #1a0a0c88; } & .plantart { position: absolute; left: -4px; bottom: 28px; width: 78px; height: 78px; } & > svg:last-child { position: absolute; left: 8px; bottom: 6px; width: 54px; } & .psway { animation-duration: 5s; } }
+  & .pot.ripe { box-shadow: 0 0 0 2px #ffcf7a, 0 0 26px #ffb648aa; animation: beckon 1.5s infinite alternate; }
+
+  /* who's at the door */
+  & #door { display: contents; }
+  & .caller-strip { position: absolute; z-index: 7; left: 14px; top: max(92px, calc(var(--top) + 9px)); width: 192px; min-height: 0; padding: 6px 7px 8px; display: block; text-align: center; overflow: visible; border-radius: 8px; background: #26111ceb; box-shadow: 0 0 0 1.5px #ffcf7a, 0 0 24px #ffb64855; & .mini, & .tome, & .cover { display: none; } & b { font-size: 18px; line-height: 1.1; white-space: nowrap; color: #ffd98a; } & small { font-size: 15.5px; } }
+  & button.caller-strip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 240px; } & .caller-strip:is(.waiting, .lent) { box-shadow: 0 0 0 1px #c9964a88; & b { white-space: normal; font-size: 17px; } } & button.waiting::after { left: 1106px; right: auto; top: 320px; width: 80px; height: 170px; } & .lent { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 9px; align-items: center; text-align: left; & :is(.tome, .cover) { display: block; --w: 32px; width: 32px; } & small { display: block; } }
+
+  /* the numbers, on the front of each table */
+  & .row { position: absolute; z-index: 7; top: 437px; width: 242px; min-height: 0; grid-template-rows: minmax(58px, auto) auto; padding: 0 !important; display: grid; grid-template-columns: 1fr !important; gap: 6px; border-radius: 0; background: none !important; box-shadow: none !important; overflow: visible; &::before { display: none; } }
+  & .row[data-k=letters] { left: 42px; } & .row[data-k=words] { left: 320px; } & .row[data-k=pages] { left: 598px; } & .row[data-k=books] { left: 876px; }
+  & .what { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; align-content: start; gap: 0 8px; min-height: 58px; padding: 5px 11px 6px; border-radius: 7px; background: #26111ce0; & b { font-size: 21px; color: #f0dfbc; & svg { display: none; } } & .num { text-align: right; font-size: 23px; line-height: 1.1; color: #fff8e8; text-shadow: none; } & small { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; font-size: 15.5px; line-height: 1.16; color: #dcc8a4; white-space: nowrap; text-shadow: none; & > span { grid-area: 1 / 2; } } & .by { display: block; grid-column: 1; margin: 0; color: #ffcf7a; font-style: normal; overflow: hidden; text-overflow: ellipsis; } & .by ~ .by { grid-column: 1 / -1; } }
+  & .row.lit .what { box-shadow: 0 0 0 1.5px #ffcf7a99, 0 0 30px #ff9d3a66; & b { color: #ffd98a; text-shadow: none; } & :is(.num, small) { text-shadow: none; } } & .row.glow:not(.lit) .what { box-shadow: 0 0 0 1px #ffcf7a66, 0 0 20px #ff9d3a44; } & .row.inkdark .what { background: #0d1024ee; }
+  & .hire { grid-template-columns: minmax(0, 1fr) auto; min-height: 50px; padding: 5px 12px 9px 11px; & .hi { display: none; } & b { font-size: 18px; } & small { font-size: 15.5px; } } & .hire[aria-disabled=true] { background: #4a2b2c; color: #f0dfbc; box-shadow: inset 0 0 0 1.5px #8a5f42; & small { color: #d6c19a; } } & .hire:not([aria-disabled=true], .none) { box-shadow: inset 0 1px 0 #fffbe6, 0 0 0 2px #ffcf7a, 0 4px 0 #6d4719, 0 0 24px #ffb64866; }
+  /* a whole table takes the candle; the candle itself stands at the end of it */
+  & .sock { position: absolute; left: -8px; top: -126px; width: 258px; height: 112px; min-height: 0; display: block; border-radius: 12px; transition: box-shadow .25s; & .candle { position: absolute; right: 8px; bottom: -4px; width: 42px; height: 70px; opacity: 1; filter: brightness(.62) saturate(.5); transform-origin: 50% 100%; transform: scale(.74); overflow: visible; } & .wax { transform: scaleY(.55); transition: transform .5s var(--out); } & .fl { opacity: 0; transform-origin: 0 -52px; } & .fl path { transform-box: fill-box; transform-origin: 50% 100%; } }
+  & .sock:not([aria-disabled=true]):hover { box-shadow: inset 0 0 0 2px #ffcf7a55; & .candle { filter: brightness(.95); transform: scale(.82); } } & .sock:focus-visible { outline-offset: -3px; }
+  & .sock.on .candle { transform: scale(1.06); filter: none; & .wax { transform: none; } & .fl { opacity: 1; transform: none; } } & .sock.beside .candle { right: 60px; } & .sock:is(.wander) .candle .o { fill: #59b4e6; } & .row:has(~ .nothing) { display: none; }
+  /* an overseer is drawn at the table: this is only the badge, and somewhere to press */
+  & .mgr { position: absolute; z-index: 8; top: 326px; width: 62px; height: 96px; padding: 0; border-radius: 10px; background: none; &::after { display: none; } & .mface { display: none; } & em { right: 2px; bottom: 6px; font-size: 15px; min-width: 25px; } &:hover { box-shadow: 0 0 0 2px #ffcf7a77; transform: none; } &.off em { background: #9a8a74; } &.news::before { right: 4px; top: 0; } }
+  & .mgr[data-k=quill] { left: 236px; } & .mgr[data-k=typesetter] { left: 514px; } & .mgr[data-k=scribe] { left: 792px; } & .mgr[data-k=binder] { left: 1070px; }
+  & .mgr.vacant { &::before { content: ""; position: absolute; left: 21px; top: 44px; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(#2b1710 52%, transparent 55%), conic-gradient(#ffb648 calc(var(--p) * 1%), #6b4a34 0); } }
+
+  /* your own desk */
+  & #woodtop { left: -700px; top: 560px; width: 2840px; height: 640px; z-index: 8; pointer-events: none; & svg { display: block; width: 100%; height: 100%; } &::after { content: ""; position: absolute; inset: 44px 0 0; background: var(--t-wood); opacity: .75; } }
+  & #openbook { left: 340px; top: 590px; width: 760px; height: 270px; z-index: 8; pointer-events: none; & svg { display: block; width: 100%; height: 100%; } }
+  & #page { position: absolute; z-index: 9; left: 412px; top: 612px; width: 616px; height: 196px; min-height: 0; max-width: none; margin: 0; padding: 0; background: none; box-shadow: none; &::before, &::after { display: none; } }
+  & .p-ink { position: absolute; left: 30px; top: 14px; width: 562px; height: 168px; margin: 0; columns: 2; column-gap: 46px; margin-top: -4px; column-fill: auto; font-size: 17.5px; line-height: 24px; overflow-wrap: normal; }
+  & .p-head, & .p-foot { position: absolute; top: auto; bottom: -4px; min-height: 0; font-size: 15.5px; line-height: 1.1; text-align: center; white-space: nowrap; color: #76502f; } & .p-head { left: 20px; width: 270px; } & .p-foot { left: 326px; right: auto; width: 270px; font-style: italic; }
+  & .quill svg { width: 74px; height: 90px; transform: rotate(calc(55deg + var(--w, 0deg))); } & .quill:nth-of-type(n+2) svg { width: 62px; height: 76px; } & .quill.dab svg { animation: dabflat .16s; } & .blank .quill svg { animation: hoverflat 2.6s infinite ease-in-out; }
+  & .leaf { left: 50%; width: 49%; padding: 0; overflow: hidden; background: linear-gradient(90deg, #c9aa78, #f8e8c2 14%, #fff5da); & .p-ink { left: -278px; } }
+  & #write { position: absolute; z-index: 9; left: 570px; top: 832px; width: 300px; min-height: 54px; max-width: none; font-size: 30px; }
+  & #burnbar { position: absolute; z-index: 9; left: 1172px; top: 576px; width: 234px; } & .burn { min-height: 62px; display: block; text-align: center; padding: 7px 10px; overflow: visible; filter: none; background: #b53a20; box-shadow: inset 0 0 0 2.5px #ffb46a, 0 6px 0 #3a0f0c, 0 10px 20px #0008; transition: transform .12s, filter .2s; & .flame { display: none; } & b { font-size: 24px; } & small { font-size: 15.5px; line-height: 1.15; } &::after { display: none; } &::before { content: ""; position: absolute; left: 24px; right: 24px; bottom: 100%; height: 270px; } &:hover:not([aria-disabled=true]) { filter: brightness(1.12); } }
+  & .burn.odd:not([aria-disabled=true]) { background: #b53a20; } & .burn[aria-disabled=true] { background: #3d2023; box-shadow: inset 0 0 0 2px #7a4b38, 0 6px 0 #1d0a0c; & :is(b, small) { color: #d6b894; } }
+  & #ribbon { position: absolute; z-index: 9; left: 888px; top: 814px; } & #ribbon .closer { width: 160px; padding: 9px 8px 20px; text-align: center; border-radius: 0; color: #ffeedd; background: linear-gradient(90deg, #7d1f2a, #b23544 20%, #a32d3b 80%, #76202a); box-shadow: 0 8px 14px #0007; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 12px), 0 100%); transition: transform .2s var(--out), filter .2s; & b { display: block; font: 21px/1.05 var(--book); } & small { display: block; font-size: 15px; line-height: 1.1; margin-top: 3px; color: #ffd8c0; } &[aria-disabled=true] { filter: brightness(.6) saturate(.6); } &:not([aria-disabled=true]):hover { transform: translateY(4px); filter: brightness(1.12); } }
+
+  /* notes pinned to it */
+  & #next { position: absolute; z-index: 9; left: 30px; top: 613px; width: 350px; margin: 0; & h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } & ul { display: grid; grid-template-columns: 166px 166px !important; gap: 9px 14px; } }
+  & #next li { position: relative; display: block; height: 113px; border-radius: 1px 1px 16px 1px; color: #2b1a12; background: linear-gradient(315deg, #c9a878 10px, #0000 11px), var(--note, #fff0c8); box-shadow: 2px 6px 10px #0007; rotate: -1.6deg; transition: transform .2s var(--out), rotate .2s; &:nth-child(2) { --note: #ffe2b0; rotate: 1.4deg; } &:nth-child(3) { --note: #f4e3d8; rotate: 1deg; } &:nth-child(4) { --note: #e6ecd8; rotate: -1.2deg; } &:hover, &:focus-within { z-index: 3; transform: scale(1.06); rotate: 0deg; height: auto; min-height: 113px; } }
+  & .goal { position: static; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 8px 10px 9px 12px; gap: 1px; & small { font-size: 14px; line-height: 1.1; color: #9a4a1c; } & b { font-size: 16px; line-height: 1.08; } & em { font-size: 15px; line-height: 1.1; color: #6b4428; } & :is(b, em) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; } & .bar { margin-top: auto; height: 5px; background: #0002; box-shadow: none; flex: none; } }
+  & .goal.wordy { & b { -webkit-line-clamp: 3; } & em { -webkit-line-clamp: 1; } }
+  & #next li:hover :is(b, em), & #next li:focus-within :is(b, em) { -webkit-line-clamp: 9; } & #next li:is(:hover, :focus-within) .bar { margin-top: 6px; }
+  & .pin { position: absolute; right: 0; top: -6px; width: 34px; height: 34px; & svg { width: 17px; stroke: #a5724a; } &[aria-pressed=true] svg { stroke: #c8402c; filter: none; } &[aria-pressed=true] .f { fill: #e0543c; } }
+  & .nudge { position: absolute; left: 0; top: 243px; width: 356px; margin: 0; font-size: 16.5px; line-height: 1.15; }
+
+  /* how this library's going */
+  & #chips { position: absolute; z-index: 9; left: 1194px; top: 654px; width: 230px; max-height: 172px; margin: 0; padding: 9px 11px; display: flex; flex-flow: row wrap; gap: 5px 8px; align-content: start; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #8a5f42 transparent; border-radius: 6px; background: #26111cd6; rotate: 1deg; &:empty { display: none; } }
+  & .chip { padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: 15.5px; line-height: 1.2; color: #f4e6c8; flex: 1 1 100%; } & .chip.hot:not(.act) { background: none; box-shadow: none; color: #ffc873; } & .gchip i { margin-right: 5px; }
+  & #chips .chip.act { order: -1; min-height: 31px; padding: 5px 9px; border-radius: 6px; background: linear-gradient(#8a5a2b, #64401a); box-shadow: inset 0 1px 0 #ffdf9f66, 0 2px 0 #1d0c08; text-align: left; &.hot { background: linear-gradient(#dd6a2a, #a8390f); } &[aria-disabled=true] { background: #3a281a; } } & .catchip svg { width: 40px; flex: none; } & .catchip small { font-size: 14px; }
+  & .bulk { position: absolute; z-index: 9; left: 1194px; top: 836px; margin: 0 !important; gap: 6px; & button { min-width: 62px; min-height: 42px; font-weight: 700; background: #4a2b2c; box-shadow: inset 0 0 0 1.5px #c98a4e; text-shadow: none; } & [aria-pressed=true] { background: #e0a548; color: #2b1a12; } }
+
+  /* a closer look */
+  & #peeks { display: contents; } & .drawer { position: absolute; z-index: 12; left: 1040px; top: calc(var(--top) + 14px); width: 386px; max-height: calc(880px - var(--top)); overflow: hidden auto; padding: 18px 20px 20px; border-radius: 12px; background: linear-gradient(#3b2018f5, #261019f5); box-shadow: inset 0 0 0 1.5px #d9a44199, 0 20px 60px #000c; animation: drawerin .35s var(--out); & .peek { padding: 0; background: none; box-shadow: none; & header button { font-size: 28px; } } & .acts { margin-top: 18px; } & .sitter { grid-template-columns: 96px minmax(0, 1fr); & svg { width: 96px; height: 80px; } } & small { font-size: 16px; } }
+  & dialog:is(.mgrdlg, .reader)[open] { margin: 66px 18px 18px auto; max-height: calc(100dvh - 84px); animation: drawerin .35s var(--out); } & dialog.mgrdlg { width: min(470px, 40vw); } & dialog.reader { width: min(540px, 45vw); } & dialog:is(.mgrdlg, .reader)::backdrop { background: linear-gradient(90deg, #05020233, #050202a0); }
+
+  /* when it all goes up */
+  & #inferno { left: 0; top: 0; z-index: 6; opacity: 0; visibility: hidden; filter: hue-rotate(var(--firehue, 0deg)); transition: opacity .8s; & span { position: absolute; width: 28px; margin: -38px 0 0 -14px; transform: scale(0); transform-origin: 50% 90%; transition: transform 1.8s var(--d) var(--out); } & svg { display: block; transform-origin: 50% 92%; } }
+  &.ablaze {
+    & #inferno { opacity: 1; visibility: visible; & span { transform: scale(var(--k)); } & svg { animation: lick .7s var(--d) infinite alternate ease-in-out; } }
+    & .sheets { visibility: hidden; } & .flames { transform: scale(calc(var(--size) * 1.35)); }
+    & :is(.row, .mgr, .chips, .bulk, .burn, #write, #next, .caller-strip, .closer, .spot, .perch) { opacity: 0; transition: opacity .8s; pointer-events: none; } & .spines i { animation: char 2.6s calc(.5s + var(--n, 0) * .05s) forwards; }
+    & .fig svg { animation: none; } & .fig { translate: 0 150px; transition: translate .9s var(--spring); }
+  }
+  & #desk.calm #inferno { & span { transition: none; } & svg { animation: none; } }
+  & #toasts { top: 66px; bottom: auto; } /* news hangs over the mantelpiece, clear of everything you press */
+}
+@keyframes popup { from { transform: translateY(105%); } }
+@keyframes atwork { from { transform: translateY(1.5px) rotate(-.9deg); } to { transform: translateY(-1.5px) rotate(1deg); } }
+@keyframes hangabout { from { transform: translateY(5px) rotate(-7deg); } to { transform: translateY(-5px) rotate(8deg); } }
+@keyframes scribble { 0% { transform: translate(-7px, 1px) rotate(-4deg); } 25% { transform: translate(-2px, -1px) rotate(3deg); } 50% { transform: translate(3px, 1px) rotate(-3deg); } 75% { transform: translate(8px, -1px) rotate(4deg); } 100% { transform: translate(-7px, -3px); } }
+@keyframes tapping { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-24deg); } }
+@keyframes setting { 0%, 100% { transform: none; } 40%, 55% { transform: translate(5px, -8px); } }
+@keyframes dabflat { 35% { transform: rotate(48deg) translateY(3px); } 70% { transform: rotate(60deg); } }
+@keyframes hoverflat { 0%, 100% { transform: rotate(55deg); } 50% { transform: rotate(60deg) translateY(-5px); } }
+@keyframes drawerin { from { transform: translateX(60px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.inroom .tool, body.inroom .fig svg { animation: none !important; } }
+/* a computer that can't keep up gets a quieter room */
+body.inroom.slowed :is(.fig svg, .pane *) { animation: none; }
+/* somebody else lit it: one big breath of the fire, and everybody new comes up from behind the tables */
+body.inroom #desk.flare { & .flames { transform: scale(calc(var(--size) * 1.7)); transition-duration: .2s; } }

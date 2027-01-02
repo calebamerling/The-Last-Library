@@ -3,6 +3,7 @@ import '@fontsource/im-fell-english/400-italic.css';
 import '@fontsource/alegreya-sans/400.css';
 import '@fontsource/alegreya-sans/700.css';
 import './style.css';
+import './room.css';
 import { CURSE } from '../content/curses';
 import { AFTER, LAST_PAGE } from '../content/lastpage';
 import { PERSON, type Job } from '../content/people';
@@ -37,7 +38,7 @@ import { Scene, textures } from './scene';
 import { PET, TIERS } from '../content/pets';
 import { NIGHT_POST } from '../content/fusions';
 import { bringOut, sendHome, feed, feedBook, fuse, leaning, onDesk, part } from '../core/pets';
-import { afterFire, petsTab, wokeUp } from './pets';
+import { afterFire, petsTab, wokeUp, flameLine } from './pets';
 import { GENRE, TOGETHER, pct } from '../content/genres';
 import { chooseGenre, genresOpen, staysAt } from '../core/genres';
 import { PLANT } from '../content/garden';
@@ -61,11 +62,14 @@ import { arrival, ticketDialog } from './train';
 import { sky } from './townart';
 import { build, edition, moveBuilding, raise } from '../core/town';
 import { bell, chime, clink, creak, flip, knock, scratch, thump, whoosh } from './sound';
-import { bulkBar, burnBar, burnDialog, extras, nextPanel, rows, shelvesTab, spines, type View } from './views';
+import { bulkBar, burnBar, burnDialog, closeRibbon, extras, nextPanel, rows, shelvesTab, spines, type View } from './views';
+import { RoomLight, type Lit } from './deskglow';
+import { callerNow, candleSpot, crewNow, firesNow, furniture, paneNow, soot, spotsNow, wallsNow } from './deskroom';
+import { BLAZE, flame, openBook, woodtop } from './deskart';
 
 const q = new URLSearchParams(location.search), test = q.has('test');
 const file = new SaveFile(localStorage, test ? 'last-library-test' : 'last-library');
-const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, person: null, plot: null, bed: null, moving: null, seating: null, test, speed: 1 };
+const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, person: null, plot: null, bed: null, moving: null, seating: null, test, speed: 1, room: false, peek: null };
 let s: GameState = newGame(Date.now()), busy = false, asleep = false, choice: string | null = null;
 
 // ---------- frame ----------
@@ -73,8 +77,12 @@ document.getElementById('app')!.innerHTML = `
 <header class="top"><nav id="tabs" aria-label="Rooms"></nav><button id="ask" class="icon" data-act="ask" aria-label="What does this do?" aria-pressed="false">${ICON.ask}</button><button id="menu" class="icon" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
 <main>
   <section id="desk">
+    <div id="roomart" aria-hidden="true"><div id="walls"></div><div id="window"></div><div id="caller"></div><div id="fires"></div><div id="crew"></div>
+      <canvas class="lights dusk"></canvas><canvas class="lights gleam"></canvas>
+      <div id="inferno">${BLAZE.map(([x, y, k], i) => `<span style="left:${x}px;top:${y}px;--k:${k};--d:${((i * 0.37) % 1.9).toFixed(2)}s">${flame(i)}</span>`).join('')}</div><div id="woodtop">${woodtop()}</div><div id="openbook">${openBook()}</div></div>
+    <div id="spots"></div>
     <div class="stage"><div id="spines"></div><div id="page" class="page"></div>
-      <div class="press"><button id="write" type="button">Write a letter</button><div id="burnbar"></div></div></div>
+      <div class="press"><button id="write" type="button">Write a letter</button><div id="burnbar"></div><div id="ribbon"></div></div></div>
     <div class="side"><div id="door"></div><div id="chips" class="chips"></div><div id="rows"></div><div id="bulk"></div></div>
     <div id="rail"><div id="peeks"></div></div>
   </section>
@@ -99,9 +107,10 @@ function toast(title: string, text: string, cls = '', art = '') {
   while (box.children.length > 3) box.firstChild!.remove();
   setTimeout(() => el.classList.add('out'), 6500); setTimeout(() => el.remove(), 7200);
 }
+let flaring = 0;
 function onEvent(e: GameEvent) {
   if (e.type === 'ending') toast(ENDING[e.id].title, `The ending came: ${STORIES[e.id].end}`, 'ending', cover(e.id)), play(chime);
-  if (e.type === 'autoburn' && !away) { const b = $('burnbar').getBoundingClientRect(); if (b.width && b.top < innerHeight) { fx.rise(b.left + b.width / 2, b.top - 14, `+${fmt(e.ash)} ash`, '#ffc27a'); fx.sparks(b.left + b.width / 2, b.top + 10, 26, '#ff8a34', 1.4); } }
+  if (e.type === 'autoburn' && !away && e.ash.gt(0)) { const b = $('burnbar').getBoundingClientRect(); if (b.width && b.top < innerHeight) { fx.rise(b.left + b.width / 2, b.top - 14, `+${fmt(e.ash)} ash`, '#ffc27a'); fx.sparks(b.left + b.width / 2, b.top - 40, 26, '#ff8a34', 1.4); } $('desk').classList.add('flare'); clearTimeout(flaring); flaring = window.setTimeout(() => $('desk').classList.remove('flare'), 900); }
   if (e.type === 'pair') toast(PAIR[e.id].title, `These two belong together. ${PAIR[e.id].rule}`, 'pair', cover(PAIR[e.id].of[0])), play(chime);
   if (e.type === 'clue') toast('A scrap that wouldn’t burn', CLUES.find(c => c.id === e.id)!.title, 'clue');
   if (e.type === 'scene') { const p = PERSON[e.id]; toast(p.name, p.scenes[e.scene - 1], 'scene', portrait(e.id)); play(bell); }
@@ -142,7 +151,18 @@ function letterFromAway(a: AwayReport) {
 }
 function show(html: string, cls = '') { dlg.className = cls; dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
 const closeDlg = () => { if (dlg.open) dlg.close(); };
-dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
+/** What you pressed down on. Something that moves or is redrawn before you let go still counts, and sliding off it still doesn’t. */
+let down: { on: EventTarget | null; act: string; x: number; y: number } | null = null;
+document.addEventListener('pointerdown', e => { down = { on: e.target, act: (e.target as Element).closest?.('[data-act]')?.getAttribute('data-act') ?? '', x: e.clientX, y: e.clientY }; }, true);
+const slid = (e: MouseEvent, d: { x: number; y: number }) => Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12;
+const nowAt = (act: string) => [...document.querySelectorAll<HTMLElement>('[data-act]')].find(b => b.getAttribute('data-act') === act && b.offsetParent) ?? null;
+// if it was drawn again in between, a browser sends no click at all (after a touch, it looks again by itself)
+document.addEventListener('pointerup', e => { const d = down; if (!d?.act || e.pointerType === 'touch' || (d.on as Node).isConnected || slid(e, d)) return; down = null; nowAt(d.act)?.click(); }, true);
+function pressed(e: MouseEvent): Element | null {
+  const here = (e.target as Element).closest?.('[data-act]') ?? null, d = down; down = null;
+  return !e.detail || !d?.act || here?.getAttribute('data-act') === d.act || slid(e, d) ? here : nowAt(d.act);
+}
+dlg.addEventListener('click', e => { if (e.target === dlg && (!down || down.on === dlg)) closeDlg(); });
 
 // ---------- drawing ----------
 const mid = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
@@ -194,13 +214,43 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
 const helpersNow = () => Object.values(s.desk.helpers).reduce((a, b) => a + b, 0);
 /** The room is lit from wherever the candle stands. */
 function lightRoom() {
-  const k = view.tab === 'desk' || docked() ? document.querySelector('.sock.on') ?? $('page') : null, r = k?.getBoundingClientRect();
+  const k = view.tab === 'desk' || docked() ? document.querySelector('.sock.on .candle') ?? $('page') : null, r = k?.getBoundingClientRect();
+  if (view.room) lampRoom();
   scene.calm = fx.fx.calm = s.settings.calm; scene.set(view.tab, s.phase === 'shelving', place(s).id); scene.light(...(r ? [r.left + r.width / 2, r.top + r.height * 0.3] : [innerWidth / 2, innerHeight * 0.24]) as [number, number]);
 }
 /** Room for the desk and another room side by side. */
 const wide = matchMedia('(min-width: 1200px)');
-/** A visitor waits in the side column only if something else lives there, so a knock never moves the desk. */
-const placeDoor = (rail: boolean) => { const at = rail ? $('rail') : document.querySelector('.side')!; if ($('door').parentElement !== at) at.prepend($('door')); };
+/** On a computer the desk is a room. It's drawn on a board 1440 wide, and the board grows or shrinks to fit the window. */
+const BOARD = { w: 1440, h: 846, least: 760 };
+let fitted = '';
+function fitRoom() {
+  const top = document.querySelector<HTMLElement>('.top')!.offsetHeight, w = document.documentElement.clientWidth, h = Math.max(420, innerHeight - top - (test ? $('test').offsetHeight : 0)), tag = `${w} ${h}`; if (tag === fitted) return; fitted = tag;
+  const all = h / BOARD.h, k = all > 0.95 ? Math.min(w / BOARD.w, all) : Math.min(w / BOARD.w, 0.95, h / BOARD.least), spare = h / k - BOARD.h, below = Math.max(0, Math.min(110, spare * 0.45)); // a short window loses some ceiling; a tall one gains ceiling, and a deeper desk
+  const d = $('desk').style; d.setProperty('--k', k.toFixed(4)); d.setProperty('--x', `${((w - BOARD.w * k) / 2).toFixed(1)}px`); d.setProperty('--y', `${(h - (900 + below) * k).toFixed(1)}px`); d.setProperty('--top', `${(900 + below - h / k).toFixed(0)}px`); document.querySelector('main')!.style.setProperty('--tall', `${h}px`); page.refit();
+}
+window.addEventListener('resize', () => { fitted = ''; if (view.room) { fitRoom(); draw(); } });
+/** What's lit: the candle's light goes where the candle goes. */
+const light = new RoomLight(document.querySelector('.lights.dusk')!, document.querySelector('.lights.gleam')!);
+let lit: Omit<Lit, 'opening' | 'ablaze' | 'flare'> = { candle: null, wander: null, lamps: false, door: false, fire: false, dark: false, turn: 0, soot: 0 };
+function lampRoom() {
+  const at = (st: Stage | null) => (s.phase === 'writing' ? candleSpot(s, st) : null), d = $('desk').classList;
+  lit = { candle: at(s.desk.candle), wander: at(s.desk.wander), lamps: furniture(s).lamps, door: !!s.readers.visit && !document.querySelector('#caller .bystove'), fire: !!s.stats.reveal.burn, dark: !!rulesOf(s).dark && !s.desk.candle && !s.desk.wander, turn: flameLine(s)?.turn ?? 0, soot: soot(s) };
+  d.toggle('inky', lit.dark); d.toggle('nofire', !lit.fire); d.toggle('calm', s.settings.calm);
+}
+function shine(t: number) { const b = document.body.classList; light.tick(t, { ...lit, opening: b.contains('opening'), ablaze: b.contains('ablaze'), flare: $('desk').classList.contains('flare') }, calmNow(), b.contains('slowed')); }
+/** If the room can’t keep up for six seconds in a row, people stop swaying and the light flickers less often. */
+let frames = 0, since = 0, slow = 0;
+function pace(t: number) {
+  if (!view.room || busy || dlg.open || t - since > 4000) { frames = slow = 0; since = t; return; }
+  frames++; if (t - since < 2000) return; slow = frames / (t - since) < 0.04 ? slow + 1 : 0; frames = 0; since = t; if (slow > 2) document.body.classList.add('slowed');
+}
+function drawRoom() { paint($('walls'), wallsNow(s)); paint($('window'), paneNow(s)); paint($('caller'), callerNow(s)); paint($('fires'), firesNow(s)); paint($('crew'), crewNow(s)); paint($('spots'), spotsNow(s)); paint($('ribbon'), closeRibbon(s)); }
+/** Which way each room is from the desk, so the view can slide there. */
+const WAY: Record<string, [number, number]> = { town: [-1, 0], desk: [0, 0], shelves: [1, 0], garden: [1, 1], pets: [1, -1], characters: [2, 0], wing: [0, 2], author: [0, -2] };
+function slide(from: string, to: string, el: HTMLElement) {
+  const a = WAY[from], b = WAY[to]; if (!a || !b || calmNow()) return;
+  const x = Math.sign(b[0] - a[0]) * 90, y = Math.sign(b[1] - a[1]) * 60; el.animate([{ translate: `${x}px ${y}px`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+}
 /** The desk comes with you into every room but the street, as long as there's something being written. */
 const docked = () => wide.matches && s.phase === 'writing' && view.tab !== 'desk' && view.tab !== 'town' && !!s.stats.reveal.quill;
 /** Long rooms get a bar that jumps to each part. */
@@ -221,6 +271,8 @@ function walkOut() {
   const cls = s.phase === 'shelving' ? 'fold' : 'unfold', r = $('room'); r.classList.remove('fold', 'unfold'); void r.offsetWidth; r.classList.add(cls);
   for (let i = 0; i < 4; i++) setTimeout(() => play(flip), 150 + i * 190); setTimeout(() => r.classList.remove(cls), 2600);
 }
+/** With the desk kept to one side there’s no room for a visitor, so a knock never moves the buttons. The news still says they’re there. */
+const placeDoor = (dock: boolean) => { const at = dock ? $('rail') : document.querySelector('.side')!; if ($('door').parentElement !== at) at.prepend($('door')); };
 function draw() {
   const R = s.stats.reveal;
   const tabs = [...(R.town ? [['town', 'Town']] : []), ['desk', 'Desk'], ...(R.shelves ? [['shelves', 'Shelves']] : []), ...(R.garden ? [['garden', 'Garden']] : []), ...(R.pets ? [['pets', 'Pets']] : []), ...(R.characters ? [['characters', 'Characters']] : []), ...(R.wing ? [['wing', 'Forbidden Wing']] : []), ...(R.author ? [['author', 'The Author']] : [])];
@@ -228,13 +280,13 @@ function draw() {
   const blind = s.phase === 'writing' && rulesOf(s).blind;
   hideNumbers(blind); document.body.classList.toggle('blind', blind);
   document.body.dataset.room = view.tab; document.body.dataset.place = place(s).id;
-  const desk = view.tab === 'desk', dock = docked();
-  if (document.body.classList.toggle('docked', dock) !== ($('next').parentElement === $('desk'))) (dock ? $('desk') : document.querySelector('main')!).append($('next')); $('desk').hidden = !desk && !dock;
-  if (lastTab !== view.tab) { lastTab = view.tab; $('room').hidden = desk; window.scrollTo(0, 0); $('room').classList.remove('fold', 'unfold'); $('tabs').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); const r = $(desk ? 'desk' : 'room'); r.classList.remove('enter'); void r.offsetWidth; r.classList.add('enter'); setTimeout(() => r.classList.remove('enter'), 900); }
+  const desk = view.tab === 'desk', dock = docked(), room = view.room = desk && wide.matches;
+  document.body.classList.toggle('docked', dock); placeDoor(dock); if (document.body.classList.toggle('inroom', room) !== page.spread) { page.spread = room; fitted = ''; } if ((dock || room) !== ($('next').parentElement === $('desk'))) (dock || room ? $('desk') : document.querySelector('main')!).append($('next')); if (room) fitRoom(); else view.peek = null; $('desk').hidden = !desk && !dock;
+  if (lastTab !== view.tab) { const was = lastTab; lastTab = view.tab; if (was) slide(was, view.tab, $(desk ? 'desk' : 'room')); $('room').hidden = desk; window.scrollTo(0, 0); $('room').classList.remove('fold', 'unfold'); $('tabs').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); const r = $(desk ? 'desk' : 'room'); r.classList.remove('enter'); void r.offsetWidth; if (!room) r.classList.add('enter'); setTimeout(() => r.classList.remove('enter'), 900); }
   document.body.classList.toggle('opening', !R.quill);
   document.body.classList.toggle('dark', !s.desk.candle && !!R.candle && !s.desk.wander);
   if (desk || dock) {
-    paint($('door'), doorStrip(s)); paint($('rows'), rows(s, view)); paint($('chips'), extras(s)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s)); paint($('peeks'), desk && wide.matches ? sidePanel(s) : ''); const rail = !!$('peeks').innerHTML; $('desk').classList.toggle('norail', !rail); placeDoor(rail || dock);
+    paint($('door'), doorStrip(s)); paint($('rows'), rows(s, view)); paint($('chips'), extras(s, view)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s, view)); paint($('peeks'), view.peek ? sidePanel(s, view.peek) : ''); if (room) drawRoom();
     if (desk && landed && s.desk.books) flyBook(lastStory || s.desk.book.story); landed = 0; lastStory = s.desk.book.story;
     if (leveled) { const t = $('spines').querySelector(`.perch[data-k*="${levelWho}"]`)?.getBoundingClientRect(); if (t?.width && !busy) { fx.rise(mid(t).x - 24, t.top - 4, `Level ${leveled}`); fx.sparks(mid(t).x, mid(t).y, 12, '#ffcf70', 0.8); } leveled = 0; }
     if (learnt) { const t = $('chips').querySelector('.gchip')?.getBoundingClientRect(); if (t?.width && !busy) { fx.rise(t.left + 12, t.top, `Level ${learnt.level}`); fx.sparks(t.left + 20, mid(t).y, 12, '#ffcf70', 0.8); } learnt = null; }
@@ -265,7 +317,8 @@ const acts: Record<string, (a: string, b: string) => void> = {
   },
   ask: () => tips.ask(!tips.asking), guide: () => show(guide(s), 'guide'),
   close: () => { closeBook(s, onEvent); }, lamp: () => { toggleLamp(s); },
-  go: tab => { if (tab === 'door') { view.tab = 'desk'; acts.door('', ''); } else if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; view.plot = null; view.seating = null; } },
+  peek: which => { view.peek = view.peek === which ? null : which; },
+  go: tab => { view.peek = null; if (tab === 'door') { view.tab = 'desk'; acts.door('', ''); } else if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; view.plot = null; view.seating = null; } },
   platform: () => { view.plot = view.plot === PLATFORM ? null : PLATFORM; },
   board: () => { if (!departReady(s)) return; choice = null; offer(s); save(); show(ticketDialog(s, null), 'station-q'); },
   ticket: id => { choice = id; paint(dlg, ticketDialog(s, choice)); },
@@ -341,11 +394,12 @@ const acts: Record<string, (a: string, b: string) => void> = {
   jump: d => { void fetch(`./jumps/${d}.txt`).then(r => r.text()).then(t => { s = importCode(t); s.stats.lastSeen = Date.now(); view.tab = s.phase === 'shelving' ? 'shelves' : 'desk'; save(); }); },
 };
 document.addEventListener('click', e => {
-  const b = (e.target as Element).closest?.('[data-act]');
+  const b = pressed(e);
+  if (!b && view.peek && !(e.target as Element).closest?.('#peeks, #write, dialog')) { view.peek = null; draw(); }
   if (!b || b.getAttribute('aria-disabled') === 'true' || busy) return;
   const [name, a = '', ...rest] = b.getAttribute('data-act')!.split(':');
-  const at = b.getBoundingClientRect(), was = { helpers: helpersNow(), slots: JSON.stringify(s.shelves.slots), sock: document.querySelector('.sock.on')?.getBoundingClientRect() };
-  acts[name]?.(a, rest.join(':')); draw(); feel(name, at, was);
+  const at = b.getBoundingClientRect(), was = { helpers: helpersNow(), slots: JSON.stringify(s.shelves.slots), sock: document.querySelector('.sock.on .candle')?.getBoundingClientRect() };
+  acts[name]?.(a, rest.join(':')); draw(); feel(name, name === 'candle' ? b.querySelector('.candle')?.getBoundingClientRect() ?? at : at, was);
 });
 
 function shelfRect(): DOMRect | null { const a = $('spines').querySelectorAll('.spines i'); if (!a.length) return null; const x = a[0].getBoundingClientRect(), y = a[a.length - 1].getBoundingClientRect(); return new DOMRect(x.left, y.top, y.right - x.left, y.height); }
@@ -354,7 +408,7 @@ async function ignite(stop = false) {
   if (opts.length && !choice) return;
   closeDlg(); busy = true; view.tab = 'desk'; letGo(); draw();
   const first = s.shelves.burns === 0, calm = s.settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  $('page').scrollIntoView({ block: 'center' });
+  if (!view.room) $('page').scrollIntoView({ block: 'center' });
   const odd = leaning(s); document.body.style.setProperty('--firehue', `${odd?.ready ? PET[odd.id].turn : 0}deg`); document.body.classList.toggle('oddfire', !!odd?.ready);
   await burnPage(page, { seconds: calm ? 1.6 : first ? 6.5 : s.shelves.burns < 6 ? 5 : 4, calm, sound: s.settings.sound, spines: shelfRect() });
   document.body.classList.remove('oddfire');
@@ -464,8 +518,9 @@ write.addEventListener('contextmenu', e => e.preventDefault());
 write.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onePress(); } });
 document.addEventListener('keydown', e => { if (e.key === ' ' && e.target === document.body && !dlg.open && (view.tab === 'desk' || docked())) { e.preventDefault(); onePress(); } });
 
-// Keys for a computer: numbers for rooms, Q W E R to hire, space to write.
+// Keys for a computer: numbers for rooms, Q W E R to hire, space to write, Escape to shut what's open.
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && view.peek && !dlg.open) { view.peek = null; draw(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || busy || dlg.open || (e.target as Element).closest?.('input, textarea, select')) return;
   const room = /^[1-9]$/.test(e.key) ? $('tabs').querySelectorAll<HTMLElement>('button')[Number(e.key) - 1] : null, row = 'qwer'.indexOf(e.key.toLowerCase());
   const b = room ?? (row >= 0 && (view.tab === 'desk' || docked()) ? document.querySelector<HTMLElement>(`.hire[data-act="hire:${['quill', 'typesetter', 'scribe', 'binder'][row]}"]`) : null);
@@ -497,7 +552,7 @@ function loop(t: number) {
   if (!busy) catchUp(); else last = Date.now();
   if (holding && t >= nextAuto) { nextAuto = t + 200; onePress(); }
   if (!busy && view.tab === 'desk' && !$('desk').hidden) page.update(s, Math.min(0.1, (last - before) / 1000), s.settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches);
-  scene.frame(t);
+  if (view.room) shine(t); else scene.frame(t); pace(t);
   if (!busy && t - drawn > 100) { drawn = t; draw(); }
   if (Date.now() - savedAt > 10000 && !busy) { savedAt = Date.now(); save(); }
   requestAnimationFrame(loop);

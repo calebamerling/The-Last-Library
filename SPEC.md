@@ -392,6 +392,14 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 ### Finding special pairs
 - When you arrange the shelf you're told how many undiscovered pairs you own. Choose a story, and three others lean; one of them is its partner.
 
+### Rooms (agreed with the player, January 2027)
+- Screens become places you look into, in a lit storybook style. You click the things themselves. Rooms show names and key numbers; a click opens a side panel with the details, and anything ready glows. The tabs stay, and the view slides through the building between rooms.
+- **The Desk is the first room.** Order after it: Pets, Shelves, Characters, Garden (being rethought first), Forbidden Wing, Town. Each goes live when it's done; the others keep the old look until then.
+- Four tables with the workers sitting at them, more as you hire (a crowd of up to six stands for everybody, with the exact number beside it). Numbers, speeds and hire buttons are always in view. The candle stands on the table it helps and lights it; click another table to move it. Write and the page stay big and central.
+- The room grows: dust sheets come off, lamps, a cabinet and keepsakes turn up. Nothing in it gives away what's coming. After a fire it's scorched for about eight minutes, less when somebody sweeps up. The window has the town's weather.
+- Movement is gentle, and stops for the calm setting or a computer set to reduced motion. If the room stays under 40 frames a second for six seconds, people stop swaying and the light flickers less often.
+- A press counts for whatever was under the mouse when it went down, even if that moved or was redrawn before it came up.
+
 ### Computer first (the player's decision, January 2027)
 - Phones are no longer a target: the game has outgrown them. New screens are designed for a computer. What already works on a phone stays, but it isn't a reason to hold anything back.
 - From 1200 px wide: the desk has a third column with the garden (beds and inks you can pour) and the pet and egg. In every room but the town, the desk comes along on the left as long as something is being written, with the next goals under it. Long rooms have a bar that jumps to each part. The town shows its panel and the goals side by side.

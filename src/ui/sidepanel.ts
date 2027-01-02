@@ -29,4 +29,8 @@ function petCard(s: GameState): string {
   return `<section data-k="pets" class="peek"><header><button data-act="go:pets">Pets</button></header>${on.map(id => `<button class="sitter" data-k="pet-${id}" data-act="go:pets">${pet(id, stageOf(s, id))}<span><b>${esc(PET[id].title)}</b><small class="lvx">Level ${petLevel(s, id)}${petLevel(s, id) < TOP ? `<em>${xpLine(s, id)}</em>` : ''}</small>${petLevel(s, id) < TOP ? bar(levelPart(s, id)) : ''}</span></button>`).join('')}
   ${l.map(e => `<div class="sitter" data-k="egg-${e.id}">${egg(e.id)}<span><b>A warm egg</b><small>${fmtTime(Math.max(1, eggNeed(s, e) - e.warm))} to go${e.wrap ? `, ${wrapRate(e.wrap.id)}× as fast` : ''}</small>${bar(e.warm / eggNeed(s, e))}</span></div>`).join('')}${best !== undefined ? `<button class="chip act" data-k="tuck" data-act="tuck:${best}">Tuck ${esc(PLANT[s.garden.plots[best]!.id].title.toLowerCase())} round ${l.length > 1 ? 'an egg' : 'it'}</button>` : ''}</section>`;
 }
-export function sidePanel(s: GameState): string { const a = gardenCard(s), b = petCard(s); return a || b ? `${gardenDefs}${a}${b}` : ''; }
+/** Opens beside the desk when you reach for the plant on the sill, or a pet. */
+export function sidePanel(s: GameState, which: string): string {
+  const card = which === 'garden' ? gardenCard(s) : petCard(s); if (!card) return '';
+  return `${gardenDefs}<div class="drawer" data-k="${which}">${card}<div class="acts"><button class="link" data-act="peek:${which}">Close</button><button class="big" data-act="go:${which}">${which === 'garden' ? 'Go to the garden' : 'Go to the pets'}</button></div></div>`;
+}

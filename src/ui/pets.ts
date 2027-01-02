@@ -24,11 +24,13 @@ export const tier = (n: number) => `<i class="tier t${n}">${TIERS[n]}</i>`;
 const PLAIN = 12;
 
 /** Sitting at the end of the shelf, over the page. */
-export function perch(s: GameState): string {
-  const e = s.pets.eggs[0], on = seats(s);
-  if (on.length) return on.map((id, i) => { const two = bondOf(s, id); return `<button class="perch" style="--i:${i}" data-act="go:pets" data-k="${two ? two.join('-') : id}" aria-label="${esc(fusedName(s, id))}">${two ? fused(...two) : pet(id, stageOf(s, id))}</button>`; }).join('');
+export function perch(s: GameState, act = 'go:pets', room = false): string {
+  const e = s.pets.eggs[0], on = seats(s), warm = room ? nest(s).filter(x => PET[x.id]).map((x, i) => `<button class="perch warm" style="--i:${i}" data-act="${act}" data-k="egg-${x.id}" aria-label="A warm egg">${egg(x.id)}</button>`).join('') : '';
+  if (room) return perched(s, act) + warm;
+  if (on.length) return perched(s, act);
   return e && PET[e.id] ? `<button class="perch" data-act="go:pets" data-k="egg" aria-label="A warm egg">${egg(e.id)}</button>` : '';
 }
+const perched = (s: GameState, act: string) => seats(s).map((id, i) => { const two = bondOf(s, id); return `<button class="perch" style="--i:${i}" data-act="${act}" data-k="${two ? two.join('-') : id}" aria-label="${esc(fusedName(s, id))}">${two ? fused(...two) : pet(id, stageOf(s, id))}</button>`; }).join('');
 /** What the flame says, before you light it. */
 export function flameLine(s: GameState): { turn: number; text: string; short: string } | null {
   const l = leaning(s); if (!l) return null;
