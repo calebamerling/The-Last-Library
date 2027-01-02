@@ -6,7 +6,8 @@ import { BALANCE } from '../core/state';
 import { rulesOf } from '../core/rules';
 import type { GameState } from '../core/types';
 import { GENRE, GENRE_OF } from '../content/genres';
-import { titleTale } from '../content/words';
+import { wholeText } from '../content/pages';
+import { pagesDone } from '../core/charred';
 import { QUILL } from './art';
 
 const PER_PAGE = BALANCE.lettersPerWord * BALANCE.wordsPerPage;
@@ -60,7 +61,7 @@ export class PageView {
     const whole = !!s.shelves.owned[b.story] || s.desk.found.includes(b.story) || s.shelves.pile.includes(b.story);
     const g = shortOne(s), key = `${b.story}|${s.desk.books - s.desk.side}|${Math.min(n, 1e6)}|${whole}`, busy = this.blur > 0.5;
     if (!busy) {
-      if (key !== this.key) { if (this.key && this.shown > 40) this.turn(calm); this.key = key; this.text = pageText(b.story, whole, s.desk.books - s.desk.side + s.shelves.burns * 3, n % 40, s.charred.title.length === 2 ? titleTale(s.charred.title[0], s.charred.title[1]).trim() : '', g.kind, g.tale); this.shown = -1; }
+      if (key !== this.key) { if (this.key && this.shown > 40) this.turn(calm); this.key = key; this.text = pageText(b.story, whole, s.desk.books - s.desk.side + s.shelves.burns * 3, n % 40, wholeText(pagesDone(s).pop()?.key ?? ''), g.kind, g.tale); this.shown = -1; }
       const c = firstLetters(this.text, Math.round(part * PER_PAGE + 1e-6));
       if (c !== this.shown) {
         const grew = c > this.shown && this.shown >= 0; this.shown = c; const cut = Math.max(0, c - 5); this.dry.nodeValue = this.text.slice(0, cut); this.wet.textContent = this.text.slice(cut, c);

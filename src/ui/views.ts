@@ -11,7 +11,7 @@ import { nextUp, nudge, secondsToBook, SIZES } from '../core/goals';
 import { fmt, fmtTime } from '../core/num';
 import { MAX_EDITION, bindShare, rulesOf, specialOf, strengthIn, storyStrength } from '../core/rules';
 import { bindingOpen, burnNeed, canBurn, canBuy, fireAsh, keepNeed, keepable, ownedIds, pairBlock, shelved } from '../core/shelves';
-import { titleSection } from './door';
+import { pagesSection } from './pages';
 import { place } from '../core/rail';
 import { skyline } from './railart';
 import { townNews } from './town';
@@ -145,7 +145,7 @@ export function shelvesTab(s: GameState, v: View): string {
   return `${free ? `<div class="begin"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">Begin a new library</button></div>` : ''}
   ${genreSection(s)}
   <section><h3 data-tip="shelf">The shelf</h3><p class="sub">${free ? 'Changes stay until the next fire.' : 'These rules hold until you burn this library.'}${bind ? ' Two stories can be bound into one place. Some belong together.' : ''}</p>${bind && free ? leanLine(s, v.picked, tilt) : ''}<div class="slots">${slots}</div></section>
-  ${titleSection(s)}
+  ${pagesSection(s, v)}
   ${carried(s, v)}
   <section><h3>Stories you saved</h3><div class="cards">${own.map(card).join('')}</div>${lost ? `<h3>Stories without endings</h3><ul class="lost">${lost}</ul>` : ''}</section>
   ${ashTree(s)}

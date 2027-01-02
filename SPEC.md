@@ -286,17 +286,18 @@ Small changes made while building, and why.
 
 - **Everything on screen is drawn in code:** covers, portraits, rooms, textures and the fire, with no image files. "Calmer fire" in the menu, or a device set to reduce motion, turns the moving parts down. Slow phones get a softer fire instead of a jerky one.
 
-### Charred words (added later)
-- From the third fire on, words survive the flames: 24 in all, one to three a fire depending on the library's size. Copies burn a word in deeper, up to five levels.
-- Any two words make a title, in either order (552 in all). The first word's rule is strong and the second's is quiet, so "The Patient Fire" and "The Fire, Patient" play differently. Each title has its own two-part tale and its own burnt cover.
-- One title is active at a time. It can change only between fires, like the shelf.
-- Twelve titles "were always books": both words speak at full voice, and a whole story appears.
-- Words stay through every reset. `npx vite-node src/sim/titles.ts day10` measures how strong titles are.
+### Burnt pages (replaced two-word titles)
+- 24 very short stories with words burnt out of them, three open at a time. Gaps grow from two to five (91 in all). Each page shows its bonus before you start, and a clue for every missing word.
+- From the third fire on, words survive the flames: 24 in all, one to three a fire depending on the library's size. A gap uses one copy up.
+- The first word from a fire is always one the pinned page lacks. Words take four hours each to char and six will wait, so automatic fires can't rush the pages and a day away loses nothing. A casual player restores about one page a day.
+- Each restored story keeps one word's rule, at 40% of full voice, for good and all at once. After all 24, spare words ink a story again: each coat costs one more word and adds less, up to half as strong again.
+- Words and pages stay through every reset. A word you have run out of still counts as found, in the garden too.
+- Older saves keep their words, and the titles that were always books arrive restored.
 
 ### Readers (added later)
 - From the fourth fire, with four stories saved, strangers knock and describe a story without naming it. There is one for each story.
 - The right story comes back after 20 minutes of library time with a note in its margin, and is a tenth stronger for good. A wrong guess earns a hint and a short wait, until the next book is finished.
-- Every third caller wants a title that isn't written yet. Opening a library under it sends them home happy, and they leave ash. They ask for the twelve true titles first.
+- Every third caller wants one of the open burnt pages. They have it the moment it is whole, and they leave ash.
 - Nobody leaves unless sent away, so nothing can be missed.
 
 ### The Town (added later)

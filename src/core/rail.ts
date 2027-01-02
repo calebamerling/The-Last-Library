@@ -41,7 +41,7 @@ export function depart(s: GameState, pick: string | null, emit: Emit = () => {})
   if (!departReady(s)) return false;
   const r = s.rail, t = s.town, open = offer(s);
   if (open.length && !(pick && open.includes(pick))) return false;
-  r.cards.push({ place: placeAt(r.trips).id, plots: [...t.plots], levels: { ...t.levels }, stories: shelved(s).filter(id => ENDING[id]), title: [...s.charred.title], post: 0 });
+  r.cards.push({ place: placeAt(r.trips).id, plots: [...t.plots], levels: { ...t.levels }, stories: shelved(s).filter(id => ENDING[id]), title: [], post: 0 });
   if (pick && open.length) r.powers.push(pick);
   r.trips++; r.offer = []; r.eraUnwrites = 0; r.helpedAt = s.readers.helped; r.libraryAt = s.author.library; r.runaways = []; r.run = 0; r.since = s.stats.totalTime; r.postAt = s.stats.totalTime + POST_GAP; r.nextAt = 0;
   nourish(s, 'phoenix', 12, emit);

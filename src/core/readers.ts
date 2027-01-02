@@ -1,8 +1,8 @@
 // Strangers at the door. Nothing here can be missed: whoever knocks waits until you answer.
 import { ENDING } from '../content/endings';
 import { DREAMERS, READERS, type Reader } from '../content/readers';
-import { TRUE_TITLES, WORD, titleKey } from '../content/words';
-import { ownedWords, roll, titleNow } from './charred';
+import { WORD } from '../content/words';
+import { knownWords, isDone, openPages, roll } from './charred';
 import { worth, type Emit } from './engine';
 import { ZERO } from './num';
 import { touch } from './rules';
@@ -16,16 +16,14 @@ export const isTitle = (want: string) => want.includes(' ');
 export function readerFor(want: string, who = 0): Reader {
   if (!isTitle(want)) return READERS[want];
   const [a, b] = want.split(' '), d = DREAMERS[who % DREAMERS.length];
-  return { ...d, ask: `It isn’t written yet. The title begins with ${WORD[a]?.clue ?? 'a word I’ve lost'}, and it ends with ${WORD[b]?.clue ?? 'another'}.`,
+  return { ...d, ask: `The only copy was in a fire. The title begins with ${WORD[a]?.clue ?? 'a word I’ve lost'}, and it ends with ${WORD[b]?.clue ?? 'another'}.`,
     hint: `The first word is “${WORD[a]?.text ?? '?'}”. The other one’s on the tip of my tongue.` };
 }
 function newVisit(s: GameState): Visit | null {
   const r = s.readers, salt = 50 + r.helped, own = Object.keys(s.shelves.owned).filter(id => ENDING[id] && READERS[id]);
-  const stories = own.filter(id => !(id in r.notes)), words = ownedWords(s);
-  if (words.length >= 4 && (!stories.length || r.helped % 3 === 2)) {
-    const all = words.flatMap(a => words.filter(b => b !== a).map(b => titleKey(a, b))), fresh = all.filter(k => !(k in s.charred.made));
-    const real = fresh.filter(k => k in TRUE_TITLES), pool = real.length ? real : fresh.length ? fresh : all;
-    return { want: pool[roll(s, salt, pool.length)], shown: [], wrong: [], wait: s.shelves.burns + 2, who: r.helped };
+  const stories = own.filter(id => !(id in r.notes)), burnt = openPages(s);
+  if (burnt.length && knownWords(s).length >= 4 && (!stories.length || r.helped % 3 === 2)) {
+    return { want: burnt[roll(s, salt, burnt.length)].key, shown: [], wrong: [], wait: s.shelves.burns + 2, who: r.helped };
   }
   if (!stories.length) return null;
   const want = stories[roll(s, salt, stories.length)], rest = own.filter(id => id !== want), shown = [want];
@@ -44,6 +42,7 @@ export function readersTick(s: GameState, emit: Emit) {
     emit({ type: 'returned', want, who, ash });
   }
   const v = r.visit;
+  if (v && isTitle(v.want)) { if (isDone(s, v.want)) leaveWith(s); else if (!openPages(s).some(p => p.key === v.want)) r.visit = null; } // the moment their page is whole, they have it
   if (v && !isTitle(v.want) && !(READERS[v.want] && s.shelves.owned[v.want])) r.visit = null; // from a version this one can't read
   if (!r.visit && !r.loan && now >= r.next && readersOpen(s)) { r.visit = newVisit(s); if (r.visit) emit({ type: 'knock', want: r.visit.want }); }
 }
@@ -61,11 +60,6 @@ export function lend(s: GameState, id: string): 'right' | 'wrong' | null {
 function leaveWith(s: GameState) {
   const r = s.readers;
   r.loan = { want: r.visit!.want, back: s.stats.totalTime + LOAN, who: r.visit!.who }; r.visit = null;
-}
-/** Somebody who wanted a title gets it the moment a library opens under that name. */
-export function titleServed(s: GameState) {
-  const t = titleNow(s), v = s.readers.visit;
-  if (t && v && v.want === titleKey(...t)) leaveWith(s);
 }
 /** No hard feelings: someone else will come another time. */
 export function sendAway(s: GameState): boolean {

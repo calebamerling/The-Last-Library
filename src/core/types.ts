@@ -58,7 +58,7 @@ export type Piece =
   | { kind: 'headstart'; books: number }
   | { kind: 'amplify'; gain: number }
   | { kind: 'tens'; gain: number }
-  // brought only by charred titles
+  // brought only by restored stories
   | { kind: 'echo'; share: number }                   // every second book leaves the next partly written
   | { kind: 'lastWords'; gain: number }               // a half-written book makes the fire richer
   | { kind: 'toll'; every: number; seconds: number }  // every so many presses, work for the lit stage
@@ -132,8 +132,9 @@ export interface Characters {
 export interface Wing { unwrites: number; whispers: Num; tree: Record<string, boolean>; open: string[]; beaten: Record<string, boolean> }
 export interface Author { ended: boolean; authority: Num; tree: Record<string, number>; library: number; decree: string[]; best: number }
 /** Words pulled from fires, and the title made from two of them. */
-export interface Charred { words: Record<string, number>; title: string[]; made: Record<string, number>; last: string[] }
-/** `want` is a story, or two words with a space between for a title that has to be made. */
+/** `pages` holds the words already back on each open page, `done` the order they were finished in, and `from` the moment the next words began to char. `made` is from older saves. */
+export interface Charred { words: Record<string, number>; made: Record<string, number>; last: string[]; pages: Record<string, string[]>; done: Record<string, number>; ink: Record<string, number>; pin: string; from: number }
+/** `want` is a story, or two words with a space between for a burnt page that has to be restored. */
 export interface Visit { want: string; shown: string[]; wrong: string[]; wait: number; who: number }
 export interface Readers { visit: Visit | null; loan: { want: string; back: number; who: number } | null; next: number; helped: number; notes: Record<string, number> }
 /** Plots run from the library door outwards. `seen` is the last time you watched the street fold or unfold. */
@@ -193,7 +194,7 @@ export type GameEvent =
   | { type: 'scene'; id: string; scene: number }
   | { type: 'curse'; id: string }
   | { type: 'set'; id: string }
-  | { type: 'title'; id: string }
+  | { type: 'page'; id: string }
   | { type: 'knock'; want: string }
   | { type: 'returned'; want: string; who: number; ash: Num }
   | { type: 'runaway'; id: string } | { type: 'nextdoor'; ash: Num } | { type: 'post'; place: string; index: number; light: number }

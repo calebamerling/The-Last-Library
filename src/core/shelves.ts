@@ -4,12 +4,11 @@ import { NODE, TREE, type Branch } from '../content/tree';
 import { GENRE_OF } from '../content/genres';
 import { CLUES } from '../content/clues';
 import { LONGEST, advance, bookFill, cheapest, earn, openEndings, pickStory, thickness, type Emit } from './engine';
-import { drawWords, recordTitle } from './charred';
+import { drawWords } from './charred';
 import { canHalf, catSettles, duo, fireproofBooks, phoenixBurns, smallBooks } from './powers';
 import { carriedAsh, crabBooks, nourish, petsAtFire, third, type PetFire } from './pets';
 import { deskAtStart } from './managers';
 import { writing } from './genres';
-import { titleServed } from './readers';
 import { autoAsh, decreeProblem, judgeDecree } from './resets';
 import { skill, staffed } from './people';
 import { SETS } from '../content/sets';
@@ -187,7 +186,7 @@ export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
     if (sp && !(sp.id in sh.pairs)) { sh.pairs[sp.id] = Object.keys(sh.pairs).length; emit({ type: 'pair', id: sp.id }); }
   }
   for (const id of writing(s)) s.genres.at[id] = s.shelves.burns;
-  recordTitle(s, emit); titleServed(s); catSettles(s);
+  catSettles(s);
   if (d.kept && third(s, 'kraken')) d.ash = d.ash.times(1.5).floor();
   const r = rulesOf(s);
   if (sh.tree.k1) { d.words = d.words.plus(100); d.totalWords = d.totalWords.plus(100); }

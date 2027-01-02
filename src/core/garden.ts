@@ -1,7 +1,7 @@
 // The ink garden behind the library. It runs on real time, whether or not anybody's there, and nothing in it ever dies.
 import { CROSS, GIFT, PLANT, PLANTS, crossKey, type Gift } from '../content/garden';
 import { GENRE } from '../content/genres';
-import { ownedWords } from './charred';
+import { knownWords } from './charred';
 import type { Emit } from './engine';
 import { touch } from './rules';
 import type { GameState, Piece } from './types';
@@ -10,7 +10,7 @@ export const WIDE = 3, GARDEN_FIRES = 6;
 const quiet: Emit = () => {};
 export const gardenOpen = (s: GameState) => !!s.stats.reveal.garden;
 /** What you can plant: every word you've pulled from a fire, and everything you've crossed. */
-export const canGrow = (s: GameState, id: string) => !!PLANT[id] && (PLANT[id].of ? !!s.garden.known[id] : !!s.charred.words[id]);
+export const canGrow = (s: GameState, id: string) => !!PLANT[id] && (PLANT[id].of ? !!s.garden.known[id] : id in s.charred.words);
 export const plantsKnown = (s: GameState) => PLANTS.filter(p => canGrow(s, p.id));
 export const crossed = (s: GameState) => PLANTS.filter(p => p.of && s.garden.known[p.id]).length;
 /** The garden gets another row as you find things: at 3 crossed plants, and at 9. */
@@ -47,7 +47,7 @@ export const isDull = (s: GameState, a: string, b: string) => !!s.garden.dull[cr
 // ---------- time ----------
 export function gardenTick(s: GameState, seconds: number, emit: Emit = quiet) {
   if (!gardenOpen(s)) {
-    if (s.shelves.burns < GARDEN_FIRES || ownedWords(s).length < 2) return;
+    if (s.shelves.burns < GARDEN_FIRES || knownWords(s).length < 2) return;
     s.stats.reveal.garden = true; emit({ type: 'reveal', id: 'garden' });
   }
   const g = s.garden; let left = seconds; fit(s);

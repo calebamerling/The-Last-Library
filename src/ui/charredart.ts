@@ -1,5 +1,6 @@
-// Pictures for charred titles and for the people at the door. Every burn and every face in the rain is different.
-import { WORD, isTrue, titleText } from '../content/words';
+// Pictures for burnt pages and for the people at the door. Every burn and every face in the rain is different.
+import { PAGE } from '../content/pages';
+import { WORD, titleText } from '../content/words';
 import type { Hat, Prop, Reader } from '../content/readers';
 import { esc } from './morph';
 const c = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
@@ -48,10 +49,11 @@ const memo = new Map<string, string>();
 const keep = (key: string, make: () => string) => { let v = memo.get(key); if (!v) memo.set(key, v = make()); return v; };
 /** The book a title makes: first word's mark large, second word's small, burnt its own way. */
 export function tome(a: string, b: string, cls = ''): string {
-  return keep(`t ${a} ${b} ${cls}`, () => `<span class="tome ${isTrue(a, b) ? 'true' : ''} ${cls}" aria-hidden="true" style="--a:${WORD[a]?.hue ?? '#777'};--b:${WORD[b]?.hue ?? '#777'};--cut:${torn(`${a}-${b}`, 17, 2.6)}"><i class="rim"></i><span class="skin">${cracks(a + b)}${sigil(a, 'lead')}<b>${esc(titleText(a, b))}</b>${sigil(b, 'wee')}</span></span>`);
+  return keep(`t ${a} ${b} ${cls}`, () => `<span class="tome ${`${a} ${b}` in PAGE ? 'true' : ''} ${cls}" aria-hidden="true" style="--a:${WORD[a]?.hue ?? '#777'};--b:${WORD[b]?.hue ?? '#777'};--cut:${torn(`${a}-${b}`, 17, 2.6)}"><i class="rim"></i><span class="skin">${cracks(a + b)}${sigil(a, 'lead')}<b>${esc(titleText(a, b))}</b>${sigil(b, 'wee')}</span></span>`);
 }
-export function scrap(id: string, depth = 0): string {
-  return keep(`s ${id} ${depth}`, () => { const tilt = (seeded(id)() - 0.5) * 7; return `<span class="scrap" style="--a:${WORD[id]?.hue ?? '#777'};--tilt:${tilt.toFixed(1)}deg;--cut:${torn(id, 9, 7)}"><i class="rim"></i><span class="skin">${sigil(id)}<b>${esc(WORD[id]?.text ?? '?')}</b>${depth ? `<small aria-label="burnt ${depth} of 5 deep">${'●'.repeat(depth)}${'○'.repeat(5 - depth)}</small>` : ''}</span></span>`; });
+/** A word on its scrap of paper, with how many copies you have. */
+export function scrap(id: string, have = 0): string {
+  return keep(`s ${id} ${have}`, () => { const tilt = (seeded(id)() - 0.5) * 7; return `<span class="scrap" style="--a:${WORD[id]?.hue ?? '#777'};--tilt:${tilt.toFixed(1)}deg;--cut:${torn(id, 9, 7)}"><i class="rim"></i><span class="skin">${sigil(id)}<b>${esc(WORD[id]?.text ?? '?')}</b>${have ? `<small>×${have}</small>` : ''}</span></span>`; });
 }
 
 // ---------- the doorway ----------
@@ -98,3 +100,5 @@ export function doorway(r: Reader, key: string, cls = ''): string {
 <path class="frame" d="M92 218V74a68 66 0 0 1 136 0v144"/><path class="step" d="M-600 214h1520v20H-600Z"/><path class="leafdoor" d="M228 218V72c-3-18-12-32-22-42l-3 2v194Z"/><circle class="knob" cx="210" cy="140" r="3.200"/></svg></span>`;
   });
 }
+/** The bitten edge of a whole page. Gentler than a scrap's, so the words stay readable. */
+export const leafCut = (key: string) => keep(`leaf ${key}`, () => torn(key, 3.5, 1.1));

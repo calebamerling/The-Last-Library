@@ -23,8 +23,9 @@ import type { GameEvent, GameState, HelperId, Stage } from '../core/types';
 import { cover, portrait } from './art';
 import { tome } from './charredart';
 import { doorStrip, foundWords, readerDialog } from './door';
+import { pageRule, pageTitle } from '../content/pages';
 import { titleText } from '../content/words';
-import { swapTitle, toggleWord } from '../core/charred';
+import { fillAll, fillGap, inkPage, pinPage } from '../core/charred';
 import { lend, readerFor, sendAway } from '../core/readers';
 import { burnPage } from './fire';
 import * as fx from './fx';
@@ -106,7 +107,7 @@ function onEvent(e: GameEvent) {
   if (e.type === 'curse') toast(`${CURSE[e.id].title}, beaten`, CURSE[e.id].reward, 'curse', cover(e.id, 1, 'hex')), play(bell);
   if (e.type === 'set') toast(`${SET[e.id].title}, complete`, SET[e.id].reward, 'pair');
   if (e.type === 'decree') toast(`Library ${e.library} is written`, `${fmt(e.authority)} Authority.`, 'pair');
-  if (e.type === 'title') { const [a, b] = e.id.split(' '); toast(titleText(a, b), 'It was always a book. Both words speak at full voice, and the whole tale is on your shelves.', 'pair tomed', tome(a, b, 'mini')); play(bell); }
+  if (e.type === 'page') { const [a, b] = e.id.split(' '); toast(`“${pageTitle(e.id)}” is whole again`, pageRule(e.id), 'pair tomed', tome(a, b, 'mini')); play(bell); }
   if (e.type === 'knock') { play(knock); news.push(`${readerFor(e.want, s.readers.visit?.who).who} knocked, and is waiting at the door.`); }
   if (e.type === 'returned') { const r = readerFor(e.want, e.who), [a, b] = e.want.split(' '), name = b ? titleText(a, b) : ENDING[a].title; news.push(`“${name}” came back with a note in the margin: “${r.note}”`);
     toast(`“${name}” is back`, `In the margin: “${r.note}”${e.ash.gt(0) ? ` They left ${fmt(e.ash)} ash in an envelope.` : ' It’s a tenth stronger.'}`, b ? 'ending tomed' : 'ending', b ? tome(a, b, 'mini') : cover(a)); play(chime); }
@@ -172,7 +173,9 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   else if (act === 'unpair') play(thump);
   else if (act === 'train' || act === 'meet') { play(chime); fx.sparks(p.x, p.y, 18, '#bfe3a8'); }
   else if (act === 'curse') { play(bell); fx.sparks(p.x, p.y, 26, '#c084f5'); fx.ring(p.x, p.y, '#c084f5', 120); }
-  else if (act === 'word' || act === 'swapwords') { const t = document.querySelector('.plinth .tome:not(.none)')?.getBoundingClientRect(); play(thump); if (t) { const m = mid(t); fx.sparks(m.x, m.y, 22, '#ff9d45', 1.1); } else fx.sparks(p.x, p.y, 8, '#ff9d45', 0.6); }
+  else if (act === 'gap') { play(thump); fx.sparks(p.x, p.y, 18, '#ff9d45', 0.9); }
+  else if (act === 'fillall' || act === 'inkpage') { play(chime); fx.sparks(p.x, p.y, 28, '#ffcf70', 1.1); fx.ring(p.x, p.y, '#ffd98a', at.width * 0.5); }
+  else if (act === 'pinpage') play(clink);
   else if (act === 'build' || act === 'raise') { play(act === 'build' ? thump : chime); const t = document.querySelector('.plot.sel')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, t.top + t.height * 0.5, 30, '#ffd070', 1.3); fx.dust(mid(t).x, t.bottom, t.width / 2); fx.ring(mid(t).x, mid(t).y, '#ffd98a', t.width * 0.7); } }
   else if (act === 'gplant' || act === 'gdig') { play(flip); fx.dust(p.x, at.bottom, at.width / 2); }
   else if (act === 'gpick' || act === 'tuck' || act === 'pour') { play(chime); const col = act === 'pour' ? GENRE[s.garden.on]?.hue ?? '#6fb7c4' : '#6fb7c4'; fx.sparks(p.x, p.y, 26, col, 1.1); fx.ring(p.x, p.y, col, 1); }
@@ -294,7 +297,7 @@ const acts: Record<string, (a: string, b: string) => void> = {
   tuck: (a, b) => { if (tuckPlant(s, Number(a), b || undefined)) save(); },
   pour: id => { if (pourInk(s, id)) save(); }, gpress: () => show(pressDialog()), gpressyes: () => { if (pressGarden(s)) { view.bed = view.moving = null; play(bell); save(); } closeDlg(); },
   genre: id => { if (chooseGenre(s, id)) save(); },
-  word: id => { if (toggleWord(s, id)) save(); }, swapwords: () => { if (swapTitle(s)) save(); },
+  gap: (word, key) => { if (fillGap(s, key, word, onEvent)) save(); }, fillall: () => { if (fillAll(s, onEvent)) save(); }, pinpage: key => { if (pinPage(s, key)) save(); }, inkpage: key => { if (inkPage(s, key)) save(); },
   door: () => { if (!s.readers.visit) return; choice = null; show(readerDialog(s, null, false), 'reader'); },
   lendpick: id => { choice = choice === id ? null : id; paint(dlg, readerDialog(s, choice, false)); if (choice) dlg.querySelector('.peek')?.scrollIntoView({ block: 'nearest', behavior: calmNow() ? 'auto' : 'smooth' }); },
   lend: () => {

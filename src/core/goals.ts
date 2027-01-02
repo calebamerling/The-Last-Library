@@ -20,9 +20,10 @@ import { PERSON } from '../content/people';
 import { SETS } from '../content/sets';
 import { levelCost, sceneNeed, scenesSeen } from './people';
 import { authorCost, beatenCount, decreeTarget, deepCost, forgetNeed, forgetReady, forgetSigns, hasLater, lastReady, lastSigns, unwriteReady, unwriteSigns, type Sign } from './resets';
-import { ownedWords } from './charred';
+import { fillable, gapsLeft, knownWords, pagesDone, pinned } from './charred';
 import { canLend, isTitle } from './readers';
-import { TRUE_TITLES, WORDS } from '../content/words';
+import { PAGES, pageTitle } from '../content/pages';
+import { WORDS } from '../content/words';
 import { HELPERS } from './state';
 import { MAX_LEVEL, buildCost, levelOf, townOpen, unbuilt, upCost } from './town';
 import { BUILDINGS } from '../content/town';
@@ -71,9 +72,9 @@ export function goals(s: GameState): Goal[] {
     else if (to && GENRE[id] && id !== 'last') add(l < 10 ? 'today' : 'week', `genre-${id}-${to[0]}`, `Bring ${GENRE[id].title.toLowerCase()} to level ${to[0]}`, `Level ${l}. Then ${Math.round(to[1] * 100)}% of the rule works everywhere`, (l - 1 + genreFill(s, id)) / (to[0] - 1), 'shelves');
     if (all) add(all.level > 10 ? 'long' : 'week', `together-${all.level}`, `Bring all six kinds to level ${all.level}`, all.level < 50 ? all.text : 'Something’s been waiting for this', GENRES.reduce((n, g) => n + Math.min(all.level, genreLevel(s, g.id)), 0) / (6 * all.level) * 0.99, 'shelves');
   }
-  const v = s.readers.visit, words = ownedWords(s), ch = s.charred;
-  if (v) add('minutes', `reader-${s.readers.helped}`, 'Somebody’s at the door', isTitle(v.want) ? 'They want a title that isn’t written yet' : 'They want to borrow a story, but can’t name it', canLend(s) || isTitle(v.want) ? 0.97 : 0.4, 'door');
-  if (words.length > 1 && !Object.keys(ch.made).length) add('today', 'first-title', 'Make a title from charred words', s.phase === 'shelving' ? 'Any two, in either order' : 'You can change it after the next fire', s.phase === 'shelving' ? 0.95 : 0.6, 'shelves');
+  const v = s.readers.visit, words = knownWords(s), page = pinned(s);
+  if (v) add('minutes', `reader-${s.readers.helped}`, 'Somebody’s at the door', isTitle(v.want) ? 'They want a story that got burnt' : 'They want to borrow a story, but can’t name it', canLend(s) || isTitle(v.want) ? 0.97 : 0.4, 'door');
+  if (words.length && page) { const left = gapsLeft(s, page.key).length, all = page.gaps.length, fits = fillable(s, page.key).length; add(fits ? 'minutes' : 'today', `page-${page.key}`, `Restore “${pageTitle(page.key)}”`, fits ? 'You have a word that fits' : `${all - left} of ${all} words are back`, fits ? 0.95 : (all - left) / all, 'shelves'); }
   const node = TREE.filter(n => !sh.tree[n.id] && (!n.needs || sh.tree[n.needs])).sort((a, b) => a.cost - b.cost)[0];
   if (sh.burns > 0 && node) add('today', `node-${node.id}`, `Learn “${node.title}”`, `${fmt(sh.ash.plus(d.ash))} of ${fmt(node.cost)} ash, counting this library`, sh.ash.plus(d.ash).div(node.cost).min(1).toNumber(), 'shelves');
   const ed = ownedIds(s).filter(id => ENDING[id] && sh.owned[id].edition < 5).sort((a, b) => editionNeed(s, a) - editionNeed(s, b))[0];
@@ -97,9 +98,9 @@ export function goals(s: GameState): Goal[] {
   if (bindingOpen(s)) { const n = Object.keys(sh.pairs).length, to = [3, 7, 11, 16, 22, 30].filter(t => t <= PAIRS.filter(p => p.of.every(i => tierOpen(s, ENDING[i].tier))).length).find(t => t > n); if (to) add('week', `pairs-${to}`, `Discover ${to} special pairs`, `${n} so far`, n / to, 'shelves'); }
 
   if (words.length) {
-    const made = Object.keys(ch.made), real = made.filter(k => k in TRUE_TITLES).length, all = Object.keys(TRUE_TITLES).length;
+    const whole = pagesDone(s).length;
     if (words.length < WORDS.length) add('week', `words-${Math.ceil((words.length + 1) / 6) * 6}`, 'Pull more words from the fire', `${words.length} of ${WORDS.length} words`, words.length / (Math.ceil((words.length + 1) / 6) * 6), 'shelves');
-    if (made.length && real < all) add('long', 'true-titles', 'Find the titles that were always books', `${real} of ${all}`, real / all, 'shelves');
+    if (whole < PAGES.length) add('long', 'pages', 'Restore every burnt page', `${whole} of ${PAGES.length}`, whole / PAGES.length, 'shelves');
   }
 
   // ---- long term

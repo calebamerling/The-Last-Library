@@ -44,7 +44,7 @@ export const newGame = (now = 0): GameState => ({
   characters: { forgets: 0, eraForgets: 0, memories: N(0), eraMemories: N(0), tree: {}, met: {}, jobs: {}, last: { ash: N(0), books: 0, deep: 0 }, plan: ['words', 'books'], fireAt: 12, fireBy: 'books', fireMin: 10, fireAsh: 50, fireHold: false, nextHire: 0, nextLight: 0 },
   wing: { unwrites: 0, whispers: N(0), tree: {}, open: [], beaten: {} },
   author: { ended: false, authority: N(0), tree: {}, library: 1, decree: [], best: 0 },
-  charred: { words: {}, title: [], made: {}, last: [] },
+  charred: { words: {}, made: {}, last: [], pages: {}, done: {}, ink: {}, pin: '', from: -86400 },
   readers: { visit: null, loan: null, next: 0, helped: 0, notes: {} },
   town: { light: 0, total: 0, plots: [null, null, null, null, null, null, null, null], levels: {}, seen: 0 },
   rail: { trips: 0, powers: [], offer: [], cards: [], eraUnwrites: 0, helpedAt: 0, libraryAt: 0, postAt: 0, since: 0, phoenix: '', rises: {}, blank: '', next: ['', ''], nextAt: 0, cat: { slot: 0, mood: 0, tempted: false }, runaways: [], run: 0 },

@@ -16,8 +16,8 @@ import { GENRES } from '../content/genres';
 import { canBlend, chooseGenre, genreLevel, genresOpen } from '../core/genres';
 import { PLANT, PLANTS, wrapRate } from '../content/garden';
 import { coldEgg, tuckPlant, canGrow, dig, gardenOpen, gardenTick, inkMatches, movePlant, pickPlant, plant, plantsKnown, plotCount, pourInk, pourSize, pressGarden } from '../core/garden';
-import { ownedWords } from '../core/charred';
-import { canLend, isTitle, lend } from '../core/readers';
+import { canInk, fillAll, inkPage, pagesDone } from '../core/charred';
+import { canLend, lend } from '../core/readers';
 import { build, buildCost, canRaise, levelOf, moveBuilding, raise, spirits, townOpen, unbuilt, upCost } from '../core/town';
 import { BUILDINGS } from '../content/town';
 import { depart, departReady, offer } from '../core/rail';
@@ -266,7 +266,7 @@ export class Bot {
     if (!this.evaluating) this.genre();
     const shelf = this.chooseShelf();
     applyShelf(s, shelf);
-    if (!this.evaluating) { this.title(); this.town(); this.powers(); this.pets(); this.people(); this.curses(); this.decree(); }
+    if (!this.evaluating) { this.pages(); this.town(); this.powers(); this.pets(); this.people(); this.curses(); this.decree(); }
     beginLibrary(s, this.emit);
   }
   /** Puts two untried parents side by side, fills the rest with what it hasn't grown, and picks what it doesn't need. */
@@ -289,18 +289,10 @@ export class Bot {
     const list = GENRES.map(g => g.id).sort((a, b) => genreLevel(s, a) - genreLevel(s, b)), at = this.skill === 'careless' || this.rand() < 0.3 ? Math.floor(this.rand() * 6) : 0;
     s.genres.pick = s.genres.second = ''; chooseGenre(s, list[at]); if (canBlend(s)) chooseGenre(s, list[at ? 0 : 1]);
   }
-  /** Two charred words: a reader's request first, then whatever earns best of a few tries. */
-  title() {
-    const s = this.s, own = ownedWords(s), want = s.readers.visit?.want;
-    if (globalThis.process?.env.NOWORDS || own.length < 2) return;
-    if (want && isTitle(want) && want.split(' ').every(x => own.includes(x)) && this.rand() < 0.6) { s.charred.title = want.split(' '); touch(s); return; }
-    const pick = () => [...own].sort(() => this.rand() - 0.5).slice(0, 2);
-    let best = pick(), top = -1;
-    if (this.skill !== 'careless') for (let i = 0; i < 5; i++) {
-      const t = i ? pick() : s.charred.title.length === 2 ? s.charred.title : best, c = clone(s); c.charred.title = t; touch(c);
-      const v = evaluate(c, s.shelves.slots, 240, 3600); if (v > top) { top = v; best = t; }
-    }
-    s.charred.title = best; touch(s);
+  /** Put every word where it fits, and ink whatever's left over. */
+  pages() {
+    const s = this.s; if (globalThis.process?.env.NOWORDS) return;
+    fillAll(s, this.emit); for (const p of pagesDone(s)) if (canInk(s, p.key)) inkPage(s, p.key);
   }
   /** Raise whoever isn't grown; after that, take whoever it feels like. */
   pets() {
