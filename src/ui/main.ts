@@ -38,7 +38,7 @@ import { Scene, textures } from './scene';
 import { PET, TIERS } from '../content/pets';
 import { NIGHT_POST } from '../content/fusions';
 import { bringOut, sendHome, feed, feedBook, fuse, leaning, onDesk, part } from '../core/pets';
-import { afterFire, petsTab, wokeUp, flameLine } from './pets';
+import { afterFire, petsTab, wokeUp } from './pets';
 import { GENRE, TOGETHER, pct } from '../content/genres';
 import { chooseGenre, genresOpen, staysAt } from '../core/genres';
 import { PLANT } from '../content/garden';
@@ -63,13 +63,14 @@ import { sky } from './townart';
 import { build, edition, moveBuilding, raise } from '../core/town';
 import { bell, chime, clink, creak, flip, knock, scratch, thump, whoosh } from './sound';
 import { bulkBar, burnBar, burnDialog, closeRibbon, extras, nextPanel, rows, shelvesTab, spines, type View } from './views';
-import { RoomLight, type Lit } from './deskglow';
-import { callerNow, candleSpot, crewNow, firesNow, furniture, paneNow, soot, spotsNow, wallsNow } from './deskroom';
-import { BLAZE, flame, openBook, woodtop } from './deskart';
+import './place.css';
+import { hasPlace, placeTab } from './places';
+import { callerNow, crewNow, firesNow, paneNow, soot, spotsNow, wallsNow } from './deskroom';
+import { BLAZE, flame } from './deskart';
 
 const q = new URLSearchParams(location.search), test = q.has('test');
 const file = new SaveFile(localStorage, test ? 'last-library-test' : 'last-library');
-const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, person: null, plot: null, bed: null, moving: null, seating: null, test, speed: 1, room: false, peek: null };
+const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, person: null, plot: null, bed: null, moving: null, seating: null, test, speed: 1, room: false, peek: null, look: null };
 let s: GameState = newGame(Date.now()), busy = false, asleep = false, choice: string | null = null;
 
 // ---------- frame ----------
@@ -77,9 +78,8 @@ document.getElementById('app')!.innerHTML = `
 <header class="top"><nav id="tabs" aria-label="Rooms"></nav><button id="ask" class="icon" data-act="ask" aria-label="What does this do?" aria-pressed="false">${ICON.ask}</button><button id="menu" class="icon" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
 <main>
   <section id="desk">
-    <div id="roomart" aria-hidden="true"><div id="walls"></div><div id="window"></div><div id="caller"></div><div id="fires"></div><div id="crew"></div>
-      <canvas class="lights dusk"></canvas><canvas class="lights gleam"></canvas>
-      <div id="inferno">${BLAZE.map(([x, y, k], i) => `<span style="left:${x}px;top:${y}px;--k:${k};--d:${((i * 0.37) % 1.9).toFixed(2)}s">${flame(i)}</span>`).join('')}</div><div id="woodtop">${woodtop()}</div><div id="openbook">${openBook()}</div></div>
+    <div id="roomart" aria-hidden="true"><div id="walls"></div><div id="window"></div><div id="caller"></div><div id="soot"></div><div id="fires"></div><div id="crew"></div><div id="gloom"></div>
+      <div id="inferno">${BLAZE.map(([x, y, k], i) => `<span style="left:${x}px;top:${y}px;--k:${k};--d:${((i * 0.37) % 1.9).toFixed(2)}s">${flame(i)}</span>`).join('')}</div></div>
     <div id="spots"></div>
     <div class="stage"><div id="spines"></div><div id="page" class="page"></div>
       <div class="press"><button id="write" type="button">Write a letter</button><div id="burnbar"></div><div id="ribbon"></div></div></div>
@@ -221,27 +221,23 @@ function lightRoom() {
 /** Room for the desk and another room side by side. */
 const wide = matchMedia('(min-width: 1200px)');
 /** On a computer the desk is a room. It's drawn on a board 1440 wide, and the board grows or shrinks to fit the window. */
-const BOARD = { w: 1440, h: 846, least: 760 };
-let fitted = '';
+const BOARD = { w: 1440, h: 784 };
+let fitted = '', roomy = false;
 function fitRoom() {
   const top = document.querySelector<HTMLElement>('.top')!.offsetHeight, w = document.documentElement.clientWidth, h = Math.max(420, innerHeight - top - (test ? $('test').offsetHeight : 0)), tag = `${w} ${h}`; if (tag === fitted) return; fitted = tag;
-  const all = h / BOARD.h, k = all > 0.95 ? Math.min(w / BOARD.w, all) : Math.min(w / BOARD.w, 0.95, h / BOARD.least), spare = h / k - BOARD.h, below = Math.max(0, Math.min(110, spare * 0.45)); // a short window loses some ceiling; a tall one gains ceiling, and a deeper desk
-  const d = $('desk').style; d.setProperty('--k', k.toFixed(4)); d.setProperty('--x', `${((w - BOARD.w * k) / 2).toFixed(1)}px`); d.setProperty('--y', `${(h - (900 + below) * k).toFixed(1)}px`); d.setProperty('--top', `${(900 + below - h / k).toFixed(0)}px`); document.querySelector('main')!.style.setProperty('--tall', `${h}px`); page.refit();
+  const k = Math.min(w / BOARD.w, h / BOARD.h);
+  const d = $('desk').style; d.setProperty('--k', k.toFixed(4)); d.setProperty('--x', `${((w - BOARD.w * k) / 2).toFixed(1)}px`); d.setProperty('--y', `${((h - BOARD.h * k) * 0.45).toFixed(1)}px`); document.querySelector('main')!.style.setProperty('--tall', `${h}px`); page.refit();
 }
-window.addEventListener('resize', () => { fitted = ''; if (view.room) { fitRoom(); draw(); } });
-/** What's lit: the candle's light goes where the candle goes. */
-const light = new RoomLight(document.querySelector('.lights.dusk')!, document.querySelector('.lights.gleam')!);
-let lit: Omit<Lit, 'opening' | 'ablaze' | 'flare'> = { candle: null, wander: null, lamps: false, door: false, fire: false, dark: false, turn: 0, soot: 0 };
+window.addEventListener('resize', () => { fitted = ''; if (view.room || inPlace()) { fitRoom(); draw(); } });
+/** What the room shows besides its things: smoke after a fire, the dark, and a fire that may not be lit yet. */
 function lampRoom() {
-  const at = (st: Stage | null) => (s.phase === 'writing' ? candleSpot(s, st) : null), d = $('desk').classList;
-  lit = { candle: at(s.desk.candle), wander: at(s.desk.wander), lamps: furniture(s).lamps, door: !!s.readers.visit && !document.querySelector('#caller .bystove'), fire: !!s.stats.reveal.burn, dark: !!rulesOf(s).dark && !s.desk.candle && !s.desk.wander, turn: flameLine(s)?.turn ?? 0, soot: soot(s) };
-  d.toggle('inky', lit.dark); d.toggle('nofire', !lit.fire); d.toggle('calm', s.settings.calm);
+  const d = $('desk').classList; $('soot').style.opacity = String(soot(s));
+  d.toggle('inky', s.phase === 'writing' && !!rulesOf(s).dark && !s.desk.candle && !s.desk.wander); d.toggle('nofire', !s.stats.reveal.burn); d.toggle('calm', s.settings.calm); d.toggle('manual', !!closeRibbon(s));
 }
-function shine(t: number) { const b = document.body.classList; light.tick(t, { ...lit, opening: b.contains('opening'), ablaze: b.contains('ablaze'), flare: $('desk').classList.contains('flare') }, calmNow(), b.contains('slowed')); }
-/** If the room can’t keep up for six seconds in a row, people stop swaying and the light flickers less often. */
+/** If the room can’t keep up for six seconds in a row, people stop swaying. */
 let frames = 0, since = 0, slow = 0;
 function pace(t: number) {
-  if (!view.room || busy || dlg.open || t - since > 4000) { frames = slow = 0; since = t; return; }
+  if (!(view.room || inPlace()) || busy || dlg.open || t - since > 4000) { frames = slow = 0; since = t; return; }
   frames++; if (t - since < 2000) return; slow = frames / (t - since) < 0.04 ? slow + 1 : 0; frames = 0; since = t; if (slow > 2) document.body.classList.add('slowed');
 }
 function drawRoom() { paint($('walls'), wallsNow(s)); paint($('window'), paneNow(s)); paint($('caller'), callerNow(s)); paint($('fires'), firesNow(s)); paint($('crew'), crewNow(s)); paint($('spots'), spotsNow(s)); paint($('ribbon'), closeRibbon(s)); }
@@ -252,11 +248,17 @@ function slide(from: string, to: string, el: HTMLElement) {
   const x = Math.sign(b[0] - a[0]) * 90, y = Math.sign(b[1] - a[1]) * 60; el.animate([{ translate: `${x}px ${y}px`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.16, 1, .3, 1)' });
 }
 /** The desk comes with you into every room but the street, as long as there's something being written. */
-const docked = () => wide.matches && s.phase === 'writing' && view.tab !== 'desk' && view.tab !== 'town' && !!s.stats.reveal.quill;
+const inPlace = () => wide.matches && hasPlace(view.tab);
+const docked = () => wide.matches && s.phase === 'writing' && view.tab !== 'desk' && (view.tab !== 'town' || inPlace()) && !!s.stats.reveal.quill;
+/** The other rooms have a board of their own, over the slim desk along the bottom. */
+function fitPlace() {
+  const d = docked() ? $('desk').offsetHeight : 0, top = document.querySelector<HTMLElement>('.top')!.offsetHeight, w = document.documentElement.clientWidth, h = Math.max(360, innerHeight - top - d - (test ? $('test').offsetHeight : 0)), k = Math.min(w / 1440, h / 760), m = document.querySelector('main')!.style;
+  m.setProperty('--ph', `${h}px`); m.setProperty('--z', Math.min(1.3, Math.max(1, 0.8 / k)).toFixed(3)); m.setProperty('--pk', k.toFixed(4)); m.setProperty('--px', `${((w - 1440 * k) / 2).toFixed(1)}px`); m.setProperty('--py', `${((h - 760 * k) * 0.55).toFixed(1)}px`);
+}
 /** Long rooms get a bar that jumps to each part. */
 let jumpAt = 0;
 function jumpBar() {
-  const bar = $('jump'), heads = wide.matches && view.tab !== 'desk' && view.tab !== 'town' ? [...$('room').querySelectorAll<HTMLElement>('section > h3')].filter(h => h.offsetParent) : [];
+  const bar = $('jump'), heads = wide.matches && !inPlace() && view.tab !== 'desk' && view.tab !== 'town' ? [...$('room').querySelectorAll<HTMLElement>('section > h3')].filter(h => h.offsetParent) : [];
   bar.hidden = heads.length < 3; if (bar.hidden) return;
   if (performance.now() > jumpAt) { const tops = heads.map(h => h.getBoundingClientRect().top), past = tops.filter(t => t < 53 + bar.offsetHeight + 60), now = past.length ? tops.indexOf(Math.max(...past)) : 0; /* side by side, the first one wins */ bar.dataset.at = String(Math.max(0, innerHeight + scrollY > document.documentElement.scrollHeight - 4 ? heads.findIndex(h => h.getBoundingClientRect().top > 0) : now)); }
   paint(bar, heads.map((h, i) => `<button data-k="${i}" data-act="jumpto:${i}" ${bar.dataset.at === String(i) ? 'aria-current="true"' : ''}>${esc((h.firstChild?.textContent ?? '').trim().replace(/[?.]$/, ''))}</button>`).join(''));
@@ -281,7 +283,7 @@ function draw() {
   hideNumbers(blind); document.body.classList.toggle('blind', blind);
   document.body.dataset.room = view.tab; document.body.dataset.place = place(s).id;
   const desk = view.tab === 'desk', dock = docked(), room = view.room = desk && wide.matches;
-  document.body.classList.toggle('docked', dock); placeDoor(dock); if (document.body.classList.toggle('inroom', room) !== page.spread) { page.spread = room; fitted = ''; } if ((dock || room) !== ($('next').parentElement === $('desk'))) (dock || room ? $('desk') : document.querySelector('main')!).append($('next')); if (room) fitRoom(); else view.peek = null; $('desk').hidden = !desk && !dock;
+  document.body.classList.toggle('docked', dock); placeDoor(dock); if (document.body.classList.toggle('inroom', room) !== roomy) { roomy = room; fitted = ''; } if ((dock || room) !== ($('next').parentElement === $('desk'))) (dock || room ? $('desk') : document.querySelector('main')!).append($('next')); if (room) fitRoom(); else view.peek = null; const placed = inPlace(); document.body.classList.toggle('inplace', placed); if (!placed) view.look = null; $('desk').hidden = !desk && !dock;
   if (lastTab !== view.tab) { const was = lastTab; lastTab = view.tab; if (was) slide(was, view.tab, $(desk ? 'desk' : 'room')); $('room').hidden = desk; window.scrollTo(0, 0); $('room').classList.remove('fold', 'unfold'); $('tabs').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); const r = $(desk ? 'desk' : 'room'); r.classList.remove('enter'); void r.offsetWidth; if (!room) r.classList.add('enter'); setTimeout(() => r.classList.remove('enter'), 900); }
   document.body.classList.toggle('opening', !R.quill);
   document.body.classList.toggle('dark', !s.desk.candle && !!R.candle && !s.desk.wander);
@@ -292,7 +294,8 @@ function draw() {
     if (learnt) { const t = $('chips').querySelector('.gchip')?.getBoundingClientRect(); if (t?.width && !busy) { fx.rise(t.left + 12, t.top, `Level ${learnt.level}`); fx.sparks(t.left + 20, mid(t).y, 12, '#ffcf70', 0.8); } learnt = null; }
     $('write').textContent = R.words ? 'Write' : 'Write a letter';
   }
-  if (!desk) landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'garden' ? gardenTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
+  if (placed) { landed = 0; fitPlace(); paint($('room'), placeTab(s, view)); }
+  else if (!desk) landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'garden' ? gardenTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
   if (view.tab === 'town') walkOut();
   paint($('next'), nextPanel(s, view)); jumpBar();
   hideNumbers(false); lightRoom(); tips.tick();
@@ -317,8 +320,10 @@ const acts: Record<string, (a: string, b: string) => void> = {
   },
   ask: () => tips.ask(!tips.asking), guide: () => show(guide(s), 'guide'),
   close: () => { closeBook(s, onEvent); }, lamp: () => { toggleLamp(s); },
+  look: (key, id) => { const k = id ? `${key}:${id}` : key; view.look = !k || view.look === k ? null : k; view.seating = null; },
+hearth: () => acts.burn('', ''),
   peek: which => { view.peek = view.peek === which ? null : which; },
-  go: tab => { view.peek = null; if (tab === 'door') { view.tab = 'desk'; acts.door('', ''); } else if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; view.plot = null; view.seating = null; } },
+  go: tab => { view.peek = null; view.look = null; if (tab === 'door') { view.tab = 'desk'; acts.door('', ''); } else if (tab === 'burn') { view.tab = 'desk'; acts.burn('', ''); } else if (tab === 'desk' || s.stats.reveal[tab]) { view.tab = tab; view.person = null; view.plot = null; view.seating = null; } },
   platform: () => { view.plot = view.plot === PLATFORM ? null : PLATFORM; },
   board: () => { if (!departReady(s)) return; choice = null; offer(s); save(); show(ticketDialog(s, null), 'station-q'); },
   ticket: id => { choice = id; paint(dlg, ticketDialog(s, choice)); },
@@ -520,7 +525,7 @@ document.addEventListener('keydown', e => { if (e.key === ' ' && e.target === do
 
 // Keys for a computer: numbers for rooms, Q W E R to hire, space to write, Escape to shut what's open.
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && view.peek && !dlg.open) { view.peek = null; draw(); return; }
+  if (e.key === 'Escape' && (view.peek || view.look) && !dlg.open) { view.peek = view.look = null; draw(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || busy || dlg.open || (e.target as Element).closest?.('input, textarea, select')) return;
   const room = /^[1-9]$/.test(e.key) ? $('tabs').querySelectorAll<HTMLElement>('button')[Number(e.key) - 1] : null, row = 'qwer'.indexOf(e.key.toLowerCase());
   const b = room ?? (row >= 0 && (view.tab === 'desk' || docked()) ? document.querySelector<HTMLElement>(`.hire[data-act="hire:${['quill', 'typesetter', 'scribe', 'binder'][row]}"]`) : null);
@@ -552,7 +557,7 @@ function loop(t: number) {
   if (!busy) catchUp(); else last = Date.now();
   if (holding && t >= nextAuto) { nextAuto = t + 200; onePress(); }
   if (!busy && view.tab === 'desk' && !$('desk').hidden) page.update(s, Math.min(0.1, (last - before) / 1000), s.settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches);
-  if (view.room) shine(t); else scene.frame(t); pace(t);
+  if (!view.room && !inPlace()) scene.frame(t); pace(t);
   if (!busy && t - drawn > 100) { drawn = t; draw(); }
   if (Date.now() - savedAt > 10000 && !busy) { savedAt = Date.now(); save(); }
   requestAnimationFrame(loop);

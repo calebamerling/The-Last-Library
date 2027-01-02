@@ -49,7 +49,7 @@ function hurry(s: GameState, e: Egg): string {
   const l = gardenOpen(s) ? pickable(s).sort((a, b) => wrapRate(s.garden.plots[b]!.id) - wrapRate(s.garden.plots[a]!.id) || PLANT[s.garden.plots[b]!.id].minutes - PLANT[s.garden.plots[a]!.id].minutes).slice(0, 4) : [];
   return l.length ? `<div class="tucks">${l.map(i => { const id = s.garden.plots[i]!.id; return `<button class="chip act" data-k="${i}" data-act="tuck:${i}:${e.id}">${plantArt(id)}<span>${PLANT[id].title}<small>${wrapRate(id)}× for ${fmtTime(PLANT[id].minutes * 60)}</small></span></button>`; }).join('')}</div>` : '';
 }
-function eggs(s: GameState): string {
+export function eggs(s: GameState): string {
   const l = s.pets.eggs.filter(e => PET[e.id]), n = nest(s).length; if (!l.length) return '';
   const how = !n ? '' : `<p class="sub nestline">${n >= NEST ? 'All three places by the candle are taken, so fires won’t leave another egg until one hatches. They all warm at once.' : n > 1 ? `${n} of ${NEST} places by the candle are taken, and they all warm at once.` : `There’s room by the candle for ${NEST - n} more.`} To hurry ${n > 1 ? 'them' : 'it'} along, light a fire yourself, which warms every egg by up to a tenth${gardenOpen(s) ? `, or tuck a grown plant round ${n > 1 ? 'each' : 'it'}${pickable(s).length || nest(s).every(e => e.wrap) ? '' : '. Nothing in the garden’s ready yet'}` : ''}.</p>`;
   return `${how}<section class="nest">${l.map(e => { const ph = e.id === 'phoenix', need = ph ? EMBERS : eggNeed(s, e); return `<div class="lump" data-k="${e.id}">${egg(e.id)}<div><b>${ph ? 'An egg that’s too hot to touch' : 'A warm egg'}</b><p>${ph ? `It only hatches in a fire. Light ${EMBERS - e.warm === 1 ? 'one more' : `${EMBERS - e.warm} more`}, with it still in the grate.` : `About ${fmtTime(Math.max(1, need - e.warm))} of work to go. Time away counts, more slowly.`}</p>${bar(e.warm / need)}${ph ? '' : hurry(s, e)}</div></div>`; }).join('')}</section>`;
@@ -75,8 +75,8 @@ export function lunchChip(s: GameState): string {
   const b = snack(s); if (!b) return '';
   return `<button data-k="lunch" class="chip act" data-act="lunch">Feed the ${lc(fusedName(s, 'worm'))} “${esc(ENDING[b.story]?.title ?? 'the last book')}”: −${fmt(b.worth)} ash</button>`;
 }
-const fusedName = (s: GameState, id: string) => { const b = bondOf(s, id); return b ? fusedTitle(...b) : PET[id].title; };
-function card(s: GameState, v: View, p: Pet): string {
+export const fusedName = (s: GameState, id: string) => { const b = bondOf(s, id); return b ? fusedTitle(...b) : PET[id].title; };
+export function card(s: GameState, v: View, p: Pet): string {
   const m = petMet(s, p.id), e = petEgg(s, p.id);
   if (!m) {
     const c = calls(s, p.id);
@@ -97,12 +97,12 @@ const seat = (s: GameState, id: string, here: boolean, them = 'it') => {
   return `<button class="chip act" data-act="bring:${id}" ${canSwap(s) ? '' : 'aria-disabled="true"'}>${way && places(s) > 1 ? `Swap for the ${esc(lc(fusedName(s, way)))}` : `Bring ${them} to the desk`}</button>`;
 };
 /** How many can sit, and what makes room for more. */
-function sitting(s: GameState): string {
+export function sitting(s: GameState): string {
   const on = seats(s), n = places(s), more = PLACES_AT[n], names = on.map(x => `the ${esc(lc(fusedName(s, x)))}`);
   return `<p class="sub seats">${on.length} of ${n} ${n > 1 ? 'places' : 'place'} on your desk taken. ${n > 1 ? 'Everybody up there helps, and grows from their own favourite thing.' : 'Whoever sits there is the one that helps, and the one that grows.'}${more ? ` There’ll be room for another once you’ve met ${more} creatures.` : ''}${on.length < n && petsMet(s).length > onDesk(s).length ? ' You can fill a free place whenever you like.' : s.phase === 'shelving' || !on.length ? '' : ` ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]} will stay until the next fire.`.replace(/^ t/, ' T')}</p>`;
 }
 /** Two in one body: one card, both halves. */
-function pairCard(s: GameState, v: View, [a, b]: [string, string]): string {
+export function pairCard(s: GameState, v: View, [a, b]: [string, string]): string {
   const f = fusionOf(a, b), here = (onDesk(s) as string[]).includes(a), up = f && awake(s, a, b), half = (id: string) => `<div class="half"><p><b>${esc(PET[id].title)}</b> <i class="tier t${tierOf(s, id)}">${TIERS[tierOf(s, id)]}</i></p>${levels(s, id)}<p>${esc(PET[id].rule(strengthOf(s, id)))}</p>${twisted(s, id) ? `<p class="extra">${esc(PET[id].twist.text)}</p>` : ''}${tasteLine(s, id, 0.8)}${id === 'phoenix' && here ? blazing(s) : ''}</div>`;
   return `<article class="petcard pairup ${here ? 'here' : ''}" data-k="${a}-${b}" style="--hue:${PET[a].hue}"><div class="pen" style="--hue2:${PET[b].hue}">${fused(a, b)}</div><div class="talk">
     <h4>${esc(fusedTitle(a, b))}</h4><p class="riddle">${esc(f?.say ?? 'They take turns being in charge.')}</p>${f ? `<p class="${up ? 'third' : 'sub'}">${up ? esc(f.rule) : 'There’s something only the two of them could do. It wakes when both halves are Rare.'}</p>` : ''}
@@ -110,7 +110,7 @@ function pairCard(s: GameState, v: View, [a, b]: [string, string]): string {
     <div class="petacts">${seat(s, a, here, 'them')}${feedChip(s, v, a, `the ${lc(PET[a].title)}`)}${feedChip(s, v, b, `the ${lc(PET[b].title)}`)}${s.phase === 'shelving' ? `<button class="chip act" data-act="part:${a}">Part them</button>` : ''}</div>${table(s, v, a)}${table(s, v, b)}
   </div></article>`;
 }
-function fusing(s: GameState, v: View): string {
+export function fusing(s: GameState, v: View): string {
   if (!fusingOpen(s)) return '';
   const ready = petsMet(s).filter(p => petLevel(s, p.id) >= FUSE_LEVEL && !mateOf(s, p.id)).map(p => p.id as string), pick = v.seating?.startsWith('fuse') ? v.seating.slice(5) : null, grown = (id: string) => stageOf(s, id) >= 3;
   const who = pick ? ready.filter(x => x !== pick) : ready, n = s.pets.made.length;

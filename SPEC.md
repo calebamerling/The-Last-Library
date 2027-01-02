@@ -394,10 +394,11 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 
 ### Rooms (agreed with the player, January 2027)
 - Screens become places you look into, in a lit storybook style. You click the things themselves. Rooms show names and key numbers; a click opens a side panel with the details, and anything ready glows. The tabs stay, and the view slides through the building between rooms.
-- **The Desk is the first room.** Order after it: Pets, Shelves, Characters, Garden (being rethought first), Forbidden Wing, Town. Each goes live when it's done; the others keep the old look until then.
-- Four tables with the workers sitting at them, more as you hire (a crowd of up to six stands for everybody, with the exact number beside it). Numbers, speeds and hire buttons are always in view. The candle stands on the table it helps and lights it; click another table to move it. Write and the page stay big and central.
+- **The Desk** is one tidy block in the middle of the room (the player found the first version clunky and hard to read). The page stands on the left with Write and Burn side by side under it. Beside it is a cabinet of four storeys, one for each kind of work, always in order from the top: candle, workers, number and speed, hire button. What's next is a row of four notes underneath. Window, door, kept stories and the fireplace stand around the block, and everything on it lines up.
+- More workers sit in each storey as you hire (up to six stand for a crowd, with the exact number on the button). Click a storey to bring the candle there.
+- **Every other room** is one picture that fits the window without scrolling. Things in it carry a name and a number; pressing one opens only that, in a panel beside it (`src/ui/places.ts`). Your desk comes along as a slim bar at the bottom.
 - The room grows: dust sheets come off, lamps, a cabinet and keepsakes turn up. Nothing in it gives away what's coming. After a fire it's scorched for about eight minutes, less when somebody sweeps up. The window has the town's weather.
-- Movement is gentle, and stops for the calm setting or a computer set to reduced motion. If the room stays under 40 frames a second for six seconds, people stop swaying and the light flickers less often.
+- Light is painted into the picture rather than worked out while you play, so rooms stay smooth on a modest computer. Movement is gentle, and stops for the calm setting or a computer set to reduced motion. If a room stays under 40 frames a second for six seconds, people stop swaying.
 - A press counts for whatever was under the mouse when it went down, even if that moved or was redrawn before it came up.
 
 ### Computer first (the player's decision, January 2027)

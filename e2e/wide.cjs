@@ -14,7 +14,7 @@ async function run(b, name, viewport) {
   // keys
   const hires = () => get(() => library.s.desk.hired.quill), n = await hires(); await p.keyboard.press('q'); assert((await hires()) > n, 'Q hires a quill');
   // the desk comes too, and works
-  for (const t of ['shelves', 'garden', 'pets', 'characters']) {
+  for (const t of ['shelves', 'garden', 'characters']) {
     await tab(t); const at = await get(() => ({ dock: document.body.classList.contains('docked'), over: document.documentElement.scrollWidth - innerWidth, w: document.querySelector('#write').getBoundingClientRect(), r: document.getElementById('room').getBoundingClientRect(), d: document.getElementById('desk').getBoundingClientRect(), room: document.querySelector('#scene canvas').getBoundingClientRect().width, next: document.getElementById('next').parentElement.id }));
     assert(at.dock && at.w.width > 90 && at.w.bottom <= viewport.height, `${t}: Write is on screen`); assert(at.over <= 0, `${t}: sideways scroll`); assert(at.r.left >= at.d.right, `${t}: the room overlaps the desk`); assert.equal(at.room, viewport.width, `${t}: the backdrop fills the window`); assert.equal(at.next, 'desk');
   }

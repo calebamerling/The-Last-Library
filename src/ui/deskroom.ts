@@ -8,12 +8,12 @@ import { staffed } from '../core/people';
 import { canLend, isTitle, readerFor } from '../core/readers';
 import { canBurn, shelved } from '../core/shelves';
 import { HELPERS } from '../core/state';
-import { HELPER_IDS, type GameState, type HelperId, type Stage } from '../core/types';
+import { HELPER_IDS, type GameState, type HelperId } from '../core/types';
 import { CLOTH } from './art';
-import { CASE, KEPT, SHELF, TABLE, callerArt, clutter, dustSheet, emptyChair, flame, quillAt, walls, windowFrame, worker, type Furniture } from './deskart';
+import { KEPT, STOREY, TABLE, callerArt, clutter, dustSheet, emptyChair, flame, quillAt, study, windowFrame, worker, type Furniture } from './deskart';
 import { gardenDefs, plantArt } from './gardenart';
 import { FACE } from './managers';
-import { flameLine, perch } from './pets';
+import { flameLine } from './pets';
 import { skyline } from './railart';
 import { rooftops, sky, weather, weatherFor } from './townart';
 
@@ -25,7 +25,7 @@ export function furniture(s: GameState): Furniture {
   return { kept: ids.slice(0, KEPT.length).map((id, i) => CLOTH_LIT[(id.length * 3 + i * 5) % 8]), cabinet: !!R.shelves, lamps: n >= 2 || again, rug: R.genres || again ? '#8f3440' : '', clock: s.characters.forgets > 0 || again, cards: s.rail.trips, chain: s.wing.unwrites > 0 || Object.keys(s.wing.beaten).length > 0, gold: s.author.ended };
 }
 const CLOTH_LIT = CLOTH.map(c => `#${[1, 3, 5].map(i => Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * 1.35 + 14)).toString(16).padStart(2, '0')).join('')}`);
-export const wallsNow = (s: GameState) => walls(furniture(s));
+export const wallsNow = (s: GameState) => study(furniture(s));
 
 // ---------- out of the window ----------
 export function paneNow(s: GameState): string {
@@ -57,14 +57,9 @@ export function crewNow(s: GameState): string {
       for (let i = 0; i < Math.min(2, n); i++) fig(`f${i}`, 'near', (n > 1 ? [-4, W - 142] : [10])[i], worker(k, i, true), -i * 0.83);
     }
     if (id === 'quill' && chief) fig('chief', 'chief', TABLE.w - 104, `<svg viewBox="-4 -14 108 114" aria-hidden="true">${FACE[id]}</svg>`, -0.8);
-    return `<div class="crew" data-k="${id}" style="left:${TABLE.x[t]}px"><div class="seats">${out.join('')}</div><span class="dust ${s.stats.reveal[id] ? 'off' : ''}">${dustSheet()}</span></div>`;
+    return `<div class="crew" data-k="${id}" style="top:${STOREY.y + t * STOREY.step + STOREY.h - 125}px"><div class="seats">${out.join('')}</div><span class="dust ${s.stats.reveal[id] ? 'off' : ''}">${dustSheet()}</span></div>`;
   }).join('');
 }
-/** Where the candle on a table stands, on the 1440 by 900 board. */
-export function candleSpot(s: GameState, st: Stage | null): { x: number; y: number } | null {
-  if (!st) return null; const i = HELPER_IDS.findIndex(id => HELPERS[id].stage === st); return { x: TABLE.x[i] + TABLE.w - (headed(s, HELPER_IDS[i]) ? 86 : 34), y: 366 };
-}
-
 // ---------- the fireplace, and the door ----------
 /** It's as big as what it would give you, and it takes the colour your flame has. */
 export function firesNow(s: GameState): string {
@@ -78,18 +73,12 @@ export function callerNow(s: GameState): string {
 /** Smoke on the walls, for a while after a fire. */
 export const soot = (s: GameState) => (s.phase === 'shelving' ? 0.85 : !s.shelves.burns && !s.characters.forgets ? 0 : (staffed(s, 'fire') && staffed(s, 'shelves') && !s.characters.fireHold ? 0.3 : 0.85) * Math.max(0, Math.round((1 - s.desk.clock / 480) * 20) / 20)); // when somebody burns it over and over, they sweep up too
 
-// ---------- books on the shelf, and who's sitting about ----------
-export function shelfNow(s: GameState, dye: (i: number) => string): string {
-  const n = s.desk.books, cap = SHELF.length, show = Math.min(n, cap);
-  const books = n ? `<div class="spines" aria-label="${n} ${n === 1 ? 'book' : 'books'} in this library">${Array.from({ length: show }, (_, i) => { const b = SHELF[i], no = i === show - 1 ? n - 1 : i; return `<i data-k="${no}" class="v${b.kind}" style="--n:${i % 26};left:${b.x - CASE.x}px;top:${b.y - CASE.y}px;width:${b.w}px;height:${b.h}px;background:${dye(no)}"></i>`; }).join('')}</div>` : '';
-  return books + perch(s, 'peek:pets', true);
-}
-
 // ---------- things you can reach for ----------
 export function spotsNow(s: GameState): string {
   const R = s.stats.reveal, out: string[] = []; if (!R.quill) return '';
   if (R.town) out.push('<button data-k="window" class="spot window" data-act="go:town" aria-label="Look outside"></button>');
   if (R.shelves) out.push('<button data-k="cabinet" class="spot cabinet" data-act="go:shelves" aria-label="Your saved stories"></button>');
+  if (R.burn) out.push('<button data-k="hearth" class="spot hearth" data-act="hearth" aria-label="The fire"></button>');
   if (gardenOpen(s)) {
     const g = s.garden, ripe = pickable(s), beds = g.plots.slice(0, plotCount(s)), i = ripe[0] ?? beds.findIndex(Boolean), p = beds[i], k = p && PLANT[p.id];
     out.push(`${gardenDefs}<button data-k="pot" class="spot pot ${ripe.length ? 'ripe' : ''}" data-act="peek:garden" aria-label="The garden${ripe.length ? `: ${ripe.length} grown` : ''}">${k ? plantArt(p!.id, p!.ready ? 1 : Math.floor(Math.min(1, p!.grown / needOf(s, p!)) * 24) / 25) : ''}<svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 8l5 21h30l5-21Z" fill="#b5603a"/><path d="M4 8l5 21h9L13 8Z" fill="#d98a5c"/><rect x="1" y="2" width="46" height="8" rx="2" fill="#c8704a"/></svg></button>`);

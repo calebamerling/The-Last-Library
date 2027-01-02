@@ -3,8 +3,8 @@ import { expect, it } from 'vitest';
 import { fmtTime } from '../src/core/num';
 import { newGame } from '../src/core/state';
 import type { Stage } from '../src/core/types';
-import { SHELF, TABLE } from '../src/ui/deskart';
-import { candleSpot, crewNow, crowd, furniture, shelfNow, soot, spotsNow } from '../src/ui/deskroom';
+import { crewNow, crowd, furniture, soot, spotsNow } from '../src/ui/deskroom';
+import { rows, spines, type View } from '../src/ui/views';
 import { game } from './helpers';
 
 const STAGES: Stage[] = ['letters', 'words', 'pages', 'books'];
@@ -21,18 +21,18 @@ it('people sit down as you hire them, and dust sheets come off for good', () => 
   const one = crewNow(s).match(/fig near/g)?.length ?? 0; s.desk.helpers.typesetter = 9; expect(crewNow(s).match(/fig (near|far)/g)!.length).toBeGreaterThan(one);
   s.desk.helpers.typesetter = 0; expect(crewNow(s).match(/class="dust off/g)!.length).toBeGreaterThan(0);
 });
-it('the candle stands on the table it’s helping', () => {
-  const s = game([], { quill: 5, typesetter: 5, scribe: 5, binder: 5 });
-  STAGES.forEach((st, i) => { const at = candleSpot(s, st)!; expect(at.x).toBeGreaterThan(TABLE.x[i]); expect(at.x).toBeLessThan(TABLE.x[i] + TABLE.w); expect(at.y).toBeLessThan(TABLE.y); });
-  expect(candleSpot(s, null)).toBeNull();
+const room = { tab: 'desk', bulk: 1, room: true } as View;
+it('the candle burns in the storey it’s helping, and nowhere else', () => {
+  const s = game([], { quill: 5, typesetter: 5, scribe: 5, binder: 5 }); for (const k of ['quill', 'words', 'typesetter', 'scribe', 'binder', 'candle']) s.stats.reveal[k] = true;
+  for (const st of [...STAGES, null]) { s.desk.candle = st; expect([...rows(s, room).matchAll(/data-k="(\w+)"><button class="sock on/g)].map(m => m[1])).toEqual(st ? [st] : []); }
 });
 it('soot is thick after a fire, and gone in eight minutes', () => {
   const s = game(); s.shelves.burns = 1; s.desk.clock = 0; expect(soot(s)).toBeCloseTo(0.85); s.desk.clock = 240; expect(soot(s)).toBeCloseTo(0.425); s.desk.clock = 480; expect(soot(s)).toBe(0); s.desk.clock = 9e9; expect(soot(s)).toBe(0);
   s.phase = 'shelving'; expect(soot(s)).toBeCloseTo(0.85);
 });
-it('every book in the library is on the shelf until it’s full, and then it stays full', () => {
-  const s = game(), count = () => shelfNow(s, () => '#888').match(/<i data-k/g)?.length ?? 0;
-  for (const n of [0, 1, 7, SHELF.length, SHELF.length + 500]) { s.desk.books = n; expect(count()).toBe(Math.min(n, SHELF.length)); }
+it('books line up on the shelf until it’s full, newest last', () => {
+  const s = game(), count = () => spines(s, room).match(/<i data-k/g)?.length ?? 0;
+  for (const n of [0, 1, 7, 26, 526]) { s.desk.books = n; expect(count()).toBe(Math.min(n, 26)); }
 });
 it('very long waits read as words, not as a computer’s number', () => {
   expect(fmtTime(90)).toBe('1m 30s'); expect(fmtTime(3 * 86400 + 7200)).toBe('3d 2h'); expect(fmtTime(86400 * 5000)).toBe('5.00Kd'); expect(fmtTime(1e92)).toMatch(/^\d\.\d\de\d+d$/); expect(fmtTime(Infinity)).toBe('a very long time');

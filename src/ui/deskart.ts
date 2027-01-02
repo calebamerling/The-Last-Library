@@ -1,23 +1,25 @@
 // The desk as a room, drawn in code on a 1440 by 900 board. Everything here is a still picture; `deskroom.ts` decides what's in it.
 import type { Reader } from '../content/readers';
 import type { HelperId } from '../core/types';
+import { dusk } from './light';
 import { once, seed } from './townart';
 
-const P = (d: string, fill: string, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
-const L = (d: string, c: string, w = 2, more = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
-const R = (x: number, y: number, w: number, h: number, fill: string, rx = 0, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${rx ? `rx="${rx}"` : ''} fill="${fill}" ${more}/>`;
-const many = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join('');
+export const P = (d: string, fill: string, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
+export const L = (d: string, c: string, w = 2, more = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
+export const R = (x: number, y: number, w: number, h: number, fill: string, rx = 0, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${rx ? `rx="${rx}"` : ''} fill="${fill}" ${more}/>`;
+export const many = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join('');
 
-/** Where things stand. The four tables, left to right, and the shelf the finished books go on. */
-export const TABLE = { x: [34, 312, 590, 868], y: 424, w: 258 };
-export const CASE = { x: 214, y: 104, w: 300, h: 262, rows: 4 };
+/** Where things stand: a cabinet of four storeys, one for each kind of work, from the top down. */
+export const STOREY = { x: 655, y: 104, step: 114, h: 108, w: 560, room: 222 };
+export const TABLE = { w: 258 };
+type Case = { x: number; y: number; w: number; h: number; rows: number };
 const CASE2 = { x: 884, y: 100, w: 246, h: 266, rows: 4 };
-const BRIGHT = ['#a8402e', '#2f7560', '#3f62a0', '#c0842c', '#854480', '#2d7a88', '#7c8a38', '#9c5a2e', '#b9a06a'];
+export const BRIGHT = ['#a8402e', '#2f7560', '#3f62a0', '#c0842c', '#854480', '#2d7a88', '#7c8a38', '#9c5a2e', '#b9a06a'];
 
 // ---------- shelves ----------
 export interface Spine { x: number; y: number; w: number; h: number; hue: number; kind: number }
 /** Places for books on a case, from the top left. The same every time, so a book never jumps. */
-function places(c: typeof CASE, id: string): Spine[] {
+export function places(c: Case, id: string): Spine[] {
   const r = seed(id), out: Spine[] = [], rh = (c.h - 26) / c.rows;
   for (let i = 0; i < c.rows; i++) for (let x = c.x + 16; ;) {
     const w = 9 + Math.floor(r() * 9), h = Math.round((rh - 13) * (0.64 + r() * 0.32)), hue = Math.floor(r() * 97), kind = Math.floor(r() * 4);
@@ -25,14 +27,14 @@ function places(c: typeof CASE, id: string): Spine[] {
   }
   return out;
 }
-export const SHELF = places(CASE, 'this library'), KEPT = places(CASE2, 'the kept ones');
-const bookcase = (c: typeof CASE, tilt: number) => { const rh = (c.h - 26) / c.rows; return `<g transform="rotate(${tilt} ${c.x + c.w / 2} ${c.y + c.h})">${R(c.x, c.y, c.w, c.h, '#6b3e26', 4)}${R(c.x, c.y, 10, c.h, '#94603a')}${many(c.rows, i => R(c.x + 12, c.y + 20 + i * rh, c.w - 24, rh - 8, '#2a1526') + R(c.x + 8, c.y + 20 + (i + 1) * rh - 9, c.w - 16, 9, '#8a5630') + R(c.x + 8, c.y + 20 + (i + 1) * rh - 9, c.w - 16, 2.5, '#c98a4e'))}${P(`M${c.x - 10} ${c.y + 6}q${c.w / 2 + 10}-26 ${c.w + 20} 0v12h${-(c.w + 20)}Z`, '#94603a')}${L(`M${c.x - 10} ${c.y + 6}q${c.w / 2 + 10}-26 ${c.w + 20} 0`, '#c98a4e', 3)}`; };
+export const KEPT = places(CASE2, 'the kept ones');
+export const bookcase = (c: Case, tilt: number) => { const rh = (c.h - 26) / c.rows; return `<g transform="rotate(${tilt} ${c.x + c.w / 2} ${c.y + c.h})">${R(c.x, c.y, c.w, c.h, '#6b3e26', 4)}${R(c.x, c.y, 10, c.h, '#94603a')}${many(c.rows, i => R(c.x + 12, c.y + 20 + i * rh, c.w - 24, rh - 8, '#2a1526') + R(c.x + 8, c.y + 20 + (i + 1) * rh - 9, c.w - 16, 9, '#8a5630') + R(c.x + 8, c.y + 20 + (i + 1) * rh - 9, c.w - 16, 2.5, '#c98a4e'))}${P(`M${c.x - 10} ${c.y + 6}q${c.w / 2 + 10}-26 ${c.w + 20} 0v12h${-(c.w + 20)}Z`, '#94603a')}${L(`M${c.x - 10} ${c.y + 6}q${c.w / 2 + 10}-26 ${c.w + 20} 0`, '#c98a4e', 3)}`; };
 /** The stories you've kept, one spine each. They outlive every fire. */
 const keptBooks = (hues: string[]) => hues.slice(0, KEPT.length).map((c, i) => { const b = KEPT[i]; return `${R(b.x, b.y, b.w, b.h, c, 1.5)}${R(b.x, b.y, b.w * 0.3, b.h, '#fff', 1.5, 'opacity=".14"')}${R(b.x + b.w * 0.78, b.y, b.w * 0.22, b.h, '#1a0820', 0, 'opacity=".3"')}${b.kind ? L(`M${b.x + 1.5} ${b.y + b.h * 0.2}h${b.w - 3}M${b.x + 1.5} ${b.y + b.h * 0.8}h${b.w - 3}`, '#ffd98a', 1.5, 'opacity=".8"') : ''}`; }).join('');
 
 // ---------- the walls ----------
 export interface Furniture { kept: string[]; cabinet: boolean; lamps: boolean; rug: string; clock: boolean; cards: number; chain: boolean; gold: boolean }
-const lampArt = (x: number, y: number) => `<path d="M${x} -460V${y - 24}" stroke="#3a1c22" stroke-width="3"/>${P(`M${x - 24} ${y}Q${x - 20} ${y - 26} ${x} ${y - 27}T${x + 24} ${y}Z`, '#3f8a72')}${L(`M${x - 24} ${y}Q${x - 20} ${y - 26} ${x} ${y - 27}`, '#8fd0ae', 3)}<ellipse cx="${x}" cy="${y + 1}" rx="17" ry="6" fill="#fff0b8"/>`;
+export const lampArt = (x: number, y: number) => `<path d="M${x} -460V${y - 24}" stroke="#3a1c22" stroke-width="3"/>${P(`M${x - 24} ${y}Q${x - 20} ${y - 26} ${x} ${y - 27}T${x + 24} ${y}Z`, '#3f8a72')}${L(`M${x - 24} ${y}Q${x - 20} ${y - 26} ${x} ${y - 27}`, '#8fd0ae', 3)}<ellipse cx="${x}" cy="${y + 1}" rx="17" ry="6" fill="#fff0b8"/>`;
 function doorShut(): string {
   const x = 46, y = 148, w = 128, h = 246;
   return P(`M${x - 14} ${y + h}V${y + 56}Q${x + w / 2} ${y - 34} ${x + w + 14} ${y + 56}V${y + h}Z`, '#94603a', 'stroke="#c98a4e" stroke-width="3"') + P(DOORWAY, '#3f7068') + L(`M${x + 32} ${y + 44}V${y + h}M${x + 64} ${y + 28}V${y + h}M${x + 96} ${y + 44}V${y + h}`, '#2c524e', 3)
@@ -47,23 +49,30 @@ function hearthArt(): string {
   return `<clipPath id="chimney"><path d="M${x} ${by}L${x + 8} ${y + 24}H${x + w - 8}L${x + w} ${by}Z"/></clipPath><g clip-path="url(#chimney)">${R(x, y, w, by - y, '#4f3f56')}${st}</g>${P(`M${x + 42} ${by}V${y + 122}Q${c} ${y + 58} ${x + w - 42} ${y + 122}V${by}Z`, '#1c0b12', 'stroke="#4a394e" stroke-width="10"')}
   ${L(`M${c - 56} ${by - 10}L${c + 48} ${by - 24}M${c - 46} ${by - 24}L${c + 58} ${by - 8}`, '#5a3320', 17)}${L(`M${c - 56} ${by - 12}L${c + 48} ${by - 27}`, '#8a5330', 5)}${P(`M${x - 22} ${y + 6}h${w + 44}l-10 22H${x - 12}Z`, '#8a5630')}${R(x - 26, y - 4, w + 52, 13, '#b57843', 3)}${R(x - 26, y - 4, w + 52, 4, '#e5a868', 2)}`;
 }
-/** Chequered panels, stones, a hill of boards: everything that never moves, behind the people. */
-export function walls(f: Furniture): string {
-  return once(`walls ${JSON.stringify(f)}`, () => {
-    const x0 = -700, x1 = 2140, w = x1 - x0, T = TABLE;
-    const motif = many(50 * 20, i => { const a = i % 50, b = Math.floor(i / 50) - 11; return `M${a * 58 + x0 + (b & 1) * 29} ${70 + b * 48}q7-11 0-20q-7 9 0 20m-9 3q9-1 9 9q0-10 9-9`; });
-    const bare = T.x.map(x => { const top = T.y, c = x + T.w / 2; return `<ellipse cx="${c}" cy="${top + 170}" rx="${T.w * 0.56}" ry="14" fill="url(#pool)"/>${P(`M${x + 14} ${top + 120}l-7 50h20l5-50ZM${x + T.w - 14} ${top + 120}l7 50h-20l-5-50Z`, '#4f2c20')}${P(`M${x + 4} ${top + 8}H${x + T.w - 4}L${x + T.w - 9} ${top + 150}H${x + 9}Z`, '#7c4a2c')}${P(`M${x + 4} ${top + 8}H${x + T.w - 4}V${top + 20}H${x + 4}Z`, '#3a1c1a', 'opacity=".45"')}${L(`M${x + 12} ${top + 52}h${T.w - 30}M${x + 14} ${top + 96}h${T.w - 30}`, '#63371f', 2.5)}${P(`M${x - 9} ${top - 3}Q${c} ${top - 8} ${x + T.w + 9} ${top - 2}V${top + 12}H${x - 9}Z`, '#a9693c')}${L(`M${x - 9} ${top - 3}Q${c} ${top - 8} ${x + T.w + 9} ${top - 2}`, '#e5a868', 3)}`; }).join('');
-    const right = f.cabinet ? `${bookcase(CASE2, 1.1)}${keptBooks(f.kept)}${f.chain ? L(`M${CASE2.x + 12} ${CASE2.y + 62}q55 18 111 0t111 0`, '#a98fc4', 3, 'stroke-dasharray="1 7"') : ''}</g>`
-      : `<g transform="rotate(3 1000 220)">${R(948, 158, 104, 124, '#94603a', 3)}${R(957, 167, 86, 106, '#d9c9a0')}${P('M967 262q30-62 66 0Z', '#b39a78')}<circle cx="1000" cy="206" r="16" fill="#b39a78"/></g>${L('M912 130l12 30-9 16 15 24', '#16262c', 2.5, 'opacity=".7"')}`;
-    const cards = many(Math.min(4, f.cards), i => `<g transform="rotate(${[-7, 5, -4, 8][i]} ${1232 + i * 21} 210)">${R(1222 + i * 21, 196, 26, 27, '#f3e6c4', 1.5)}${R(1224 + i * 21, 198, 22, 15, ['#3f7f96', '#7a6aa0', '#4f8a5a', '#b5603a'][i])}</g>`);
-    return `<svg viewBox="${x0} -500 ${w} 1140" aria-hidden="true"><defs><linearGradient id="wallpaper" gradientUnits="userSpaceOnUse" x1="0" y1="54" x2="0" y2="400"><stop stop-color="#3c6a6c"/><stop offset="1" stop-color="#4d8078"/></linearGradient><radialGradient id="pool"><stop stop-color="#0a0410" stop-opacity=".7"/><stop offset="1" stop-color="#0a0410" stop-opacity="0"/></radialGradient></defs>
-    ${R(x0, -500, w, 900, 'url(#wallpaper)')}<path d="${motif}" stroke="#8fc0b4" stroke-width="1.600" fill="none" opacity=".16"/>
-    ${R(x0, 398, w, 136, '#6b3e30')}${L(`M${x0} 400H${x1}`, '#a9693c', 7)}${many(37, i => R(x0 + 10 + i * 78, 414, 58, 104, '#5a3228', 3, 'stroke="#7c4a34" stroke-width="2"'))}
-    ${R(x0, 532, w, 108, '#7a4630')}${many(5, j => L(`M${x0} ${534 + j * 20 + j * j * 3}H${x1}`, '#2c1420', 2.5, 'opacity=".5"'))}${many(36, i => L(`M${720 + (i - 18) * 78} 532L${720 + (i - 18) * 130} 700`, '#2c1420', 2, 'opacity=".28"'))}
-    ${P(`M${x0} -500H${x1}V80Q720 60 ${x0} 80Z`, '#4a2a22')}${many(10, i => P(`M${-490 + i * 300} -500h26V94h-34Z`, '#5a3428'))}
-    ${bookcase(CASE, -0.8)}</g>${right}${doorShut()}${hearthArt()}${cards}${f.clock ? `${P('M1180 222v-34q0-22 17-22t17 22v34Z', '#94603a')}<circle cx="1197" cy="190" r="12" fill="#fff0cf"/>${L('M1197 182v8l6 3', '#2b1a12', 2)}` : ''}${f.gold ? `<g transform="rotate(-3 860 190)">${R(828, 150, 40, 70, '#c98a4e', 3)}${R(833, 155, 30, 60, '#3a1c30')}${P('M842 208q4-32 16-46-1 26-12 42Z', '#ffd98a')}</g>` : ''}
-    ${f.rug ? `<ellipse cx="620" cy="604" rx="570" ry="46" fill="${f.rug}"/><ellipse cx="620" cy="604" rx="542" ry="37" fill="none" stroke="#e0a548" stroke-width="5" stroke-dasharray="16 10"/>` : ''}
-    <ellipse cx="1290" cy="580" rx="160" ry="18" fill="url(#pool)"/>${f.lamps ? lampArt(312, 128) + lampArt(1030, 122) : ''}${bare}</svg>`;
+const PAPER = [['#3c6a6c', '#8fc0b4'], ['#6a4468', '#d8a0c0'], ['#3f5585', '#9ab4e8'], ['#5a6a3c', '#c0d08c']];
+/** The cabinet, cut open at the front like a dolls' house, and the long bureau it stands on. */
+function cabinet(): string {
+  const S = STOREY, x = S.x, far = x + S.w;
+  return `${R(200, 596, 1040, 176, '#5f3722', 4)}${many(4, i => R(211 + i * 255.5, 614, 251, 126, '#4d2b1c', 5, 'stroke="#7c4a2c" stroke-width="2.5"'))}${R(190, 592, 1060, 16, '#a9693c', 4)}${R(190, 592, 1060, 4, '#e5a868', 2)}${R(212, 510, 436, 84, '#6b3e26', 5)}${R(206, 506, 448, 9, '#a9693c', 3)}${R(206, 506, 448, 3, '#dca060', 2)}
+  ${R(x - 14, 88, S.w + 28, 506, '#7c4a2c', 5)}${R(x - 14, 88, 5, 506, '#b57843', 2)}${P(`M${x - 24} 100L${x - 12} 82H${far + 12}L${far + 24} 100Z`, '#a9693c')}${R(x - 24, 97, S.w + 48, 5, '#dca060', 2)}
+  ${many(4, i => { const y = S.y + i * S.step, [back, print] = PAPER[i]; return `${R(x, y, S.w, S.h, '#2a1524', 4)}${R(x, y, S.room, S.h - 14, back)}<path d="${many(18, k => `M${x + 14 + (k % 6) * 38 + (k > 5 && k < 12 ? 19 : 0)} ${y + 24 + Math.floor(k / 6) * 30}q5-8 0-14q-5 6 0 14`)}" stroke="${print}" stroke-width="1.5" fill="none" opacity=".35"/>${R(x, y, S.room, 9, '#0a0410', 0, 'opacity=".4"')}${R(x, y + S.h - 15, S.room, 15, '#8a5630')}${R(x, y + S.h - 15, S.room, 3, '#dca060')}${R(x + S.room, y, 5, S.h, '#94603a')}${R(x - 14, y + S.h, S.w + 28, 6, '#a9693c')}`; })}`;
+}
+/** Everything that never moves. The light's painted in, so the room costs nothing to keep lit. */
+export function study(f: Furniture): string {
+  return once(`study ${JSON.stringify(f)}`, () => {
+    const x0 = -700, x1 = 2140, w = x1 - x0, motif = many(50 * 24, i => { const a = i % 50, b = Math.floor(i / 50) - 11; return `M${a * 58 + x0 + (b & 1) * 29} ${20 + b * 48}q7-11 0-20q-7 9 0 20m-9 3q9-1 9 9q0-10 9-9`; });
+    const shelf = f.cabinet ? `<g transform="translate(527 -16) scale(.8)">${bookcase(CASE2, 0)}${keptBooks(f.kept)}${f.chain ? L(`M${CASE2.x + 12} ${CASE2.y + 62}q55 18 111 0t111 0`, '#a98fc4', 3, 'stroke-dasharray="1 7"') : ''}</g></g>` : `<g transform="rotate(3 1330 170)">${R(1278, 108, 104, 124, '#94603a', 3)}${R(1287, 117, 86, 106, '#d9c9a0')}${P('M1297 212q30-62 66 0Z', '#b39a78')}<circle cx="1330" cy="156" r="16" fill="#b39a78"/></g>`;
+    const cards = many(Math.min(4, f.cards), i => `<g transform="rotate(${[-7, 5, -4, 8][i]} ${1352 + i * 21} 210)">${R(1342 + i * 21, 196, 26, 27, '#f3e6c4', 1.5)}${R(1344 + i * 21, 198, 22, 15, ['#3f7f96', '#7a6aa0', '#4f8a5a', '#b5603a'][i])}</g>`);
+    const lit = f.lamps ? 1 : 0.8;
+    return `<svg viewBox="${x0} -500 ${w} 1900" aria-hidden="true"><defs><linearGradient id="wallpaper" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="560"><stop stop-color="#3c6a6c"/><stop offset="1" stop-color="#4d8078"/></linearGradient><radialGradient id="pool"><stop stop-color="#0a0410" stop-opacity=".7"/><stop offset="1" stop-color="#0a0410" stop-opacity="0"/></radialGradient></defs>
+    ${R(x0, -500, w, 1160, 'url(#wallpaper)')}<path d="${motif}" stroke="#8fc0b4" stroke-width="1.600" fill="none" opacity=".16"/>
+    ${R(x0, 546, w, 114, '#6b3e30')}${L(`M${x0} 548H${x1}`, '#a9693c', 7)}${many(37, i => R(x0 + 10 + i * 78, 562, 58, 82, '#5a3228', 3, 'stroke="#7c4a34" stroke-width="2"'))}
+    ${R(x0, 656, w, 744, '#7a4630')}${many(12, j => L(`M${x0} ${660 + j * 26 + j * j * 4}H${x1}`, '#2c1420', 2.5, 'opacity=".5"'))}${many(36, i => L(`M${720 + (i - 18) * 78} 656L${720 + (i - 18) * 210} 1100`, '#2c1420', 2, 'opacity=".28"'))}
+    ${P(`M${x0} -500H${x1}V10Q720-10 ${x0} 10Z`, '#4a2a22')}
+    ${f.rug ? `<ellipse cx="720" cy="764" rx="700" ry="58" fill="${f.rug}"/><ellipse cx="720" cy="764" rx="670" ry="47" fill="none" stroke="#e0a548" stroke-width="5" stroke-dasharray="16 10"/>` : ''}
+    <g transform="translate(2 262)">${doorShut()}</g>${shelf}<ellipse cx="1336" cy="700" rx="140" ry="16" fill="url(#pool)"/><g transform="translate(240 205) scale(.85)">${hearthArt()}${cards}${f.clock ? `${P('M1180 222v-34q0-22 17-22t17 22v34Z', '#94603a')}<circle cx="1197" cy="190" r="12" fill="#fff0cf"/>${L('M1197 182v8l6 3', '#2b1a12', 2)}` : ''}</g>${f.gold ? `<g transform="translate(-620 130)">${R(828, 150, 40, 70, '#c98a4e', 3)}${R(833, 155, 30, 60, '#3a1c30')}${P('M842 208q4-32 16-46-1 26-12 42Z', '#ffd98a')}</g>` : ''}
+    <ellipse cx="720" cy="772" rx="570" ry="20" fill="url(#pool)"/>${cabinet()}${f.lamps ? lampArt(112, 50) + lampArt(1330, 46) : ''}
+    ${dusk('stl', '#6a5a92', [{ x: 440, y: 300, r: 560, c: '#ffe8c0', a: 0.9 * lit }, { x: 935, y: 330, r: 620, c: '#ffe3b4', a: 0.9 * lit }, { x: 112, y: 180, r: 280, c: f.lamps ? '#ffe3b4' : '#a9c4ec', a: 0.75 * lit }, { x: 1330, y: 160, r: 280, c: '#ffe3b4', a: 0.8 * lit }, { x: 1336, y: 640, r: 380, c: '#ffcf9a', a: 0.85 }, { x: 110, y: 540, r: 250, c: '#ffe3b4', a: 0.55 }], f.lamps ? [{ x: 112, y: 54, r: 100, c: '#ff9a3c', a: 0.45 }, { x: 1330, y: 50, r: 100, c: '#ff9a3c', a: 0.45 }] : [])}</svg>`;
   });
 }
 /** The frame, the sill and the curtains, which go in front of the weather. */
@@ -128,14 +137,8 @@ export const dustSheet = () => once('dustsheet', () => `<svg viewBox="0 -100 258
 
 // ---------- light and fire ----------
 export const flame = (i: number) => `<svg viewBox="-14 -36 28 42" aria-hidden="true"><path d="M0 4C-13 0-12-14-4-22-4-15 1-15 2-34 13-22 15-4 0 4Z" fill="#f0752a"/><path d="${i % 2 ? 'M0 2C-7-1-6-9-1-14 0-10 3-11 3-18 8-10 8-1 0 2Z' : 'M1 2C-5 0-5-7 0-12 1-9 3-9 4-15 8-8 7 0 1 2Z'}" fill="#ffd977"/></svg>`;
-/** Where a fire takes hold: along the tables, up the shelf of new books, and in the curtains. Never the stories you've kept. [x, y of its foot, size] */
-export const BLAZE: [number, number, number][] = [[78, 424, 2.6], [150, 426, 3.7], [232, 424, 2.9], [352, 424, 3.2], [430, 426, 2.5], [512, 424, 3.8], [628, 424, 2.7], [704, 426, 3.6], [790, 424, 2.8], [906, 424, 3.5], [984, 426, 2.6], [1062, 424, 3.1],
-  [256, 174, 1.7], [330, 174, 2.2], [452, 174, 1.8], [292, 233, 2.1], [410, 233, 1.6], [470, 292, 2.2], [262, 292, 1.9], [366, 351, 2.1], [544, 352, 3], [858, 352, 2.8], [556, 196, 1.9], [846, 210, 2]];
+/** Where a fire takes hold: on every storey, along the bureau, and up the curtains. Never the stories you've kept. [x, y of its foot, size] */
+export const BLAZE: [number, number, number][] = [...[0, 1, 2, 3].flatMap(r => [0, 1, 2, 3, 4].map(i => [690 + i * 122 + (r % 2) * 26, STOREY.y + r * STOREY.step + 96, 1.9 + ((i * 5 + r * 3) % 7) * 0.2] as [number, number, number])),
+  ...[0, 1, 2, 3, 4, 5, 6].map(i => [250 + i * 156, 604, 2.6 + ((i * 3) % 5) * 0.3] as [number, number, number]), [44, 296, 2], [188, 300, 2.3]];
 /** The one that stands on a table. Its flame is a separate piece, so it can flicker without redrawing the room. */
 export const CANDLE = `<svg viewBox="-30 -104 66 112" aria-hidden="true" class="candle">${P('M-24 0q24 9 48 0l-4-7h-40Z', '#e0a548')}${L('M22-4q16-2 12-14', '#e0a548', 5)}<g class="wax">${P('M-9-6V-50q9-6 18 0V-6Z', '#fff0cc')}${L('M-9-46q-2 14 2 20M9-46q3 9 0 14', '#ffdf9a', 4)}${L('M0-52v-8', '#2b1a12', 2.5)}</g><g class="fl"><path class="o" d="M0-52C-15-56-13-76 0-98 13-76 15-56 0-52Z"/><path class="i" d="M0-54C-8-58-6-70 0-84 7-70 8-58 0-54Z"/></g></svg>`;
-
-// ---------- your own desk ----------
-export const BOOK = { x: 412, y: 612, w: 616, h: 196 };
-export const woodtop = () => once('woodtop', () => `<svg viewBox="-700 560 2840 640" aria-hidden="true"><defs><linearGradient id="deskfront" x2="0" y2="1"><stop stop-color="#0a0410" stop-opacity="0"/><stop offset="1" stop-color="#0a0410" stop-opacity=".8"/></linearGradient><radialGradient id="desklight" gradientUnits="userSpaceOnUse" cx="720" cy="690" r="640"><stop stop-color="#1c0d1e" stop-opacity="0"/><stop offset=".5" stop-color="#1c0d1e" stop-opacity=".06"/><stop offset="1" stop-color="#1c0d1e" stop-opacity=".5"/></radialGradient><radialGradient id="hearthlight" gradientUnits="userSpaceOnUse" cx="1300" cy="590" r="330"><stop stop-color="#ff8a34" stop-opacity=".4"/><stop offset="1" stop-color="#ff8a34" stop-opacity="0"/></radialGradient></defs>${R(-700, 566, 2840, 34, 'url(#deskfront)')}${P('M-700 606Q720 582 2140 606V1200H-700Z', '#8f5230')}${many(9, i => L(`M-700 ${636 + i * 46 + i * i * 2}Q${500 + i * 90} ${618 + i * 46} 2140 ${640 + i * 46 + i * i * 2}`, '#70391f', 2.4, 'opacity=".55"'))}${L('M180 712q26-12 52 0t-52 0M1230 830q20-9 40 0t-40 0M-200 760q30-12 60 0t-60 0M1660 740q26-10 52 0t-52 0', '#70391f', 2.4, 'opacity=".6"')}${P('M-700 606Q720 582 2140 606V1200H-700Z', 'url(#desklight)')}${P('M-700 606Q720 582 2140 606V1200H-700Z', 'url(#hearthlight)')}${L('M-700 606Q720 582 2140 606', '#eab074', 5)}</svg>`);
-const mid = BOOK.x + BOOK.w / 2, side = (s: number) => `M${mid} ${BOOK.y + 10}Q${mid + s * 120} ${BOOK.y - 14} ${mid + s * 300} ${BOOK.y + 2}L${mid + s * 314} ${BOOK.y + BOOK.h}Q${mid + s * 130} ${BOOK.y + BOOK.h - 16} ${mid} ${BOOK.y + BOOK.h + 8}Z`;
-export const openBook = () => once('openbook', () => `<svg viewBox="340 590 760 270" aria-hidden="true"><defs><radialGradient id="bookpool"><stop offset=".55" stop-color="#0a0410" stop-opacity=".75"/><stop offset="1" stop-color="#0a0410" stop-opacity="0"/></radialGradient><linearGradient id="leafL"><stop stop-color="#fdf1d2"/><stop offset=".8" stop-color="#f4e2b8"/><stop offset="1" stop-color="#c9aa78"/></linearGradient><linearGradient id="leafR"><stop stop-color="#c9aa78"/><stop offset=".14" stop-color="#f8e8c2"/><stop offset="1" stop-color="#fff5da"/></linearGradient></defs><ellipse cx="${mid}" cy="${BOOK.y + BOOK.h + 10}" rx="370" ry="26" fill="url(#bookpool)"/>${P(`M${BOOK.x - 14} ${BOOK.y + 12}L${BOOK.x - 24} ${BOOK.y + BOOK.h + 14}Q${mid} ${BOOK.y + BOOK.h + 30} ${BOOK.x + BOOK.w + 24} ${BOOK.y + BOOK.h + 14}L${BOOK.x + BOOK.w + 14} ${BOOK.y + 12}Z`, '#8f2f3c')}${L(`M${BOOK.x - 24} ${BOOK.y + BOOK.h + 14}Q${mid} ${BOOK.y + BOOK.h + 30} ${BOOK.x + BOOK.w + 24} ${BOOK.y + BOOK.h + 14}`, '#d9655a', 4)}<g class="sheets">${[10, 6, 2].map((d, i) => P(side(-1), ['#c9b083', '#e0cb9c', '#f0dfb6'][i], `transform="translate(${-d / 2} ${d})"`) + P(side(1), ['#c9b083', '#e0cb9c', '#f0dfb6'][i], `transform="translate(${d / 2} ${d})"`)).join('')}${P(side(-1), 'url(#leafL)')}${P(side(1), 'url(#leafR)')}${L(`M${mid} ${BOOK.y + 10}V${BOOK.y + BOOK.h + 8}`, '#7a4a2c', 2, 'opacity=".4"')}</g></svg>`);

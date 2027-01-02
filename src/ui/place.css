@@ -1,0 +1,46 @@
+/* The other rooms: a 1440 by 760 picture that fills the window, a panel beside it, and your desk along the bottom. */
+body.inplace {
+  overflow: hidden;
+  & #scene, & #jump, & #next { display: none !important; }
+  & .top { background: var(--t-wood), linear-gradient(#3b2413, #24140a); box-shadow: 0 1px 0 #d9a441aa, 0 6px 20px #0009; }
+  & main { display: flex !important; flex-direction: column; position: relative; gap: 0; flex: none; max-width: none; padding: 0; margin: 0; overflow: hidden; background: #120a10; }
+  & #room { order: 1; flex: none; width: 100%; display: block; position: relative; height: var(--ph, 700px); margin: 0; padding: 0; overflow: hidden; max-width: none; }
+  & .place { position: absolute; inset: 0; overflow: hidden; }
+  & .board { position: absolute; left: 0; top: 0; width: 1440px; height: 760px; transform: translate(var(--px), var(--py)) scale(var(--pk)); transform-origin: 0 0; transition: transform .45s var(--out); & > *  { position: absolute; } }
+  & .art { left: -700px; top: -500px; width: 2840px; height: 1900px; isolation: isolate; & svg { display: block; width: 100%; height: 100%; pointer-events: none; } }
+
+  & .has-slim.aside .board { transform: translate(calc(var(--px) - 330px), var(--py)) scale(var(--pk)); }
+
+  /* what stands in it */
+  & .board button { padding: 0; background: none; border: 0; box-shadow: none; color: var(--say); cursor: pointer; text-align: center; }
+  & .plate { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; padding: 5px 10px 6px; border-radius: 7px; background: linear-gradient(#2c1626f2, #1f0f1bf2); box-shadow: inset 0 0 0 1.5px #8a5a4a; text-align: left; transition: box-shadow .2s;
+    & b { font: 400 calc(18px * var(--z, 1))/1.12 var(--book); color: #f6e6c6; } & .n { font: 700 calc(17px * var(--z, 1))/1 var(--ui); color: #fff6df; } & small { grid-column: 1 / -1; font: calc(15px * var(--z, 1))/1.2 var(--ui); color: #d9c0a0; } & .bar { grid-column: 1 / -1; margin-top: 5px; height: 4px; }
+    &.dim b { color: #b59a98; font-style: italic; } &:not(:has(.n)) { text-align: center; } }
+  & .board button:is(:hover, :focus-visible) .plate { box-shadow: inset 0 0 0 1.5px #ffcf7a, 0 0 16px #ff9a3a55; } & .board button.open .plate { box-shadow: inset 0 0 0 2px #ffcf7a, 0 0 20px #ff9a3a77; }
+  & .board .ready .plate { box-shadow: inset 0 0 0 2px #ffcf7a, 0 0 22px #ffae4a99; } & .board .ready .plate b { color: #ffdc96; }
+  & .roomsign { left: 16px; top: 22px; width: 270px; padding: 10px 16px 11px; border-radius: 9px; background: linear-gradient(#2c1626e6, #1f0f1be6); box-shadow: inset 0 0 0 1.5px #c98a4e; & h2 { margin: 0; font: 400 26px/1.1 var(--book); color: #ffdf9f; } & p { margin: 3px 0 0; font-size: 16px; line-height: 1.25; color: #e6d2b2; } & b { color: #ffcf7a; } & .flameline { font-size: 17px; margin-top: 7px; } }
+  & .sign { transition: translate .2s; } & .sign:hover { translate: 0 -2px; }
+  & .gone { opacity: .75; }
+  & .candlehere { width: 52px; & svg { display: block; width: 100%; height: auto; overflow: visible; opacity: 1; filter: none; } & .o { fill: #f0752a; } & .i { fill: #ffd977; } & .fl { opacity: 1; transform-box: fill-box; transform-origin: 50% 100%; animation: lick 1.3s infinite alternate ease-in-out; } }
+
+  /* the panel */
+  & .look { position: absolute; z-index: 20; right: 16px; top: 14px; bottom: 14px; width: 430px; height: fit-content; max-height: calc(100% - 28px); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #8a5a3a transparent; padding: 20px 22px 24px; border-radius: 12px; background: linear-gradient(#3b2018fa, #261019fa); box-shadow: inset 0 0 0 1.5px #d9a44199, 0 20px 60px #000c; animation: drawerin .35s var(--out); display: grid; gap: 14px; align-content: start;
+    &.wide { width: min(860px, 62vw); } & > section { display: grid; gap: 10px; } & h3 { margin: 0; padding-right: 34px; } & > h3 { font-size: 27px; } & .petcards { grid-template-columns: 1fr; margin: 0; } & .nest { grid-template-columns: 1fr !important; margin: 4px 0 0; } & .petcard .pen .pet { width: 170px; } & .fusing { margin-top: 0; } }
+  & .shut { position: sticky; float: right; justify-self: end; top: 0; z-index: 3; width: 36px; height: 36px; margin: -6px -8px -46px auto; padding: 0 0 3px; display: grid; place-items: center; min-height: 0; border-radius: 50%; font: 26px/1 var(--ui); color: #ffdf9f; background: #1d0c10; box-shadow: inset 0 0 0 1.5px #c98a4e; &:hover { background: #5a2b20; } }
+
+  /* your desk, along the bottom */
+  & #desk:not([hidden]) { order: 2; z-index: 3; top: 0; align-self: auto; position: relative; display: grid !important; grid-template-columns: 190px minmax(0, 1fr) 240px; gap: 8px 14px; align-items: center; margin: 0; max-width: none; max-height: none; width: 100%; padding: 9px 18px 10px; overflow: visible; background: var(--t-wood), linear-gradient(#6b3d22, #40220f); box-shadow: inset 0 3px 0 #eab074, 0 -10px 24px #0008; }
+  & :is(.stage, .press) { display: contents; } & #ribbon, & #rail, & .side > :not(#rows), & :is(#page, #spines) { display: none !important; }
+  & #write { grid-area: 1 / 1; margin: 0; width: 100%; min-height: 62px; } & #burnbar { grid-area: 1 / 3; margin: 0; & .burn { width: 100%; min-height: 62px; margin: 0; } }
+  & .side { grid-area: 1 / 2; display: block; padding: 0; width: 100%; }
+  & #rows { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  & #desk .row { display: grid; grid-template-columns: 30px minmax(0, .8fr) minmax(0, 1.2fr); gap: 5px; align-items: center; margin: 0; padding: 4px 6px 4px 2px; min-height: 62px; &:not(:has(.sock)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); padding-left: 10px; } & .sock { width: 34px; min-height: 52px; } & .candle { width: 26px; height: 46px; } & .what { min-width: 0; } & .what b { font-size: 17px; line-height: 1; white-space: nowrap; } & .what b svg { display: none; } & .what .num { font-size: 18px; line-height: 1.1; } & .what small { display: none; } & .hire { min-height: 50px; padding: 5px 8px 8px; } & .hire .hi { display: none; } & .hire b { font-size: 14.5px; letter-spacing: -.01em; } & .hire small { font-size: 13px; white-space: nowrap; } & .hire { display: block; position: relative; text-align: left; } & .hire .ht { display: block; } & .hire .hn { position: absolute; right: 8px; top: 7px; font-size: 16px; line-height: 1; } & .hire .ht :is(b, small) { display: block; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; } & .hire .ht b { padding-right: 30px; } & .hire.none { padding: 14px 4px; font-size: 14px; } }
+
+  /* the den */
+  & .beast { --lift: 0px; & .body { display: block; height: calc(100% - 0px); transform-origin: 50% 100%; transition: transform .25s var(--spring); } & .pet { width: 100%; display: block; } &:hover .body { transform: scale(1.06); } & .plate { margin: 3px auto 0; width: 158px; position: relative; left: 50%; translate: -50% 0; }
+    &.unknown .pet { filter: brightness(0) opacity(.5); } &.unknown .breathe { animation: none; } &.here .body { filter: drop-shadow(0 0 12px #ffbf5a); } &.here .plate { box-shadow: inset 0 0 0 2px #e9a94b; } & .flag { position: absolute; left: 50%; top: -14px; translate: -50% 0; white-space: nowrap; font: 700 calc(14px * var(--z, 1))/1 var(--ui); padding: 5px 9px; border-radius: 12px; background: #ffcf7a; color: #3a1c10; z-index: 2; } }
+  & .egghome { & .body { display: block; } & .pet { width: 92px; margin: auto; display: block; } & .plate { margin-top: 6px; } & .plate b { font: 700 calc(15px * var(--z, 1))/1.1 var(--ui); white-space: nowrap; } } & .hotegg { z-index: 2; }
+  & .denfire { left: 161px; top: 528px; pointer-events: none; & i { position: absolute; width: 28px; margin: -38px 0 0 -14px; transform: translateX(var(--x)) scale(var(--k)); transform-origin: 50% 90%; } & svg { display: block; transform-origin: 50% 92%; animation: lick 1.1s var(--d) infinite alternate ease-in-out; } } & .beast[data-k=h-phoenix] { z-index: 2; & .plate { margin-top: 86px; } }
+}
+@media (prefers-reduced-motion: reduce) { body.inplace :is(.denfire svg, .board .breathe) { animation: none !important; } }
+body.inplace.slowed .board * { animation: none !important; }

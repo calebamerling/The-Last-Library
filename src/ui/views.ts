@@ -24,7 +24,7 @@ import { HELPERS } from '../core/state';
 import { HELPER_IDS, STAGES, type GameState, type HelperId, type Stage } from '../core/types';
 import { STAGE_ART, cover } from './art';
 import { CANDLE } from './deskart';
-import { headed, shelfNow } from './deskroom';
+import { headed } from './deskroom';
 import { ICON } from './icons';
 import { esc } from './morph';
 import { litLine } from './tips';
@@ -33,7 +33,7 @@ import { managerStrip } from './managers';
 import { genreChip, genreSection } from './genres';
 import { GENRE } from '../content/genres';
 
-export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; plot: number | null; bed: number | null; moving: number | null; seating: string | null; test: boolean; speed: number; /** The desk is drawn as a room, and this is what's open beside it. */ room: boolean; peek: string | null }
+export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; plot: number | null; bed: number | null; moving: number | null; seating: string | null; test: boolean; speed: number; /** The desk is drawn as a room, and this is what's open beside it. */ room: boolean; peek: string | null; /** What's open beside the other rooms. */ look: string | null }
 const STAGE_NAME: Record<Stage, string> = { letters: 'Letters', words: 'Words', pages: 'Pages', books: 'Books' };
 const HELPER_OF = Object.fromEntries(HELPER_IDS.map(h => [HELPERS[h].stage, h])) as Record<Stage, HelperId>;
 const bar = (p: number, cls = '') => `<span class="bar ${cls}"><i style="width:${(Math.max(0, Math.min(1, p)) * 100).toFixed(1)}%"></i></span>`;
@@ -64,7 +64,7 @@ export function bulkBar(s: GameState, v: View): string {
   return `<div class="underdesk">${managerStrip(s)}<div class="bulk" role="group" aria-label="How many to hire">${([1, 10, 'max'] as const).map(b => `<button data-act="bulk:${b}" aria-pressed="${v.bulk === b}">${b === 'max' ? 'Most' : `×${b}`}</button>`).join('')}</div></div>`;
 }
 const closeWords = (s: GameState) => [canClose(s) ? '' : 'aria-disabled="true"', `${fmt(worth(s))} ash at ${fmt(thickness(s), 1)}×`];
-/** In the room this hangs out of the book itself. */
+/** In the room this is the book's own button, under the page. */
 export const closeRibbon = (s: GameState) => { if (!rulesOf(s).manual) return ''; const [no, what] = closeWords(s); return `<button data-k="close" class="chip closer" data-act="close" ${no}><b>Close the book</b><small>${what}</small></button>`; };
 export function extras(s: GameState, v: View): string {
   const r = rulesOf(s), d = s.desk, out: string[] = [lunchChip(s)];
@@ -89,11 +89,11 @@ export function burnBar(s: GameState): string {
 const outlook = (s: GameState) => { const p = place(s).id; return p === 'street' ? '' : `<div class="outlook" data-k="${p}" aria-hidden="true">${skyline(p, false)}${skyline(p, true)}</div>`; };
 export function spines(s: GameState, v: View): string {
   const n = s.desk.books, show = Math.min(n, 26);
-  if (!n && !v.room) return outlook(s) + perch(s);
+  const view = v.room ? '' : outlook(s), who = v.room ? perch(s, 'peek:pets', true) : perch(s);
+  if (!n) return (v.room ? '<div class="spines"></div>' : view) + who;
   const g = [s.genres.pick, s.genres.second].map(x => GENRE[x]?.hue).filter(Boolean), dye = (i: number) => (g.length ? `color-mix(in srgb, ${g[i % g.length]} 62%, ${hue[(i * 5) % 8]})` : hue[(i * 5) % 8]);
   const hue = ['#8a2f20', '#a26a25', '#2f5f4e', '#6b3a60', '#33598a', '#70682c', '#a84e2e', '#454a78'];
-  if (v.room) return shelfNow(s, dye);
-  return `${outlook(s)}<div class="spines" style="--pets:${seats(s).length}" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${dye(i)}"></i>`; }).join('')}</div>${perch(s)}`;
+  return `${view}<div class="spines" style="--pets:${seats(s).length}" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${dye(i)}"></i>`; }).join('')}</div>${who}`;
 }
 export function nextPanel(s: GameState, v: View): string {
   if (!s.stats.reveal.next) return '';
@@ -102,7 +102,7 @@ export function nextPanel(s: GameState, v: View): string {
 }
 
 // ---------- shelves ----------
-const stars = (e: number) => `<span class="ed" aria-label="Edition ${e} of ${MAX_EDITION}">${'●'.repeat(e)}${'○'.repeat(MAX_EDITION - e)}</span>`;
+export const stars = (e: number) => `<span class="ed" aria-label="Edition ${e} of ${MAX_EDITION}">${'●'.repeat(e)}${'○'.repeat(MAX_EDITION - e)}</span>`;
 /** When you pick up a story that belongs with another of yours, three of them tilt, and one of those is right. */
 export function leaners(s: GameState, id: string | null): string[] {
   if (!id || !s.stats.reveal.binding) return [];
@@ -111,7 +111,7 @@ export function leaners(s: GameState, id: string | null): string[] {
   const mix = (x: string) => [...(id + x)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
   return [to, ...mine.filter(x => x !== to && !s.shelves.tried[pairKey(id, x)]).sort((a, b) => mix(a) - mix(b)).slice(0, 2)];
 }
-function leanLine(s: GameState, id: string | null, tilt: string[]): string {
+export function leanLine(s: GameState, id: string | null, tilt: string[]): string {
   if (!id) { const n = PAIRS.filter(p => !(p.id in s.shelves.pairs) && p.of.every(x => s.shelves.owned[x])).length; return n ? `<p class="lean">${n === 1 ? 'Two of your stories belong' : `${n} pairs of your stories belong`} together, and you haven’t found ${n === 1 ? 'them' : 'them all'} yet. ${s.shelves.slots.some(x => !x) ? 'Fill the shelf first, then choose' : 'Choose'} a story below and watch which others lean.</p>` : ''; }
   const name = esc(ENDING[id]?.title ?? ''); return `<p class="lean">${tilt.length > 1 ? `“${name}” belongs with one of the ${tilt.length} stories that are leaning.` : tilt.length ? `“${name}” belongs with the one that’s leaning.` : `“${name}” has nobody waiting for it among the stories you own.`}</p>`;
 }
@@ -124,10 +124,9 @@ function pairButton(s: GameState, id: string): string {
   const why = no === 'writing' ? 'After the next fire.' : no === 'full' ? 'The shelf’s full. Take something down first.' : taken ? `“${esc(ENDING[taken].title)}” is bound to another story.` : '';
   return `<div class="pairact"><button class="chip act addpair" data-act="pairup:${id}" ${no ? 'aria-disabled="true"' : ''}><b>+</b> Put on the shelf</button>${why ? `<small>${why}</small>` : ''}</div>`;
 }
-export function shelvesTab(s: GameState, v: View): string {
-  const tilt = s.phase === 'shelving' ? leaners(s, v.picked) : [];
-  const sh = s.shelves, free = s.phase === 'shelving', own = ownedIds(s).filter(id => ENDING[id]), on = shelved(s), bind = bindingOpen(s);
-  const slots = sh.slots.map((x, i) => {
+export function shelfSlots(s: GameState, v: View): string[] {
+  const sh = s.shelves, free = s.phase === 'shelving', bind = bindingOpen(s);
+  return sh.slots.map((x, i) => {
     const sp = x && specialOf(x);
     if (!x) return `<button class="slot empty" data-k="s${i}" data-act="slot:${i}" ${free && v.picked ? '' : 'aria-disabled="true"'}><span>${free ? (v.picked ? 'Put it here' : 'Choose a story below') : 'Empty until the next fire'}</span></button>`;
     return `<div class="slot ${x.b ? 'bound' : ''} ${sp ? 'special' : ''}" data-k="s${i}">${catNap(s, i)}<div class="stand">${[x.a, x.b].filter(Boolean).map(id => cover(id!, sh.owned[id!]?.edition ?? 1)).join('')}</div>
@@ -135,31 +134,55 @@ export function shelvesTab(s: GameState, v: View): string {
       ${[x.a, x.b].filter(Boolean).map(id => ENDING[id!] ? `<p data-k="${id}"><b>${esc(ENDING[id!].title)}</b><span>${esc(ENDING[id!].rule(strengthIn(s, x, id!)))}</span>${free ? ` <button class="link" data-act="take:${id}">Take down</button>` : ''}</p>` : `<p>A book this version can’t read yet.</p>`).join('')}
       ${sp ? `<p class="extra">${esc(sp.rule)}</p>` : x.b ? `<p class="extra">Ordinary binding: ${bindShare(s) < 1 ? `each rule at ${Math.round(bindShare(s) * 100)}%` : 'each rule at full strength'}.</p>` : ''}
       ${free && v.picked && !x.b && bind ? `<button class="chip act" data-act="slot:${i}">Bind them${sh.tried[pairKey(x.a, v.picked)] ? ' again' : ''}</button>` : ''}</div>`;
-  }).join('');
-  const card = (id: string) => {
+  });
+}
+export function storyCard(s: GameState, v: View, id: string, tilt: string[] = []): string {
+  const sh = s.shelves, free = s.phase === 'shelving', on = shelved(s);
+
     const e = ENDING[id], st = STORIES[id], o = sh.owned[id], opened = v.open === id, placed = on.includes(id);
     return `<article class="card ${placed ? 'placed' : ''} ${v.picked === id ? 'picked' : ''} ${tilt.includes(id) ? 'tilt' : ''}" data-k="${id}">${cover(id, o.edition)}${id in s.readers.notes ? '<i class="ribbon"></i>' : ''}
       <header><h4>${esc(e.title)}</h4>${stars(o.edition)}</header><p>${esc(e.rule(storyStrength(s, id)))}</p>
       ${opened ? `<blockquote>${esc(st.body)} <b>${esc(st.end)}</b></blockquote>${id in s.readers.notes && READERS[id] ? `<p class="margin"><span>${esc(READERS[id].note)}</span><small>${esc(READERS[id].who)}. The story is a tenth stronger for it.</small></p>` : ''}` : ''}
       <footer>${free && !placed ? `<button class="chip act" data-act="pick:${id}" aria-pressed="${v.picked === id}">${v.picked === id ? 'Put back' : 'Choose'}</button>` : placed ? '<small>On the shelf</small>' : ''}<button class="link" data-act="read:${id}">${opened ? 'Close' : 'Read it'}</button></footer></article>`;
-  };
+}
+export type ShelfPart = 'begin' | 'genres' | 'shelf' | 'pages' | 'carried' | 'stories' | 'lost' | 'ash' | 'pairs' | 'scraps' | 'later' | 'forget';
+/** Every part of the Shelves, by name. */
+export function shelfParts(s: GameState, v: View): Record<ShelfPart, string> {
+  const tilt = s.phase === 'shelving' ? leaners(s, v.picked) : [];
+  const sh = s.shelves, free = s.phase === 'shelving', own = ownedIds(s).filter(id => ENDING[id]), bind = bindingOpen(s);
+  const slots = shelfSlots(s, v).join(''), card = (id: string) => storyCard(s, v, id, tilt);
   const unknown = ENDINGS.filter(e => !sh.owned[e.id] && (s.story.seen[e.id] ?? 0) > 0);
   const lost = unknown.map(e => {
     const wait = sh.pile.includes(e.id) || s.desk.found.includes(e.id), n = s.story.seen[e.id] ?? 0;
     return `<li data-k="${e.id}">${cover(e.id, 1, 'ghost')}<b>${esc(e.title)}</b> <span>${wait ? `Its ending is waiting in the Scorched Pile. Burn a library of ${keepNeed(s)} books to save it.` : n >= 3 ? esc(e.hint) + (n >= 7 ? ` <em>${esc(e.how)}</em>` : '') : 'Still missing its last lines.'}</span></li>`;
   }).join('');
   const found = PAIRS.filter(p => p.id in sh.pairs);
-  return `${free ? `<div class="begin"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">Begin a new library</button></div>` : ''}
-  ${genreSection(s)}
-  <section><h3 data-tip="shelf">The shelf</h3><p class="sub">${free ? 'Changes stay until the next fire.' : 'These rules hold until you burn this library.'}${bind ? ' Two stories can be bound into one place. Some belong together.' : ''}</p>${bind && free ? leanLine(s, v.picked, tilt) : ''}<div class="slots">${slots}</div></section>
-  ${pagesSection(s, v)}
-  ${carried(s, v)}
-  <section><h3>Stories you saved</h3><div class="cards">${own.map(card).join('')}</div>${lost ? `<h3>Stories without endings</h3><ul class="lost">${lost}</ul>` : ''}</section>
-  ${ashTree(s)}
-  ${found.length ? `<section><h3 data-tip="binding">Special pairs</h3>${free ? '<p class="sub">The + puts both stories on the shelf together.</p>' : ''}<div class="cards">${found.map(p => `<article class="card pairc" data-k="${p.id}"><div class="stand">${p.of.map(i => cover(i, sh.owned[i]?.edition ?? 1)).join('')}</div><header><h4>${esc(p.title)}</h4></header><p class="sub">${p.of.map(i => esc(ENDING[i].title)).join(' + ')}</p><p>${esc(p.rule)}</p>${pairButton(s, p.id)}<blockquote>${esc(PAIR[p.id].tale)}</blockquote></article>`).join('')}</div></section>` : ''}
-  ${s.story.clues.length ? `<section><h3>Scraps that wouldn’t burn</h3><div class="clues">${CLUES.filter(c => s.story.clues.includes(c.id)).map(c => `<figure data-k="${c.id}"><figcaption>${esc(c.title)}</figcaption><p>${esc(c.text)}</p></figure>`).join('')}</div></section>` : ''}
-  ${shelvesLater(s)}
-  ${sh.burns >= 2 ? forgetOmen(s) : ''}`;
+  return {
+    begin: free ? `<div class="begin"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">Begin a new library</button></div>` : '',
+    genres: genreSection(s),
+    shelf: `<section><h3 data-tip="shelf">The shelf</h3><p class="sub">${free ? 'Changes stay until the next fire.' : 'These rules hold until you burn this library.'}${bind ? ' Two stories can be bound into one place. Some belong together.' : ''}</p>${bind && free ? leanLine(s, v.picked, tilt) : ''}<div class="slots">${slots}</div></section>`,
+    pages: pagesSection(s, v), carried: carried(s, v),
+    stories: `<h3>Stories you saved</h3><div class="cards">${own.map(card).join('')}</div>`,
+    lost: lost ? `<h3>Stories without endings</h3><ul class="lost">${lost}</ul>` : '',
+    ash: ashTree(s),
+    pairs: found.length ? `<section><h3 data-tip="binding">Special pairs</h3>${free ? '<p class="sub">The + puts both stories on the shelf together.</p>' : ''}<div class="cards">${found.map(p => `<article class="card pairc" data-k="${p.id}"><div class="stand">${p.of.map(i => cover(i, sh.owned[i]?.edition ?? 1)).join('')}</div><header><h4>${esc(p.title)}</h4></header><p class="sub">${p.of.map(i => esc(ENDING[i].title)).join(' + ')}</p><p>${esc(p.rule)}</p>${pairButton(s, p.id)}<blockquote>${esc(PAIR[p.id].tale)}</blockquote></article>`).join('')}</div></section>` : '',
+    scraps: s.story.clues.length ? `<section><h3>Scraps that wouldn’t burn</h3><div class="clues">${CLUES.filter(c => s.story.clues.includes(c.id)).map(c => `<figure data-k="${c.id}"><figcaption>${esc(c.title)}</figcaption><p>${esc(c.text)}</p></figure>`).join('')}</div></section>` : '',
+    later: shelvesLater(s), forget: sh.burns >= 2 ? forgetOmen(s) : '',
+  };
+}
+export function shelvesTab(s: GameState, v: View): string {
+  const p = shelfParts(s, v);
+  return `${p.begin}
+  ${p.genres}
+  ${p.shelf}
+  ${p.pages}
+  ${p.carried}
+  <section>${p.stories}${p.lost}</section>
+  ${p.ash}
+  ${p.pairs}
+  ${p.scraps}
+  ${p.later}
+  ${p.forget}`;
 }
 function ashTree(s: GameState): string {
   const sh = s.shelves;

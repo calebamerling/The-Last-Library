@@ -1,132 +1,122 @@
-/* The desk as a room: a 1440 by 900 board that grows or shrinks to fit the window. Layers, from the back:
-   1 walls, window  2 fire, caller, shelf  3 people  4 smoke  5 shade (the dark)  6 glow  7 things to press  8 your own desk  9 what's on it  12 drawer */
+/* The desk as a room: a 1440 by 784 board that grows or shrinks to fit the window. Everything you use is one block in the middle:
+   the page with its two buttons, the cabinet of workers beside it, and what's next underneath. The room stands around it.
+   Layers, from the back: 1 picture, window  2 caller, smoke, fire  3 people  4 the dark  5 numbers and buttons  9 the page, pets  12 drawer */
 #roomart, #spots, #ribbon { display: none; }
 body.inroom {
   overflow: hidden;
   & .top { background: var(--t-wood), linear-gradient(#3b2413, #24140a); box-shadow: 0 1px 0 #d9a441aa, 0 6px 20px #0009; }
   & #scene { display: none; }
   & main { display: block; position: relative; flex: none; height: var(--tall, 800px); max-width: none; padding: 0; overflow: hidden; background: #1a0d10; }
-  & #desk { position: absolute; left: 0; top: 0; display: block; width: 1440px; height: 900px; transform: translate(var(--x), var(--y)) scale(var(--k)); transform-origin: 0 0; isolation: isolate; }
+  & #desk { position: absolute; left: 0; top: 0; display: block; width: 1440px; height: 784px; transform: translate(var(--x), var(--y)) scale(var(--k)); transform-origin: 0 0; isolation: isolate; }
   & :is(#roomart, #spots) { display: contents; } & #ribbon { display: block; }
-  & :is(.stage, .side, .press, #rail, #spines, #rows, .underdesk, .managers) { display: contents; }
+  & :is(.stage, .side, .press, #rail, #rows, .underdesk, .managers) { display: contents; }
 
   /* the picture */
   & #roomart > *, & .pane, & .crew { position: absolute; }
-  & #walls { left: -700px; top: -500px; width: 2840px; height: 1140px; z-index: 1; & svg { display: block; width: 100%; height: 100%; } }
-  & #window { left: 480px; top: 60px; width: 440px; height: 340px; z-index: 1; & > svg { position: absolute; inset: 0; width: 100%; height: 100%; } }
+  & #walls { left: -700px; top: -500px; width: 2840px; height: 1900px; z-index: 1; & svg { display: block; width: 100%; height: 100%; } }
+  & #window { left: -53px; top: 62px; width: 440px; height: 340px; z-index: 1; transform: scale(.75); transform-origin: 0 0; filter: brightness(.94); & > svg { position: absolute; inset: 0; width: 100%; height: 100%; } }
   & .pane { left: 102px; top: 52px; width: 236px; height: 218px; overflow: hidden; container-type: size; clip-path: path("M0 218V99Q0 0 118 0T236 99V218Z"); filter: brightness(1.45) saturate(1.15); & > * { position: absolute; } & svg { display: block; width: 100%; height: 100%; } & .psky { left: -88px; top: -6px; width: 480px; height: 250px; } & .proofs { left: -60px; bottom: 0; width: 620px; height: 92px; } & .proofs.near { left: -130px; height: 66px; width: 700px; } & .w { fill: #ffd27a; } & .fall { inset: 0; width: 100%; height: 100%; transform: none; } & .fall i:nth-child(n+17) { display: none; } }
-  & #caller { left: 20px; top: 120px; width: 180px; height: 280px; z-index: 2; & svg { display: block; width: 100%; height: 100%; } & .bystove { position: absolute; left: 1090px; top: 282px; width: 117px; height: 195px; } }
+  & #caller { left: 22px; top: 382px; width: 180px; height: 280px; z-index: 2; & svg { display: block; width: 100%; height: 100%; } & .bystove { position: absolute; left: 30px; top: 88px; width: 117px; height: 195px; } }
 
-  /* light: a dark sheet laid over the room, with holes of light in it, and then the glow itself */
-  & .lights { left: -700px; top: -500px; width: 2840px; height: 1140px; pointer-events: none; } /* drawn by deskglow.ts */
-  & .dusk { z-index: 5; mix-blend-mode: multiply; }
-  & .gleam { z-index: 6; mix-blend-mode: screen; }
-  & #desk.inky { & .row .what { background: #0d1130ee; box-shadow: 0 0 0 1px #7f8fe055; } } /* a story that works best with the lights out */
-  &.opening #woodtop::after { opacity: 1; background: radial-gradient(620px 330px at 1420px 190px, transparent 40%, #12081af2), var(--t-wood); }
-  & #desk.calm :is(.fig, .flames) :is(svg, .tool) { animation: none; }
+  /* smoke on the walls after a fire, and the dark */
+  & #soot, & #gloom { left: -700px; top: -500px; width: 2840px; height: 1900px; pointer-events: none; transition: opacity .8s; }
+  & #soot { z-index: 2; opacity: 0; background: radial-gradient(300px 420px at 2040px 640px, #080306e6, transparent), radial-gradient(260px 300px at 810px 560px, #080306b0, transparent), radial-gradient(900px 210px at 1420px 500px, #080306e0, transparent), linear-gradient(#080306 24%, #08030688 31%, transparent 42%); }
+  & #gloom { z-index: 4; opacity: 0; background: #0b0a26; } & #desk.inky #gloom { opacity: .62; }
+  &.opening #gloom { opacity: .94; background: radial-gradient(520px 440px at 1420px 800px, transparent 35%, #12081a); }
+  & #desk.calm :is(.fig, .flames) :is(svg, .tool), & #desk.calm .flames::before { animation: none; }
 
   /* the fire you burn it all in */
-  & #fires { left: 1289px; top: 572px; z-index: 6; }
-  & .flames { position: absolute; transform: scale(var(--size)); transform-origin: 0 0; filter: hue-rotate(var(--turn)); transition: transform 1.2s var(--out); & span { position: absolute; left: var(--x); bottom: 0; width: 28px; margin-left: -14px; transform: scale(var(--k)); transform-origin: 50% 100%; } & svg { display: block; overflow: visible; transform-origin: 50% 92%; animation: lick .9s var(--d) infinite alternate ease-in-out; } & span:nth-child(2) svg { animation-duration: .7s; } & span:nth-child(3) svg { animation-duration: 1.15s; } }
+  & #fires { left: 1336px; top: 690px; z-index: 2; }
+  & .flames { position: absolute; &::before { content: ""; position: absolute; left: -130px; top: -170px; width: 260px; height: 230px; background: radial-gradient(closest-side, #ff8a3aaa, #ff6a2433 55%, transparent); animation: embers 2.3s infinite alternate ease-in-out; } transform: scale(calc(var(--size) * .85)); transform-origin: 0 0; filter: hue-rotate(var(--turn)); transition: transform 1.2s var(--out); & span { position: absolute; left: var(--x); bottom: 0; width: 28px; margin-left: -14px; transform: scale(var(--k)); transform-origin: 50% 100%; } & svg { display: block; overflow: visible; transform-origin: 50% 92%; animation: lick .9s var(--d) infinite alternate ease-in-out; } & span:nth-child(2) svg { animation-duration: .7s; } & span:nth-child(3) svg { animation-duration: 1.15s; } }
   & .flames { transition: transform 1.2s var(--out), opacity 1.5s; } & #desk.nofire .flames { opacity: 0; }
 
-  /* the people, who come up from behind their tables */
+  /* the people, each kind on their own storey */
   & #crew { left: 0; top: 0; z-index: 3; }
-  & .crew { top: 264px; width: 258px; height: 162px; } & .seats { position: absolute; inset: 0 -8px 0 -8px; padding: 0; overflow: hidden; } & .seats > * { margin-left: 8px; }
+  & .crew { left: 698px; transform: scale(.68); transform-origin: 0 0; }
+  & .crew { width: 258px; height: 162px; } & .seats { position: absolute; inset: 0 -8px 0 -8px; padding: 0; overflow: hidden; } & .seats > * { margin-left: 8px; }
   & .fig { position: absolute; bottom: 0; width: 126px; animation: popup .6s var(--spring) backwards; & svg { display: block; width: 100%; overflow: visible; transform-origin: 50% 100%; animation: atwork 2.6s var(--d) infinite alternate ease-in-out; } }
   & .fig.far { width: 84px; filter: brightness(.9); } & .fig.near svg { animation-duration: 2.1s; } & .fig.chief { width: 128px; & svg { animation-duration: 3.8s; } } & .fig.chair { width: 62px; & svg { animation: none; } }
   & .fig.q { width: 58px; & svg { animation: none; } } & .fig.q.far { width: 38px; filter: brightness(.82); & svg { animation: hangabout 3.3s var(--d) infinite alternate ease-in-out; } }
   & .clutter { position: absolute; left: 0; bottom: 0; width: 258px; & svg { display: block; width: 100%; overflow: visible; } } & .clutter:not(.mid) { left: 0; }
   & .tool { transform-box: fill-box; } & .nib { animation: scribble .9s var(--d) infinite steps(5); } & .hammer { transform-origin: 20% 90%; animation: tapping 1.1s var(--d) infinite steps(4); } & .settype { animation: setting 1.7s var(--d) infinite steps(4); }
-  & .dust { position: absolute; left: 0; bottom: -62px; width: 258px; transition: transform .9s var(--out), opacity .7s .15s; & svg { display: block; width: 100%; } } & .dust.off { transform: translateY(-70px) rotate(-9deg) scale(1.08, .8); opacity: 0; }
+  & .dust { position: absolute; left: -56px; bottom: -44px; width: 322px; transition: transform .9s var(--out), opacity .7s .15s; & svg { display: block; width: 100%; } } & .dust.off { transform: translateY(-30px) rotate(-5deg) scale(1.02, .8); opacity: 0; }
 
-  /* this library's books, on the shelf behind everybody */
-  & .spines { position: absolute; left: 214px; top: 104px; width: 300px; height: 262px; z-index: 2; margin: 0; padding: 0; display: block; transform: rotate(-.8deg); transform-origin: 150px 262px; &::after { display: none; } & i { position: absolute; filter: brightness(1.5) saturate(1.1); border-radius: 2px 2px 0 0; } }
-
-  /* who's sitting about */
-  & .perch { z-index: 9; right: auto; bottom: auto; left: 1050px; top: 600px; width: 114px; filter: none; & svg { display: block; width: 100%; } }
-  & .perch:not(.warm):not([style*="--i:0"]) { z-index: 4; width: 96px; top: 149px; left: calc(1166px + (var(--i) - 1) * 130px); } & .perch.warm { left: calc(398px + var(--i) * 56px); top: 838px; width: 58px; } & .perch:hover { transform: translateY(-3px) scale(1.04); }
+  /* this library's books, on the shelf over the page, with the pets beside them */
+  & #spines { position: absolute; z-index: 5; left: 215px; top: 2px; width: 430px; max-width: none; height: 88px; min-height: 0; } & .spines { height: 88px; margin: 0; padding-right: calc(8px + var(--pets, 0) * 66px); &::after { background: var(--t-wood), linear-gradient(#b57843, #6b3e26); } }
+  & .perch { z-index: 6; } & .perch.warm { left: calc(1072px + var(--i) * 50px); right: auto; bottom: auto; top: 351px; width: 56px; } & .perch:hover { transform: translateY(-3px) scale(1.04); }
 
   /* things you can reach for */
-  & .spot { position: absolute; z-index: 7; border-radius: 10px; transition: box-shadow .3s, background .3s; &:hover { box-shadow: 0 0 0 2px #ffcf7a88, 0 0 30px #ffb64855; } }
-  & .window { left: 582px; top: 112px; width: 236px; height: 218px; border-radius: 118px 118px 6px 6px; } & .cabinet { left: 884px; top: 92px; width: 246px; height: 190px; }
-  & .pot { z-index: 9; left: 1078px; top: 706px; width: 70px; height: 88px; &::before { content: ""; position: absolute; left: 8px; right: 2px; bottom: 2px; height: 12px; border-radius: 50%; background: #1a0a0c88; } & .plantart { position: absolute; left: -4px; bottom: 28px; width: 78px; height: 78px; } & > svg:last-child { position: absolute; left: 8px; bottom: 6px; width: 54px; } & .psway { animation-duration: 5s; } }
+  & .spot { position: absolute; z-index: 5; border-radius: 10px; transition: box-shadow .3s, background .3s; &:hover { box-shadow: 0 0 0 2px #ffcf7a88, 0 0 30px #ffb64855; } }
+  & .window { left: 23px; top: 101px; width: 178px; height: 164px; border-radius: 89px 89px 6px 6px; } & .cabinet { left: 1234px; top: 60px; width: 198px; height: 216px; } & .hearth { left: 1276px; top: 510px; width: 142px; height: 184px; border-radius: 70px 70px 6px 6px; }
+  & .pot { z-index: 6; left: 132px; top: 201px; width: 58px; height: 74px; & .plantart { position: absolute; left: -6px; bottom: 24px; width: 68px; height: 68px; } & > svg:last-child { position: absolute; left: 6px; bottom: 2px; width: 46px; } & .psway { animation-duration: 5s; } }
   & .pot.ripe { box-shadow: 0 0 0 2px #ffcf7a, 0 0 26px #ffb648aa; animation: beckon 1.5s infinite alternate; }
 
   /* who's at the door */
   & #door { display: contents; }
-  & .caller-strip { position: absolute; z-index: 7; left: 14px; top: max(92px, calc(var(--top) + 9px)); width: 192px; min-height: 0; padding: 6px 7px 8px; display: block; text-align: center; overflow: visible; border-radius: 8px; background: #26111ceb; box-shadow: 0 0 0 1.5px #ffcf7a, 0 0 24px #ffb64855; & .mini, & .tome, & .cover { display: none; } & b { font-size: 18px; line-height: 1.1; white-space: nowrap; color: #ffd98a; } & small { font-size: 15.5px; } }
-  & button.caller-strip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 240px; } & .caller-strip:is(.waiting, .lent) { box-shadow: 0 0 0 1px #c9964a88; & b { white-space: normal; font-size: 17px; } } & button.waiting::after { left: 1106px; right: auto; top: 320px; width: 80px; height: 170px; } & .lent { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 9px; align-items: center; text-align: left; & :is(.tome, .cover) { display: block; --w: 32px; width: 32px; } & small { display: block; } }
+  & .caller-strip { position: absolute; z-index: 7; left: 12px; top: 318px; width: 192px; min-height: 0; padding: 6px 7px 8px; display: block; text-align: center; overflow: visible; border-radius: 8px; background: #26111cf2; box-shadow: 0 0 0 1.5px #ffcf7a, 0 0 24px #ffb64855; & .mini, & .tome, & .cover { display: none; } & b { font-size: 18px; line-height: 1.1; white-space: nowrap; color: #ffd98a; } & small { font-size: 16px; line-height: 1.15; } }
+  & button.caller-strip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 280px; } & .caller-strip:is(.waiting, .lent) { box-shadow: 0 0 0 1px #c9964a88; & b { white-space: normal; font-size: 17px; } } & .lent { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 9px; align-items: center; text-align: left; & :is(.tome, .cover) { display: block; --w: 32px; width: 32px; } & small { display: block; } }
 
-  /* the numbers, on the front of each table */
-  & .row { position: absolute; z-index: 7; top: 437px; width: 242px; min-height: 0; grid-template-rows: minmax(58px, auto) auto; padding: 0 !important; display: grid; grid-template-columns: 1fr !important; gap: 6px; border-radius: 0; background: none !important; box-shadow: none !important; overflow: visible; &::before { display: none; } }
-  & .row[data-k=letters] { left: 42px; } & .row[data-k=words] { left: 320px; } & .row[data-k=pages] { left: 598px; } & .row[data-k=books] { left: 876px; }
-  & .what { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; align-content: start; gap: 0 8px; min-height: 58px; padding: 5px 11px 6px; border-radius: 7px; background: #26111ce0; & b { font-size: 21px; color: #f0dfbc; & svg { display: none; } } & .num { text-align: right; font-size: 23px; line-height: 1.1; color: #fff8e8; text-shadow: none; } & small { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; font-size: 15.5px; line-height: 1.16; color: #dcc8a4; white-space: nowrap; text-shadow: none; & > span { grid-area: 1 / 2; } } & .by { display: block; grid-column: 1; margin: 0; color: #ffcf7a; font-style: normal; overflow: hidden; text-overflow: ellipsis; } & .by ~ .by { grid-column: 1 / -1; } }
-  & .row.lit .what { box-shadow: 0 0 0 1.5px #ffcf7a99, 0 0 30px #ff9d3a66; & b { color: #ffd98a; text-shadow: none; } & :is(.num, small) { text-shadow: none; } } & .row.glow:not(.lit) .what { box-shadow: 0 0 0 1px #ffcf7a66, 0 0 20px #ff9d3a44; } & .row.inkdark .what { background: #0d1024ee; }
-  & .hire { grid-template-columns: minmax(0, 1fr) auto; min-height: 50px; padding: 5px 12px 9px 11px; & .hi { display: none; } & b { font-size: 18px; } & small { font-size: 15.5px; } } & .hire[aria-disabled=true] { background: #4a2b2c; color: #f0dfbc; box-shadow: inset 0 0 0 1.5px #8a5f42; & small { color: #d6c19a; } } & .hire:not([aria-disabled=true], .none) { box-shadow: inset 0 1px 0 #fffbe6, 0 0 0 2px #ffcf7a, 0 4px 0 #6d4719, 0 0 24px #ffb64866; }
-  /* a whole table takes the candle; the candle itself stands at the end of it */
-  & .sock { position: absolute; left: -8px; top: -126px; width: 258px; height: 112px; min-height: 0; display: block; border-radius: 12px; transition: box-shadow .25s; & .candle { position: absolute; right: 8px; bottom: -4px; width: 42px; height: 70px; opacity: 1; filter: brightness(.62) saturate(.5); transform-origin: 50% 100%; transform: scale(.74); overflow: visible; } & .wax { transform: scaleY(.55); transition: transform .5s var(--out); } & .fl { opacity: 0; transform-origin: 0 -52px; } & .fl path { transform-box: fill-box; transform-origin: 50% 100%; } }
-  & .sock:not([aria-disabled=true]):hover { box-shadow: inset 0 0 0 2px #ffcf7a55; & .candle { filter: brightness(.95); transform: scale(.82); } } & .sock:focus-visible { outline-offset: -3px; }
-  & .sock.on .candle { transform: scale(1.06); filter: none; & .wax { transform: none; } & .fl { opacity: 1; transform: none; } } & .sock.beside .candle { right: 60px; } & .sock:is(.wander) .candle .o { fill: #59b4e6; } & .row:has(~ .nothing) { display: none; }
-  /* an overseer is drawn at the table: this is only the badge, and somewhere to press */
-  & .mgr { position: absolute; z-index: 8; top: 326px; width: 62px; height: 96px; padding: 0; border-radius: 10px; background: none; &::after { display: none; } & .mface { display: none; } & em { right: 2px; bottom: 6px; font-size: 15px; min-width: 25px; } &:hover { box-shadow: 0 0 0 2px #ffcf7a77; transform: none; } &.off em { background: #9a8a74; } &.news::before { right: 4px; top: 0; } }
-  & .mgr[data-k=quill] { left: 236px; } & .mgr[data-k=typesetter] { left: 514px; } & .mgr[data-k=scribe] { left: 792px; } & .mgr[data-k=binder] { left: 1070px; }
-  & .mgr.vacant { &::before { content: ""; position: absolute; left: 21px; top: 44px; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(#2b1710 52%, transparent 55%), conic-gradient(#ffb648 calc(var(--p) * 1%), #6b4a34 0); } }
+  /* the page, and the two big buttons under it */
+  & #page { position: absolute; z-index: 9; left: 225px; top: 104px; width: 410px; height: 384px; min-height: 0; max-width: none; margin: 0; padding: 16px 32px 34px; transition: height .3s var(--out), left .9s var(--out); } & .p-ink { font-size: 19px; line-height: 1.34; } & .p-head { min-height: 28px; } & .p-foot { bottom: 9px; font-size: 16px; } & .quill svg { width: 66px; height: 81px; } & .quill:nth-of-type(n+2) svg { width: 50px; height: 61px; } & .leaf { padding: 44px 32px 34px; }
+  & #desk.manual #page { height: 322px; }
+  & #write { position: absolute; z-index: 9; left: 215px; top: 520px; width: 210px; min-height: 62px; max-width: none; margin: 0; font-size: 28px; transition: left .9s var(--out); }
+  &.opening { & #spines { opacity: 0; } & #page { left: 515px; } & #write { left: 615px; } }
+  & #burnbar { position: absolute; z-index: 9; left: 437px; top: 520px; width: 208px; margin: 0; } & .burn { width: 100%; min-height: 62px; display: block; text-align: center; padding: 6px 8px; overflow: visible; filter: none; background: #b53a20; box-shadow: inset 0 0 0 2.5px #ffb46a, 0 5px 0 #3a0f0c, 0 10px 20px #0008; transition: transform .12s, filter .2s; & .flame { display: none; } & b { font-size: 23px; line-height: 1.1; } & small { font-size: 16px; line-height: 1.1; } &::after { display: none; } &:hover:not([aria-disabled=true]) { filter: brightness(1.12); } }
+  & .burn.odd:not([aria-disabled=true]) { background: #b53a20; } & .burn[aria-disabled=true] { background: #3d2023; box-shadow: inset 0 0 0 2px #7a4b38, 0 5px 0 #1d0a0c; & :is(b, small) { color: #d6b894; } }
+  & #ribbon { position: absolute; z-index: 9; left: 215px; top: 444px; width: 430px; } & #ribbon .closer { width: 100%; padding: 7px 14px 8px; display: flex; align-items: baseline; justify-content: space-between; border-radius: 7px; color: #ffeedd; background: linear-gradient(#a32d3b, #76202a); box-shadow: inset 0 0 0 1.5px #ff9a8a77, 0 4px 0 #3a0d14; transition: filter .2s; & b { font: 22px/1.2 var(--book); } & small { font-size: 16px; color: #ffd8c0; } &[aria-disabled=true] { filter: brightness(.6) saturate(.6); } &:not([aria-disabled=true]):hover { filter: brightness(1.15); } }
 
-  /* your own desk */
-  & #woodtop { left: -700px; top: 560px; width: 2840px; height: 640px; z-index: 8; pointer-events: none; & svg { display: block; width: 100%; height: 100%; } &::after { content: ""; position: absolute; inset: 44px 0 0; background: var(--t-wood); opacity: .75; } }
-  & #openbook { left: 340px; top: 590px; width: 760px; height: 270px; z-index: 8; pointer-events: none; & svg { display: block; width: 100%; height: 100%; } }
-  & #page { position: absolute; z-index: 9; left: 412px; top: 612px; width: 616px; height: 196px; min-height: 0; max-width: none; margin: 0; padding: 0; background: none; box-shadow: none; &::before, &::after { display: none; } }
-  & .p-ink { position: absolute; left: 30px; top: 14px; width: 562px; height: 168px; margin: 0; columns: 2; column-gap: 46px; margin-top: -4px; column-fill: auto; font-size: 17.5px; line-height: 24px; overflow-wrap: normal; }
-  & .p-head, & .p-foot { position: absolute; top: auto; bottom: -4px; min-height: 0; font-size: 15.5px; line-height: 1.1; text-align: center; white-space: nowrap; color: #76502f; } & .p-head { left: 20px; width: 270px; } & .p-foot { left: 326px; right: auto; width: 270px; font-style: italic; }
-  & .quill svg { width: 74px; height: 90px; transform: rotate(calc(55deg + var(--w, 0deg))); } & .quill:nth-of-type(n+2) svg { width: 62px; height: 76px; } & .quill.dab svg { animation: dabflat .16s; } & .blank .quill svg { animation: hoverflat 2.6s infinite ease-in-out; }
-  & .leaf { left: 50%; width: 49%; padding: 0; overflow: hidden; background: linear-gradient(90deg, #c9aa78, #f8e8c2 14%, #fff5da); & .p-ink { left: -278px; } }
-  & #write { position: absolute; z-index: 9; left: 570px; top: 832px; width: 300px; min-height: 54px; max-width: none; font-size: 30px; }
-  & #burnbar { position: absolute; z-index: 9; left: 1172px; top: 576px; width: 234px; } & .burn { min-height: 62px; display: block; text-align: center; padding: 7px 10px; overflow: visible; filter: none; background: #b53a20; box-shadow: inset 0 0 0 2.5px #ffb46a, 0 6px 0 #3a0f0c, 0 10px 20px #0008; transition: transform .12s, filter .2s; & .flame { display: none; } & b { font-size: 24px; } & small { font-size: 15.5px; line-height: 1.15; } &::after { display: none; } &::before { content: ""; position: absolute; left: 24px; right: 24px; bottom: 100%; height: 270px; } &:hover:not([aria-disabled=true]) { filter: brightness(1.12); } }
-  & .burn.odd:not([aria-disabled=true]) { background: #b53a20; } & .burn[aria-disabled=true] { background: #3d2023; box-shadow: inset 0 0 0 2px #7a4b38, 0 6px 0 #1d0a0c; & :is(b, small) { color: #d6b894; } }
-  & #ribbon { position: absolute; z-index: 9; left: 888px; top: 814px; } & #ribbon .closer { width: 160px; padding: 9px 8px 20px; text-align: center; border-radius: 0; color: #ffeedd; background: linear-gradient(90deg, #7d1f2a, #b23544 20%, #a32d3b 80%, #76202a); box-shadow: 0 8px 14px #0007; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 12px), 0 100%); transition: transform .2s var(--out), filter .2s; & b { display: block; font: 21px/1.05 var(--book); } & small { display: block; font-size: 15px; line-height: 1.1; margin-top: 3px; color: #ffd8c0; } &[aria-disabled=true] { filter: brightness(.6) saturate(.6); } &:not([aria-disabled=true]):hover { transform: translateY(4px); filter: brightness(1.12); } }
+  /* the cabinet: a storey for each kind of work. The candle, the people, the number, and the button to hire more */
+  & .row { position: absolute; z-index: auto; isolation: auto; left: 655px; width: 560px; height: 108px; min-height: 0; padding: 0 !important; display: grid; grid-template-columns: 234px minmax(0, 1fr) 172px !important; gap: 0 5px; align-items: center; border-radius: 4px; background: none !important; box-shadow: none !important; overflow: visible; &::before { display: none; } }
+  & .row[data-k=letters] { top: 104px; } & .row[data-k=words] { top: 218px; } & .row[data-k=pages] { top: 332px; } & .row[data-k=books] { top: 446px; }
+  & .row::after { content: ""; position: absolute; left: 227px; right: 0; top: 0; bottom: 0; z-index: 1; border-radius: 0 4px 4px 0; transition: background .3s, box-shadow .3s; } & .row.lit::after { background: linear-gradient(90deg, #a8541c, #5a2a18 70%); box-shadow: inset 0 0 0 1.5px #ffcf7a; } & .row.glow:not(.lit)::after { background: linear-gradient(90deg, #6b3a1c88, transparent); } & .row.inkdark::after { background: #0d1024; }
+  & .what { grid-column: 2; z-index: 5; position: relative; display: block; min-height: 0; padding: 0; background: none; & b { display: block; font-size: 21px; line-height: 1.05; color: #f0dfbc; & svg { display: none; } } & .num { display: block; font-size: 27px; line-height: 1.12; color: #fff8e8; text-shadow: none; } & small { display: block; font-size: 16px; line-height: 1.14; color: #dcc8a4; white-space: normal; text-shadow: none; & > span { display: block; } } & .by { display: block; margin: 0; color: #ffcf7a; font-style: normal; font-size: 15.5px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+  & .row.lit .what { & b { color: #ffe0a0; text-shadow: none; } & :is(.num, small) { text-shadow: none; } & small { color: #ffe9c8; } }
+  & .hire { grid-column: 3; z-index: 5; margin-right: 7px; width: auto; grid-template-columns: minmax(0, 1fr) auto; min-height: 66px; padding: 7px 12px 12px 12px; & .hi { display: none; } & b { font-size: 18px; } & small { font-size: 16px; } } & .hire[aria-disabled=true] { background: #4a2b2c; color: #f0dfbc; box-shadow: inset 0 0 0 1.5px #8a5f42; & small { color: #d6c19a; } } & .hire:not([aria-disabled=true], .none) { box-shadow: inset 0 1px 0 #fffbe6, 0 0 0 2px #ffcf7a, 0 4px 0 #6d4719, 0 0 18px #ffb64855; } & .hire.none { background: none; box-shadow: none; }
+  & .sock { position: absolute; z-index: 5; left: 0; top: 0; width: 222px; height: 108px; min-height: 0; display: block; border-radius: 4px; background: #12082466; transition: background .3s, box-shadow .2s; & .candle { position: absolute; left: 6px; bottom: 10px; width: 38px; height: 66px; opacity: 1; filter: brightness(.75) saturate(.6); transform-origin: 50% 100%; transform: scale(.86); overflow: visible; } & .wax { transform: scaleY(.6); transition: transform .5s var(--out); } & .fl { opacity: 0; transform-origin: 0 -52px; } & .fl path { transform-box: fill-box; transform-origin: 50% 100%; } }
+  & .sock:not([aria-disabled=true]):hover { background: #1208242a; box-shadow: inset 0 0 0 2px #ffcf7a88; & .candle { filter: none; } } & .sock:focus-visible { outline-offset: -3px; }
+  & .sock.on { background: radial-gradient(230px 150px at 26px 46px, #ffb85a77, #ff8a3022 60%, transparent); & .candle { transform: scale(1.06); filter: none; } & .wax { transform: none; } & .fl { opacity: 1; transform: none; } } & .sock.wander { background: radial-gradient(230px 150px at 26px 46px, #59b4e666, transparent); & .candle .o { fill: #59b4e6; } }
+  /* an overseer is drawn with their people: this is only the badge, and somewhere to press */
+  & .mgr { position: absolute; z-index: 6; left: 816px; width: 60px; height: 92px; padding: 0; border-radius: 8px; background: none; &::after { display: none; } & .mface { display: none; } & em { right: 2px; bottom: 2px; font-size: 16px; min-width: 25px; } &:hover { box-shadow: 0 0 0 2px #ffcf7a77; transform: none; } &.off em { background: #9a8a74; } &.news::before { right: 2px; top: 2px; } }
+  & .mgr[data-k=quill] { top: 110px; } & .mgr[data-k=typesetter] { top: 224px; } & .mgr[data-k=scribe] { top: 338px; } & .mgr[data-k=binder] { top: 452px; }
+  & .mgr.vacant { &::before { content: ""; position: absolute; left: 34px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(#2b1710 52%, transparent 55%), conic-gradient(#ffb648 calc(var(--p) * 1%), #6b4a34 0); } }
 
-  /* notes pinned to it */
-  & #next { position: absolute; z-index: 9; left: 30px; top: 613px; width: 350px; margin: 0; & h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } & ul { display: grid; grid-template-columns: 166px 166px !important; gap: 9px 14px; } }
-  & #next li { position: relative; display: block; height: 113px; border-radius: 1px 1px 16px 1px; color: #2b1a12; background: linear-gradient(315deg, #c9a878 10px, #0000 11px), var(--note, #fff0c8); box-shadow: 2px 6px 10px #0007; rotate: -1.6deg; transition: transform .2s var(--out), rotate .2s; &:nth-child(2) { --note: #ffe2b0; rotate: 1.4deg; } &:nth-child(3) { --note: #f4e3d8; rotate: 1deg; } &:nth-child(4) { --note: #e6ecd8; rotate: -1.2deg; } &:hover, &:focus-within { z-index: 3; transform: scale(1.06); rotate: 0deg; height: auto; min-height: 113px; } }
-  & .goal { position: static; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 8px 10px 9px 12px; gap: 1px; & small { font-size: 14px; line-height: 1.1; color: #9a4a1c; } & b { font-size: 16px; line-height: 1.08; } & em { font-size: 15px; line-height: 1.1; color: #6b4428; } & :is(b, em) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; } & .bar { margin-top: auto; height: 5px; background: #0002; box-shadow: none; flex: none; } }
-  & .goal.wordy { & b { -webkit-line-clamp: 3; } & em { -webkit-line-clamp: 1; } }
-  & #next li:hover :is(b, em), & #next li:focus-within :is(b, em) { -webkit-line-clamp: 9; } & #next li:is(:hover, :focus-within) .bar { margin-top: 6px; }
-  & .pin { position: absolute; right: 0; top: -6px; width: 34px; height: 34px; & svg { width: 17px; stroke: #a5724a; } &[aria-pressed=true] svg { stroke: #c8402c; filter: none; } &[aria-pressed=true] .f { fill: #e0543c; } }
-  & .nudge { position: absolute; left: 0; top: 243px; width: 356px; margin: 0; font-size: 16.5px; line-height: 1.15; }
+  /* how this library's going, over the cabinet */
+  & #chips { position: absolute; z-index: 9; left: 655px; top: 2px; width: 560px; height: 76px; margin: 0; display: flex; flex-flow: row wrap-reverse; gap: 6px 7px; align-items: center; align-content: flex-start; overflow: hidden auto; scrollbar-width: none; &:empty { display: none; } }
+  & .chip { padding: 5px 11px; font-size: 16px; line-height: 1.3; background: #26111ce6; } & .chip.hot:not(.act) { color: #ffd98a; } & #chips .chip.act { background: linear-gradient(#8a5a2b, #64401a); &.hot { background: linear-gradient(#dd6a2a, #a8390f); } &[aria-disabled=true] { background: #3a281a; } } & .catchip svg { width: 34px; flex: none; margin-block: -6px; }
+  & .bulk { position: absolute; z-index: 9; right: 225px; top: 558px; margin: 0 !important; gap: 5px; align-items: center; &::before { content: "Hire"; font: 17px/1 var(--ui); color: #e6d2b2; margin-right: 6px; } & button { min-width: 56px; min-height: 30px; font-size: 16px; font-weight: 700; background: #4a2b2c; box-shadow: inset 0 0 0 1.5px #c98a4e; text-shadow: none; } & [aria-pressed=true] { background: #e0a548; color: #2b1a12; } }
 
-  /* how this library's going */
-  & #chips { position: absolute; z-index: 9; left: 1194px; top: 654px; width: 230px; max-height: 172px; margin: 0; padding: 9px 11px; display: flex; flex-flow: row wrap; gap: 5px 8px; align-content: start; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #8a5f42 transparent; border-radius: 6px; background: #26111cd6; rotate: 1deg; &:empty { display: none; } }
-  & .chip { padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: 15.5px; line-height: 1.2; color: #f4e6c8; flex: 1 1 100%; } & .chip.hot:not(.act) { background: none; box-shadow: none; color: #ffc873; } & .gchip i { margin-right: 5px; }
-  & #chips .chip.act { order: -1; min-height: 31px; padding: 5px 9px; border-radius: 6px; background: linear-gradient(#8a5a2b, #64401a); box-shadow: inset 0 1px 0 #ffdf9f66, 0 2px 0 #1d0c08; text-align: left; &.hot { background: linear-gradient(#dd6a2a, #a8390f); } &[aria-disabled=true] { background: #3a281a; } } & .catchip svg { width: 40px; flex: none; } & .catchip small { font-size: 14px; }
-  & .bulk { position: absolute; z-index: 9; left: 1194px; top: 836px; margin: 0 !important; gap: 6px; & button { min-width: 62px; min-height: 42px; font-weight: 700; background: #4a2b2c; box-shadow: inset 0 0 0 1.5px #c98a4e; text-shadow: none; } & [aria-pressed=true] { background: #e0a548; color: #2b1a12; } }
+  /* what's next, pinned along the bureau */
+  & #next { position: absolute; z-index: 9; left: 215px; top: 619px; width: 1010px; margin: 0; & h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } & ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 12px; } }
+  & #next li { position: relative; display: block; height: 116px; border-radius: 5px; color: #2b1a12; background: #fdeecb; box-shadow: 0 4px 10px #0006; transition: transform .2s var(--out); &:hover, &:focus-within { transform: translateY(-3px); } }
+  & .goal { position: static; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 9px 14px 11px; gap: 2px; & small { font-size: 16px; line-height: 1; color: #9a4a1c; } & b { font-size: 18px; line-height: 1.1; } & em { font-size: 16px; line-height: 1.12; color: #6b4428; } & :is(b, em) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; } & .bar { margin-top: auto; height: 6px; background: #0002; box-shadow: none; flex: none; } } & .goal.wordy em { -webkit-line-clamp: 1; }
+  & .pin { position: absolute; right: 2px; top: -4px; width: 34px; height: 34px; & svg { width: 17px; stroke: #a5724a; } &[aria-pressed=true] svg { stroke: #c8402c; filter: none; } &[aria-pressed=true] .f { fill: #e0543c; } }
+  & .nudge { position: absolute; left: 0; right: 0; top: 123px; margin: 0; font-size: 17px; line-height: 1.2; text-align: center; text-shadow: 0 1px 4px #000; }
 
   /* a closer look */
-  & #peeks { display: contents; } & .drawer { position: absolute; z-index: 12; left: 1040px; top: calc(var(--top) + 14px); width: 386px; max-height: calc(880px - var(--top)); overflow: hidden auto; padding: 18px 20px 20px; border-radius: 12px; background: linear-gradient(#3b2018f5, #261019f5); box-shadow: inset 0 0 0 1.5px #d9a44199, 0 20px 60px #000c; animation: drawerin .35s var(--out); & .peek { padding: 0; background: none; box-shadow: none; & header button { font-size: 28px; } } & .acts { margin-top: 18px; } & .sitter { grid-template-columns: 96px minmax(0, 1fr); & svg { width: 96px; height: 80px; } } & small { font-size: 16px; } }
+  & #peeks { display: contents; } & .drawer { position: absolute; z-index: 12; left: 1034px; top: 10px; width: 396px; max-height: 764px; overflow: hidden auto; padding: 18px 20px 20px; border-radius: 12px; background: linear-gradient(#3b2018, #261019); box-shadow: inset 0 0 0 1.5px #d9a44199, 0 20px 60px #000c; animation: drawerin .35s var(--out); & .peek { padding: 0; background: none; box-shadow: none; & header button { font-size: 28px; } } & .acts { margin-top: 18px; } & .sitter { grid-template-columns: 96px minmax(0, 1fr); & svg { width: 96px; height: 80px; } } & small { font-size: 16px; } }
   & dialog:is(.mgrdlg, .reader)[open] { margin: 66px 18px 18px auto; max-height: calc(100dvh - 84px); animation: drawerin .35s var(--out); } & dialog.mgrdlg { width: min(470px, 40vw); } & dialog.reader { width: min(540px, 45vw); } & dialog:is(.mgrdlg, .reader)::backdrop { background: linear-gradient(90deg, #05020233, #050202a0); }
 
   /* when it all goes up */
   & #inferno { left: 0; top: 0; z-index: 6; opacity: 0; visibility: hidden; filter: hue-rotate(var(--firehue, 0deg)); transition: opacity .8s; & span { position: absolute; width: 28px; margin: -38px 0 0 -14px; transform: scale(0); transform-origin: 50% 90%; transition: transform 1.8s var(--d) var(--out); } & svg { display: block; transform-origin: 50% 92%; } }
   &.ablaze {
     & #inferno { opacity: 1; visibility: visible; & span { transform: scale(var(--k)); } & svg { animation: lick .7s var(--d) infinite alternate ease-in-out; } }
-    & .sheets { visibility: hidden; } & .flames { transform: scale(calc(var(--size) * 1.35)); }
-    & :is(.row, .mgr, .chips, .bulk, .burn, #write, #next, .caller-strip, .closer, .spot, .perch) { opacity: 0; transition: opacity .8s; pointer-events: none; } & .spines i { animation: char 2.6s calc(.5s + var(--n, 0) * .05s) forwards; }
-    & .fig svg { animation: none; } & .fig { translate: 0 150px; transition: translate .9s var(--spring); }
+    & .flames { transform: scale(calc(var(--size) * 1.15)); }
+    & :is(.row, .mgr, .chips, .bulk, .burn, #write, #next, .caller-strip, #chips, .closer, .spot, .perch) { opacity: 0; transition: opacity .8s; pointer-events: none; } & .spines i { animation: char 2.6s calc(.5s + var(--n, 0) * .05s) forwards; }
+    & .fig svg { animation: none; } & .flames::before { transform: scale(2); } & .fig { translate: 0 150px; transition: translate .9s var(--spring); }
   }
   & #desk.calm #inferno { & span { transition: none; } & svg { animation: none; } }
   & #toasts { top: 66px; bottom: auto; } /* news hangs over the mantelpiece, clear of everything you press */
 }
+@keyframes embers { from { opacity: .7; } }
 @keyframes popup { from { transform: translateY(105%); } }
 @keyframes atwork { from { transform: translateY(1.5px) rotate(-.9deg); } to { transform: translateY(-1.5px) rotate(1deg); } }
 @keyframes hangabout { from { transform: translateY(5px) rotate(-7deg); } to { transform: translateY(-5px) rotate(8deg); } }
 @keyframes scribble { 0% { transform: translate(-7px, 1px) rotate(-4deg); } 25% { transform: translate(-2px, -1px) rotate(3deg); } 50% { transform: translate(3px, 1px) rotate(-3deg); } 75% { transform: translate(8px, -1px) rotate(4deg); } 100% { transform: translate(-7px, -3px); } }
 @keyframes tapping { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-24deg); } }
 @keyframes setting { 0%, 100% { transform: none; } 40%, 55% { transform: translate(5px, -8px); } }
-@keyframes dabflat { 35% { transform: rotate(48deg) translateY(3px); } 70% { transform: rotate(60deg); } }
-@keyframes hoverflat { 0%, 100% { transform: rotate(55deg); } 50% { transform: rotate(60deg) translateY(-5px); } }
 @keyframes drawerin { from { transform: translateX(60px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.inroom .tool, body.inroom .fig svg { animation: none !important; } }
 /* a computer that can't keep up gets a quieter room */
-body.inroom.slowed :is(.fig svg, .pane *) { animation: none; }
+body.inroom.slowed :is(.fig svg, .pane *, .flames::before) { animation: none; }
 /* somebody else lit it: one big breath of the fire, and everybody new comes up from behind the tables */
-body.inroom #desk.flare { & .flames { transform: scale(calc(var(--size) * 1.7)); transition-duration: .2s; } }
+body.inroom #desk.flare { & .flames { transform: scale(calc(var(--size) * 1.45)); transition-duration: .2s; } }

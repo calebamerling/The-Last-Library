@@ -40,8 +40,7 @@ export class PageView {
   private key = ''; private text = ''; private shown = -1;
   private ink: HTMLElement; private wet: HTMLElement; private dry: Text; private head: HTMLElement; private foot: HTMLElement; private canvas: HTMLCanvasElement; private cx: CanvasRenderingContext2D; private pens: HTMLElement[];
   private blur = 0; private scroll = 0; private w = 0; private h = 0; private flipped = 0; private lines: string[] = []; private linesFor = ''; private tipX = 40; private tipY = 70; private size = 21;
-  /** An open book on the desk: two pages, and the writing runs from the left one to the right. */
-  spread = false; private k = 1; private sheet = -1;
+  private k = 1;
   /** Called when a sheet turns. */
   onFlip = () => {};
   constructor(public el: HTMLElement) {
@@ -71,7 +70,7 @@ export class PageView {
       if (c !== this.shown) {
         const grew = c > this.shown && this.shown >= 0; this.shown = c; const cut = Math.max(0, c - 5); this.dry.nodeValue = this.text.slice(0, cut); this.wet.textContent = this.text.slice(cut, c);
         const box = this.el.getBoundingClientRect(), q = this.wet.getClientRects(), r = q[q.length - 1];
-        const k = this.k; if (r && c) { this.tipX = (r.right - box.left) / k; this.tipY = (r.top - box.top + r.height * 0.72) / k; } else { const i = this.ink.getBoundingClientRect(); this.tipX = (i.left - box.left) / k + 4; this.tipY = (i.top - box.top) / k + (this.spread ? 18 : 22); }
+        const k = this.k; if (r && c) { this.tipX = (r.right - box.left) / k; this.tipY = (r.top - box.top + r.height * 0.72) / k; } else { const i = this.ink.getBoundingClientRect(); this.tipX = (i.left - box.left) / k + 4; this.tipY = (i.top - box.top) / k + 22; }
         this.pen(0, this.tipX, this.tipY, calm); if (grew && !calm) { const q0 = this.pens[0]; q0.classList.remove('dab'); void q0.offsetWidth; q0.classList.add('dab'); }
       }
     } else if ((this.flipped += dt) > 2.6) { this.flipped = 0; this.turn(calm); }
@@ -96,29 +95,26 @@ export class PageView {
   }
   /** Fast writing: real lines from the book, with up to three quills finishing them at once. */
   private fast(story: string, dt: number, speed: number, hands: number, calm: boolean) {
-    const c = this.cx, { left, room, gap, top, rows, size } = this.plan(); this.size = size; const font = `${this.size}px "IM Fell English", serif`, tag = `${story}|${Math.round(this.w)}|${this.spread}`;
+    const c = this.cx, { left, room, gap, top, rows, size } = this.plan(); this.size = size; const font = `${this.size}px "IM Fell English", serif`, tag = `${story}|${Math.round(this.w)}`;
     if (tag !== this.linesFor) {
       this.linesFor = tag; this.lines = []; c.font = font; let line = '';
       for (const w of `${STORIES[story]?.body ?? ''} ${FRAGMENTS.join(' ')}`.split(/\s+/)) { if (c.measureText(`${line} ${w}`).width > room) { this.lines.push(line); line = w; } else line = line ? `${line} ${w}` : w; }
     }
-    this.scroll += dt * (calm ? 0.4 : 1.1 + speed * (this.spread ? 0.25 : 0.4));
-    const sheet = this.spread ? Math.floor(this.scroll / rows) : -1; if (sheet !== this.sheet) { if (this.sheet >= 0 && sheet > 0) this.turn(calm); this.sheet = sheet; } // a real book fills both pages, and then you turn over
+    this.scroll += dt * (calm ? 0.4 : 1.1 + speed * 0.4);
     c.clearRect(0, 0, this.w, this.h); c.font = font; c.textBaseline = 'alphabetic';
-    const line = Math.floor(this.scroll), f = this.scroll - line, base = this.spread ? sheet * rows : line, now = this.spread ? line - base : rows - 1, feed = this.spread ? 0 : gap * (1 - Math.min(1, f / 0.16)) ** 2;
+    const line = Math.floor(this.scroll), f = this.scroll - line, now = rows - 1, feed = gap * (1 - Math.min(1, f / 0.16)) ** 2;
     for (let r = 0; r <= now; r++) {
-      const text = this.lines[(base + r) % this.lines.length], back = now - r, [x0, y0] = this.spot(r, left, top, gap), y = y0 + feed, seen = back < hands ? Math.min(1, (f + back) / hands) : 1;
+      const text = this.lines[(line + r) % this.lines.length], back = now - r, x0 = left, y = top + r * gap + feed, seen = back < hands ? Math.min(1, (f + back) / hands) : 1;
       const cut = Math.round(text.length * seen), t = text.slice(0, cut);
-      c.globalAlpha = r === 0 && !this.spread ? Math.max(0, 1 - f * 1.4) : 0.72 + 0.28 * (r / rows); c.fillStyle = back < hands ? '#150e22' : '#332013'; c.fillText(t, x0, y);
+      c.globalAlpha = r === 0 ? Math.max(0, 1 - f * 1.4) : 0.72 + 0.28 * (r / rows); c.fillStyle = back < hands ? '#150e22' : '#332013'; c.fillText(t, x0, y);
       if (back < hands) { const x = x0 + c.measureText(t).width + 1; this.pen(back, x, y, calm); if (!back) { this.tipX = x; this.tipY = y; } this.pens[back].style.setProperty('--w', `${Math.sin(this.scroll * 47 + back * 2) * 5}deg`); }
     }
     c.globalAlpha = 1; this.pens.forEach((q, i) => q.classList.toggle('rest', i > now)); // on a fresh sheet, the others wait until there’s a line for them
   }
-  /** How the quick writing is laid out: one column, or seven lines on each page of the spread. */
+  /** How the quick writing is laid out. */
   private plan() {
-    if (this.spread) return { left: 30, room: 256, gap: 24, top: 30, rows: 14, size: 17.5 };
     const small = this.w < 480, size = small ? 18 : 21, gap = size * 1.42, top = small ? 66 : 84; return { left: this.w * 0.09 + 8, room: this.w * 0.82 - 8, gap, top, rows: Math.floor((this.h - top - 44) / gap) + 1, size };
   }
-  private spot(r: number, left: number, top: number, gap: number): [number, number] { return this.spread && r > 6 ? [left + 302, top + (r - 7) * gap] : [left, top + r * gap]; }
   /** Where each visible letter sits on screen, for the fire to lift. */
   letters(): Glyph[] {
     const out: Glyph[] = [], box = this.el.getBoundingClientRect();
@@ -126,11 +122,11 @@ export class PageView {
       for (const node of [this.dry, this.wet.firstChild]) { const t = node?.nodeValue ?? '', r = document.createRange(); for (let i = 0; i < t.length; i++) { if (/\s/.test(t[i])) continue; r.setStart(node!, i); r.setEnd(node!, i + 1); const q = r.getBoundingClientRect(); out.push({ ch: t[i], x: q.left - box.left, y: q.top - box.top + q.height * 0.72, size: parseFloat(getComputedStyle(this.ink).fontSize) * this.k }); } }
       return out;
     }
-    const c = this.cx, k = this.k, { left, gap, top, rows } = this.plan(), line = Math.floor(this.scroll), base = this.spread ? Math.floor(line / rows) * rows : line, last = this.spread ? line - base : rows - 1; c.font = `${this.size}px "IM Fell English", serif`;
-    for (let r = 0; r <= last; r++) { const t = this.lines[(base + r) % this.lines.length] ?? ''; for (let i = 0; i < t.length; i++) if (t[i] !== ' ') { const [x0, y0] = this.spot(r, left, top, gap); out.push({ ch: t[i], x: (x0 + c.measureText(t.slice(0, i)).width) * k, y: y0 * k, size: this.size * k }); } }
+    const c = this.cx, k = this.k, { left, gap, top, rows } = this.plan(), line = Math.floor(this.scroll), last = rows - 1; c.font = `${this.size}px "IM Fell English", serif`;
+    for (let r = 0; r <= last; r++) { const t = this.lines[(line + r) % this.lines.length] ?? ''; for (let i = 0; i < t.length; i++) if (t[i] !== ' ') { const x0 = left, y0 = top + r * gap; out.push({ ch: t[i], x: (x0 + c.measureText(t.slice(0, i)).width) * k, y: y0 * k, size: this.size * k }); } }
     return out;
   }
-  title() { const b = this.el.getBoundingClientRect(), h = this.head.getBoundingClientRect(); return { text: this.head.textContent ?? '', x: h.left - b.left + h.width / 2, y: h.top - b.top + h.height * (this.spread ? 0.72 : 0.6), size: parseFloat(getComputedStyle(this.head).fontSize) * this.k }; }
+  title() { const b = this.el.getBoundingClientRect(), h = this.head.getBoundingClientRect(); return { text: this.head.textContent ?? '', x: h.left - b.left + h.width / 2, y: h.top - b.top + h.height * 0.6, size: parseFloat(getComputedStyle(this.head).fontSize) * this.k }; }
 }
 export interface Glyph { ch: string; x: number; y: number; size: number }
 const big = (n: number) => (n < 1e4 ? String(n) : n < 1e6 ? `${Math.floor(n / 1000)}K` : n < 1e9 ? `${(n / 1e6).toFixed(1)}M` : n.toExponential(1).replace('+', ''));
