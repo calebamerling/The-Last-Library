@@ -12,6 +12,8 @@ import { advance, affordable, awayWork, bookFill, openEndings, canClose, canHire
 import { beginLibrary, bindingOpen, burn, halfBurn, buyNode, canBurn, canBuy, editionNeed, keepable, ownedIds, placeEnding, slotCount } from '../core/shelves';
 import { deserialize, serialize } from '../core/save';
 import { rulesOf, touch } from '../core/rules';
+import { GENRES } from '../content/genres';
+import { canBlend, chooseGenre, genreLevel, genresOpen } from '../core/genres';
 import { ownedWords } from '../core/charred';
 import { canLend, isTitle, lend } from '../core/readers';
 import { build, buildCost, canRaise, levelOf, moveBuilding, raise, spirits, townOpen, unbuilt, upCost } from '../core/town';
@@ -36,6 +38,8 @@ export class Bot {
     if (e.type === 'book') this.log('book');
     else if (e.type === 'nightpost' || e.type === 'petlevel') return;
     else if (e.type === 'autoburn') this.log('autoburn');
+    else if (e.type === 'genre') { if (e.stays) this.log(`genre ${e.id} ${e.level}`, true); }
+    else if (e.type === 'together') this.log(`together ${e.index}`, true);
     else if (e.type === 'decree') this.log(`decree ${e.library} +${e.authority}`, true);
     else if (e.type === 'nextdoor' || e.type === 'post' || e.type === 'blaze') return;
     else if (e.type === 'knock' || e.type === 'returned') this.log(`${e.type} ${e.want}`, true);
@@ -252,10 +256,17 @@ export class Bot {
     const s = this.s;
     this.nodes();
     if (!this.evaluating) this.chooseTarget();
+    if (!this.evaluating) this.genre();
     const shelf = this.chooseShelf();
     applyShelf(s, shelf);
     if (!this.evaluating) { this.title(); this.town(); this.powers(); this.pets(); this.people(); this.curses(); this.decree(); }
     beginLibrary(s, this.emit);
+  }
+  /** Whichever kind it knows least, now and then whatever it fancies. */
+  genre() {
+    const s = this.s; if (!genresOpen(s) || globalThis.process?.env.NOGENRES) return;
+    const list = GENRES.map(g => g.id).sort((a, b) => genreLevel(s, a) - genreLevel(s, b)), at = this.skill === 'careless' || this.rand() < 0.3 ? Math.floor(this.rand() * 6) : 0;
+    s.genres.pick = s.genres.second = ''; chooseGenre(s, list[at]); if (canBlend(s)) chooseGenre(s, list[at ? 0 : 1]);
   }
   /** Two charred words: a reader's request first, then whatever earns best of a few tries. */
   title() {

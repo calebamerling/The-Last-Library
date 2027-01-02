@@ -5,6 +5,8 @@ import { deliver, townLevels, townTick } from './town';
 import { bookLetsOut, deskTwoPace, has, helpfulBooks, powersTick, slowPay } from './powers';
 import { freshRush, inkHands, mothLight, mouseSkill, nightPost, nourish, petTime, sunlit, third, wormShare } from './pets';
 import { place, postTick } from './rail';
+import { GENRE_OF, HAUNT, SPELL, TWIST, WAVE } from '../content/genres';
+import { genreBook, learn, writing } from './genres';
 import { N, ZERO, type Num } from './num';
 import { rulesOf, specialOf, touch, type Rules } from './rules';
 import { CURSE } from '../content/curses';
@@ -66,10 +68,21 @@ export function generalBonus(s: GameState, r: Rules): number {
   if (s.author.ended) g /= AUTHOR_DRAG ** (s.author.library - 1);
   if (r.still && isStill(s, r)) g *= 1 + r.still;
   if (r.sprintFor) g *= d.clock < r.sprintFor + d.sprintExtra ? 1 + r.sprint : r.sprintAfter;
+  if (r.haunt) g *= 1 + r.haunt * haunted(d.still);
+  if (r.waves && inWave(d.clock)) g *= 1 + r.waves;
+  if (r.forms) g *= 1 + r.forms * Math.log2(1 + formsIn(s) / 20);
+  if (r.spell && spellbound(s, r)) g *= 1 + r.spell;
   if (r.hoard) g *= 1 + r.hoard * Math.max(0, d.words.div(cheapest(s)).plus(1).log10());
   if (r.lamp && d.lampOn && s.shelves.oil > 0) g *= 1 + r.lamp;
   return g;
 }
+/** What the genres are up to. */
+export const haunted = (still: number) => Math.min(HAUNT.steps, Math.floor(still / HAUNT.step + 1e-9)) / HAUNT.steps;
+export const inWave = (clock: number) => clock % WAVE.every >= WAVE.from;
+export const formsIn = (s: GameState) => HELPER_IDS.reduce((n, h) => n + s.desk.hired[h], 0);
+/** Somebody at the Writing desk keeps a tall tale going by themselves. */
+export const spellbound = (s: GameState, r: Rules) => s.desk.spell > 0 || (!r.noPress && staffed(s, 'writing'));
+export const twistIn = (s: GameState) => TWIST - 1 - (s.desk.books % TWIST); // 0 when it's this one
 /** What the place you're in does to the pace. */
 export const highTide = (clock: number) => clock % 360 >= 240;
 export const groundSpeed = (s: GameState) => { const p = place(s).id; return p === 'harbour' ? (highTide(s.desk.clock) ? 1.75 : 1) : p === 'woods' ? 1 + Math.min(1, 0.02 * s.desk.clock / 60) : 1; };
@@ -89,6 +102,7 @@ export function rates(s: GameState): Rates {
   const bright = Math.max(1, 1 + lamp * r.dim * r.darkLit) * (1 + r.grow * minutes(d.litClock));
   if (d.candle) light[d.candle] *= bright;
   if (d.wander) light[d.wander] *= Math.max(1, 1 + lamp * r.dim * r.darkLit);
+  if (r.nextTo) for (const lit of [d.candle, d.wander]) if (lit) for (const i of [STAGES.indexOf(lit) - 1, STAGES.indexOf(lit) + 1]) { const st = STAGES[i]; if (st && st !== d.candle && st !== d.wander) light[st] *= 1 + r.nextTo * (light[lit] - 1); }
   const moth = mothLight(s); if (moth) light[d.candle === 'books' || d.wander === 'books' ? 'pages' : 'books'] *= 1 + moth;
   const sun = sunlit(s); if (sun > 1) for (const st of STAGES) light[st] *= sun;
   const allDark = !d.candle && !d.wander;
@@ -145,6 +159,7 @@ export function worth(s: GameState, b = s.desk.book, k = thickness(s)): Num {
   let w = N(B.worthGrowth).pow(b.index).times(B.baseWorth * Math.min(k, 10) ** B.thickPower * Math.max(1, k / 10) ** B.thickLate);
   if (r.manual) w = w.times(1 + r.manual * Math.log2(Math.min(k, 1024)));
   if (b.fires) w = w.times(1 + r.bookSurvives * b.fires);
+  if (r.twist && !twistIn(s)) w = w.times(1 + r.twist);
   if (b.index >= 8 && place(s).id === 'hill') w = w.times(1.08 ** Math.min(60, b.index - 7));
   if (t.e1) w = w.times(1.5);
   if (t.e5) w = w.times(2);
@@ -160,7 +175,8 @@ export const openEndings = (s: GameState) => ENDINGS.filter(e => tierOpen(s, e.t
 export function pickStory(s: GameState): string {
   const has = (id: string) => s.shelves.owned[id] || s.shelves.pile.includes(id) || s.desk.found.includes(id);
   const seen = (id: string) => s.story.seen[id] ?? 0;
-  const all = openEndings(s), open = all.filter(e => !has(e.id));
+  const kinds = writing(s), every = openEndings(s), kind = kinds[kinds.length > 1 ? s.desk.books % 2 : 0], all = kind ? every.filter(e => GENRE_OF[e.id] === kind) : every;
+  const open = all.filter(e => !has(e.id) && (!kind || seen(e.id) < 12)); // with so few of a kind, a stubborn one mustn't have every page
   // Stories without endings come first, so the page is always hinting at something.
   const pool = open.length ? open : all;
   let best = pool[0];
@@ -205,7 +221,7 @@ function finishBook(s: GameState, emit: Emit) {
   const kinds = HELPER_IDS.filter(h => d.hired[h] > 0).length; // only what you hire counts, or free helpers would make this impossible later
   if (written(s) >= 3 && (kinds === 1 || (!kinds && d.kinds === 1))) earn(s, 'staff_of_one', emit);
   if (r.sprintExtends && d.clock < r.sprintFor + d.sprintExtra) d.sprintExtra += r.sprintExtends;
-  deliver(s, d.books); slowPay(s, w); bookLetsOut(s, b.story, emit);
+  deliver(s, d.books); slowPay(s, w); bookLetsOut(s, b.story, emit); genreBook(s, b.story, b.index, emit);
   emit({ type: 'book', story: b.story, worth: w, index: b.index });
   // A book carried through a fire doesn't count towards this library's depth.
   const story = pickStory(s);
@@ -220,7 +236,7 @@ function finishBook(s: GameState, emit: Emit) {
 function finishSecond(s: GameState, emit: Emit) {
   const d = s.desk, b = d.second!, w = worth(s, b, 1), spill = b.done.minus(b.need).max(0);
   d.ash = d.ash.plus(w); d.books++; d.side++; s.stats.booksEver++; s.shelves.eraBooks = Math.max(s.shelves.eraBooks, d.books);
-  milestones(s, emit); deliver(s, d.books); slowPay(s, w); bookLetsOut(s, b.story, emit);
+  milestones(s, emit); deliver(s, d.books); slowPay(s, w); bookLetsOut(s, b.story, emit); genreBook(s, b.story, b.index, emit);
   emit({ type: 'book', story: b.story, worth: w, index: b.index });
   const story = pickStory(s); s.story.seen[story] = (s.story.seen[story] ?? 0) + 1;
   d.second = newBook(b.index + 1, story, rulesOf(s).length); d.second.done = spill;
@@ -283,6 +299,9 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopA
     for (const st of STAGES) until(d.glow[st] ?? 0);
     if (d.lampOn) until(s.shelves.oil);
     if (r.tide) until(60 - (d.clock % 60));
+    if (r.haunt && d.still < HAUNT.step * HAUNT.steps) until(HAUNT.step - (d.still % HAUNT.step));
+    if (r.waves) until(inWave(d.clock) ? WAVE.every - (d.clock % WAVE.every) : WAVE.from - (d.clock % WAVE.every));
+    if (d.spell) until(d.spell);
     if (harbour) until(highTide(d.clock) ? 360 - (d.clock % 360) : 240 - (d.clock % 360));
     if (staffed(s, 'hiring') || mouseSkill(s)) until(s.characters.nextHire - d.clock);
     if (staffed(s, 'lights')) until(s.characters.nextLight - d.clock);
@@ -310,7 +329,7 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopA
       pour(s, 'letters', q.press.times(ghost * dt), q.light);
       if (pushStage) pour(s, pushStage, rateOf(q, pushStage).times(ghostWork * dt), q.light);
     }
-    d.clock += dt; d.still += dt; d.sinceBurst += dt; s.stats.totalTime += dt;
+    d.clock += dt; d.still += dt; d.spell = d.spell - dt > 1e-9 ? d.spell - dt : 0; d.sinceBurst += dt; s.stats.totalTime += dt;
     if (d.candle || d.wander) { d.book.litFor += dt; d.litClock += dt; }
     if (d.candle === 'words' || d.wander === 'words') d.vocab += dt / 60;
     for (const st of STAGES) if (d.glow[st]) d.glow[st] = Math.max(0, d.glow[st]! - dt);
@@ -337,7 +356,7 @@ export function awayWork(s: GameState, seconds: number, emit: Emit = quiet) {
     left = advance(s, left, emit, true);
     if (left <= 0) return;
     let ash = ZERO, next = ZERO;
-    const from = left, paid = s.town.total, had = s.shelves.totalAsh, rose = s.rail.rises[s.rail.phoenix] ?? 0;
+    const from = left, learned = { ...s.genres.xp }, paid = s.town.total, had = s.shelves.totalAsh, rose = s.rail.rises[s.rail.phoenix] ?? 0;
     left = advance(s, left, e => { if (e.type === 'autoburn') ash = e.ash; if (e.type === 'nextdoor') next = next.plus(e.ash); emit(e); }, true);
     if (left <= 0) return;
     const length = from - left, times = Math.floor(Math.min(left, batch - length) / length);
@@ -347,6 +366,7 @@ export function awayWork(s: GameState, seconds: number, emit: Emit = quiet) {
     if (has(s, 'phoenix') && s.rail.phoenix) { s.rail.rises[s.rail.phoenix] = (s.rail.rises[s.rail.phoenix] ?? 0) + times * ((s.rail.rises[s.rail.phoenix] ?? 0) - rose); touch(s); }
     sh.ash = sh.ash.plus(more); sh.eraAsh = sh.eraAsh.plus(more); sh.totalAsh = sh.totalAsh.plus(more); sh.burns += times;
     deliver(s, (s.town.total - paid) * times, true);
+    for (const [id, xp] of Object.entries(s.genres.xp)) learn(s, id, (xp - (learned[id] ?? 0)) * times * 0.25, emit, true); // libraries nobody watched teach less
     s.stats.totalTime += times * length; left -= times * length;
     peopleWork(s, times * length, emit); petTime(s, times * length, emit);
     emit({ type: 'autoburn', ash: more, times });
@@ -366,7 +386,7 @@ const flowToBook = (q: Rates, st: Stage): Num => {
 export function press(s: GameState, emit: Emit = quiet) {
   if (s.phase !== 'writing' || rulesOf(s).noPress) return;
   const d = s.desk, r = rulesOf(s);
-  d.presses++; d.book.presses++; d.still = 0; nourish(s, 'octopus', 1, emit); if (third(s, 'squid')) deliver(s, 0.02 * (1 + d.books));
+  d.presses++; d.book.presses++; d.still = 0; if (r.spell) d.spell = Math.min(SPELL.most, d.spell + SPELL.press); nourish(s, 'octopus', 1, emit); if (third(s, 'squid')) deliver(s, 0.02 * (1 + d.books));
   const q = rates(s);
   pour(s, 'letters', q.press, q.light);
   const st = d.candle ?? d.wander;

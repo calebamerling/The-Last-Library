@@ -23,6 +23,8 @@ import { STAGE_ART, cover } from './art';
 import { ICON } from './icons';
 import { esc } from './morph';
 import { litLine } from './tips';
+import { genreChip, genreSection } from './genres';
+import { GENRE } from '../content/genres';
 
 export interface View { tab: string; bulk: 1 | 10 | 'max'; picked: string | null; open: string | null; person: string | null; plot: number | null; seating: string | null; test: boolean; speed: number }
 const STAGE_NAME: Record<Stage, string> = { letters: 'Letters', words: 'Words', pages: 'Pages', books: 'Books' };
@@ -57,7 +59,7 @@ export function bulkBar(s: GameState, v: View): string {
 export function extras(s: GameState): string {
   const r = rulesOf(s), d = s.desk, out: string[] = [lunchChip(s)];
   if (townNews(s)) out.push('<button data-k="town" class="chip act hot" data-act="go:town">The town has unfolded</button>');
-  out.push(...deskNews(s));
+  out.push(...deskNews(s), ...genreChip(s));
   if (d.vocab > 0.5) out.push(`<span data-k="vocab" class="chip">Vocabulary ×${r.blind ? '▒▒' : ((1 + d.vocab) ** 0.35).toFixed(2)}</span>`);
   if (r.manual) out.push(`<button data-k="close" class="chip act" data-act="close" ${canClose(s) ? '' : 'aria-disabled="true"'}>Close the book: ${fmt(worth(s))} ash at ${fmt(thickness(s), 1)}× length</button>`);
   if (r.lamp) out.push(`<button data-k="lamp" class="chip act ${d.lampOn ? 'hot' : ''}" data-act="lamp" ${s.shelves.oil > 0 ? '' : 'aria-disabled="true"'}>${d.lampOn ? 'Put the lamp out' : 'Light the lamp'}: ${fmtTime(s.shelves.oil)} of oil${s.shelves.oil >= OIL_MAX ? ', full' : ''}</button>`);
@@ -78,8 +80,9 @@ const outlook = (s: GameState) => { const p = place(s).id; return p === 'street'
 export function spines(s: GameState): string {
   const n = s.desk.books, show = Math.min(n, 26);
   if (!n) return outlook(s) + perch(s);
+  const g = [s.genres.pick, s.genres.second].map(x => GENRE[x]?.hue).filter(Boolean), dye = (i: number) => (g.length ? `color-mix(in srgb, ${g[i % g.length]} 62%, ${hue[(i * 5) % 8]})` : hue[(i * 5) % 8]);
   const hue = ['#8a2f20', '#a26a25', '#2f5f4e', '#6b3a60', '#33598a', '#70682c', '#a84e2e', '#454a78'];
-  return `${outlook(s)}<div class="spines" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${hue[(i * 5) % 8]}"></i>`; }).join('')}</div>${perch(s)}`;
+  return `${outlook(s)}<div class="spines" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${dye(i)}"></i>`; }).join('')}</div>${perch(s)}`;
 }
 export function nextPanel(s: GameState, v: View): string {
   if (!s.stats.reveal.next) return '';
@@ -114,6 +117,7 @@ export function shelvesTab(s: GameState, v: View): string {
   }).join('');
   const found = PAIRS.filter(p => p.id in sh.pairs);
   return `${free ? `<div class="begin"><p><b>The library is ash.</b> Arrange the shelf, spend what you like, then start again.</p><button class="big" data-act="begin">Begin a new library</button></div>` : ''}
+  ${genreSection(s)}
   <section><h3 data-tip="shelf">The shelf</h3><p class="sub">${free ? 'Changes stay until the next fire.' : 'These rules hold until you burn this library.'}${bind ? ' Two stories can be bound into one place. Some belong together.' : ''}</p><div class="slots">${slots}</div></section>
   ${titleSection(s)}
   ${carried(s, v)}

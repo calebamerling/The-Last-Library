@@ -1,5 +1,7 @@
 // The street outside. Finished books go out to be read, and the readers pay in lamplight.
 import { BUILDING, BUILDINGS, HOUSES, NEIGHBOURS, STORY_GAIN } from '../content/town';
+import { GENRE } from '../content/genres';
+import { genresOpen } from './genres';
 import { placeAt } from '../content/rail';
 import type { Emit } from './engine';
 import { stamped } from './pets';
@@ -44,8 +46,11 @@ export function moods(s: GameState, id: string, plot = plotOf(s, id)): Mood[] {
   const land = placeAt(s.rail.trips);
   if (plot >= 0 && land.suits(id, plot, s.town.plots)) out.push({ gain: land.gain, say: land.say, from: 'land', story: false });
   for (const st of storiesAt(s, plot)) if (HOUSES[st].likes === id) out.push({ gain: STORY_GAIN, say: HOUSES[st].see, from: st, story: true });
+  const kind = genresOpen(s) ? [s.genres.pick, s.genres.second].find(g => GENRE[g]?.building === id) : '';
+  if (kind) out.push({ gain: GENRE_GAIN, say: `Everybody here is reading ${GENRE[kind].title.toLowerCase()}`, from: 'genre', story: false });
   return out;
 }
+const GENRE_GAIN = 0.15;
 export const spirits = (s: GameState, id: string) => moods(s, id).reduce((a, m) => a + m.gain, 1);
 export function townPieces(s: GameState): Piece[] {
   return s.town.plots.flatMap(id => (id && BUILDING[id] ? BUILDING[id].pieces(levelOf(s, id) * spirits(s, id)) : []));

@@ -5,15 +5,16 @@ import { rates, thickness } from '../core/engine';
 import { BALANCE } from '../core/state';
 import { rulesOf } from '../core/rules';
 import type { GameState } from '../core/types';
+import { GENRE, GENRE_OF } from '../content/genres';
 import { titleTale } from '../content/words';
 import { QUILL } from './art';
 
 const PER_PAGE = BALANCE.lettersPerWord * BALANCE.wordsPerPage;
 /** Text of page `n` of a book: the story first, then scraps, cut so each page holds exactly 300 letters. */
-function pageText(story: string, whole: boolean, seed: number, n: number, tale = ''): string {
-  const st = STORIES[story] ?? STORIES.ordinary_fire;
-  const pick = (i: number) => FRAGMENTS[(seed * 7 + i * 5) % FRAGMENTS.length];
-  const parts = [whole ? `${st.body} ${st.end}` : `${st.body} . . .`, ...(tale ? [tale] : [])];
+function pageText(story: string, whole: boolean, seed: number, n: number, tale = '', kind = '', short: [string, string] | null = null): string {
+  const st = STORIES[story] ?? STORIES.ordinary_fire, own = kind ? GENRE[kind].scraps : [];
+  const pick = (i: number) => (own.length && i % 2 === 0 ? own[(seed + i / 2) % own.length] : FRAGMENTS[(seed * 7 + i * 5) % FRAGMENTS.length]);
+  const parts = [short ? short[1] : whole ? `${st.body} ${st.end}` : `${st.body} . . .`, ...(tale ? [tale] : [])];
   const count = (t: string) => t.replace(/\s/g, '').length;
   let total = parts.reduce((a, p) => a + count(p), 0), i = 0;
   while (total < (n + 1) * PER_PAGE) { const f = pick(i++); parts.push(f); total += count(f); }
@@ -27,6 +28,13 @@ function slice(t: string, from: number, len: number): string {
 }
 function firstLetters(t: string, n: number): number { let seen = 0; for (let i = 0; i < t.length; i++) if (!/\s/.test(t[i]) && ++seen > n) return i; return t.length; }
 
+/** Every second book of a library with a genre is one of that genre's short ones, so a small shelf of stories isn't read to pieces. */
+function shortOne(s: GameState): { kind: string; tale: [string, string] | null } {
+  const x = s.genres, n = s.desk.books - s.desk.side + s.shelves.burns; if (!x.pick) return { kind: '', tale: null };
+  const kind = x.pick === 'last' ? 'last' : GENRE_OF[s.desk.book.story] ?? '', l = GENRE[kind]?.tales;
+  return { kind, tale: l && n % 2 && (s.story.seen[s.desk.book.story] ?? 0) > 2 ? l[((n - 1) / 2) % l.length] : null };
+}
+
 export class PageView {
   private key = ''; private text = ''; private shown = -1;
   private ink: HTMLElement; private wet: HTMLElement; private dry: Text; private head: HTMLElement; private foot: HTMLElement; private canvas: HTMLCanvasElement; private cx: CanvasRenderingContext2D; private pens: HTMLElement[];
@@ -34,7 +42,7 @@ export class PageView {
   /** Called when a sheet turns. */
   onFlip = () => {};
   constructor(public el: HTMLElement) {
-    el.innerHTML = `<div class="p-head"></div><p class="p-ink" aria-live="off"></p><canvas aria-hidden="true"></canvas><div class="p-foot"></div>${'<span class="quill"></span>'.repeat(3)}`;
+    el.innerHTML = `<div class="p-head"></div><p class="p-ink" aria-live="off"></p><canvas aria-hidden="true"></canvas><div class="p-foot"></div><i class="p-mark" aria-hidden="true"></i>${'<span class="quill"></span>'.repeat(3)}`;
     this.head = el.querySelector('.p-head')!; this.ink = el.querySelector('.p-ink')!; this.foot = el.querySelector('.p-foot')!;
     this.dry = document.createTextNode(''); this.wet = document.createElement('span'); this.wet.className = 'wet'; this.ink.append(this.dry, this.wet);
     this.pens = [...el.querySelectorAll<HTMLElement>('.quill')]; for (const q of this.pens) q.innerHTML = QUILL;
@@ -50,9 +58,9 @@ export class PageView {
     this.blur += (target - this.blur) * Math.min(1, dt * 3);
     const n = Math.floor(pages + 1e-9), part = Math.min(1, pages - n);
     const whole = !!s.shelves.owned[b.story] || s.desk.found.includes(b.story) || s.shelves.pile.includes(b.story);
-    const key = `${b.story}|${s.desk.books - s.desk.side}|${Math.min(n, 1e6)}|${whole}`, busy = this.blur > 0.5;
+    const g = shortOne(s), key = `${b.story}|${s.desk.books - s.desk.side}|${Math.min(n, 1e6)}|${whole}`, busy = this.blur > 0.5;
     if (!busy) {
-      if (key !== this.key) { if (this.key && this.shown > 40) this.turn(calm); this.key = key; this.text = pageText(b.story, whole, s.desk.books - s.desk.side + s.shelves.burns * 3, n % 40, s.charred.title.length === 2 ? titleTale(s.charred.title[0], s.charred.title[1]).trim() : ''); this.shown = -1; }
+      if (key !== this.key) { if (this.key && this.shown > 40) this.turn(calm); this.key = key; this.text = pageText(b.story, whole, s.desk.books - s.desk.side + s.shelves.burns * 3, n % 40, s.charred.title.length === 2 ? titleTale(s.charred.title[0], s.charred.title[1]).trim() : '', g.kind, g.tale); this.shown = -1; }
       const c = firstLetters(this.text, Math.round(part * PER_PAGE + 1e-6));
       if (c !== this.shown) {
         const grew = c > this.shown && this.shown >= 0; this.shown = c; const cut = Math.max(0, c - 5); this.dry.nodeValue = this.text.slice(0, cut); this.wet.textContent = this.text.slice(cut, c);
@@ -63,7 +71,7 @@ export class PageView {
     } else if ((this.flipped += dt) > 2.6) { this.flipped = 0; this.turn(calm); }
     this.ink.style.opacity = busy ? '0' : '1'; this.canvas.style.opacity = busy ? '1' : '0';
     this.el.classList.toggle('blank', s.desk.totalWords.lt(1) && s.shelves.burns === 0);
-    const title = ENDING[b.story]?.title ?? '';
+    const title = g.tale?.[0] ?? ENDING[b.story]?.title ?? '';
     const head = s.desk.letters.gt(20) || s.shelves.burns ? title : '';
     if (this.head.textContent !== head) this.head.textContent = head;
     const total = Math.max(1, b.need.times(b.thick).toNumber());

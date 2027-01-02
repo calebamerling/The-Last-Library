@@ -61,7 +61,9 @@ export type Piece =
   // brought only by charred titles
   | { kind: 'echo'; share: number }                   // every second book leaves the next partly written
   | { kind: 'lastWords'; gain: number }               // a half-written book makes the fire richer
-  | { kind: 'toll'; every: number; seconds: number }; // every so many presses, work for the lit stage
+  | { kind: 'toll'; every: number; seconds: number }  // every so many presses, work for the lit stage
+  // brought only by genres
+  | { kind: 'haunt'; gain: number } | { kind: 'waves'; gain: number } | { kind: 'forms'; gain: number } | { kind: 'nextTo'; share: number } | { kind: 'twist'; gain: number } | { kind: 'spell'; gain: number };
 
 export interface OpenBook {
   story: string;
@@ -88,7 +90,7 @@ export interface Desk {
   vocab: number;      // minutes of light on Words
   glow: Partial<Record<Stage, number>>;
   sinceBurst: number;
-  presses: number; still: number; recruitCount: number;
+  presses: number; still: number; recruitCount: number; spell: number; // seconds of a tall tale's spell left
   sprintExtra: number;
   lampOn: boolean;
   book: OpenBook;
@@ -150,6 +152,8 @@ export interface Pets {
   bites: number; hoard: Num; fires: number; blazes: number;
   bonds: [string, string][]; made: string[]; sun: number; letters: number; // pairs sharing a body, special ones found, the library after a blaze, letters brought
 }
+/** `at` is the fire each genre was last written before. */
+export interface Genres { xp: Record<string, number>; pick: string; second: string; at: Record<string, number> }
 export interface GameState {
   version: number;
   phase: 'writing' | 'shelving';
@@ -164,6 +168,7 @@ export interface GameState {
   town: Town;
   rail: Rail;
   pets: Pets;
+  genres: Genres;
   goals: { pins: Record<string, string> };
   story: { seen: Record<string, number>; clues: string[]; readClues: number };
   settings: { sound: boolean; calm: boolean };
@@ -186,5 +191,6 @@ export type GameEvent =
   | { type: 'returned'; want: string; who: number; ash: Num }
   | { type: 'runaway'; id: string } | { type: 'nextdoor'; ash: Num } | { type: 'post'; place: string; index: number; light: number }
   | { type: 'egg'; id: string } | { type: 'hatch'; id: string } | { type: 'grown'; id: string; stage: number } | { type: 'petclimb'; id: string; tier: number } | { type: 'nightpost'; index: number; ash: Num; light: number } | { type: 'petlevel'; id: string; level: number } | { type: 'blaze'; ash: Num }
+  | { type: 'genre'; id: string; level: number; stays: boolean } | { type: 'together'; index: number }
   | { type: 'decree'; library: number; authority: number }
   | { type: 'autoburn'; ash: Num; times?: number };

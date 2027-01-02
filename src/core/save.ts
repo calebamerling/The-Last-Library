@@ -1,6 +1,7 @@
 import { N, isNum } from './num';
 import { newGame, SAVE_VERSION } from './state';
 import { fitSlots } from './shelves';
+import { readBefore } from './genres';
 import { xpFor } from './pets';
 import type { GameState, PetMet } from './types';
 
@@ -64,6 +65,7 @@ export function deserialize(text: string): GameState {
   }
   const s = merge(newGame(), raw) as GameState;
   for (const m of Object.values(s.pets.met)) grownBefore(m);
+  if (!raw.genres) readBefore(s);
   fitSlots(s);
   return s;
 }

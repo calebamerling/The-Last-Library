@@ -3,11 +3,14 @@ import { JOBS } from '../content/people';
 import { affordable, bookTarget, canHire, nextMilestone, price, rates, thickShare, thickness, worth } from '../core/engine';
 import { secondsToBook } from '../core/goals';
 import { fmt, fmtTime, type Num } from '../core/num';
+import { genresOpen, slowest, togetherNow } from '../core/genres';
 import { petsMet, petsOpen } from '../core/pets';
 import { rulesOf } from '../core/rules';
 import { burnNeed, fireAsh, keepNeed } from '../core/shelves';
 import { BALANCE as B, HELPERS } from '../core/state';
 import { HELPER_IDS, type GameState, type HelperId, type Stage } from '../core/types';
+import { genreTip } from './genres';
+import { GENRE } from '../content/genres';
 import { esc } from './morph';
 
 export interface Tip { title: string; text: string[]; now?: [string, string][] }
@@ -89,6 +92,8 @@ export const TERMS: Term[] = [
     now: s => (s.phase !== 'writing' ? [] : [['Ash, if you burned now', fmt(fireAsh(s).floor())], ['Books needed to burn', `${burnNeed(s)}`], ...(s.shelves.burns ? [['Books needed to save a new story', `${keepNeed(s)}`] as [string, string]] : [])]) },
   { id: 'ash', group: 'The fire', title: 'Ash', open: R('shelves'), text: ['What’s left of the books you burned. Spend it on the Shelves page. What you buy stays bought through every fire, and you can take it all back for free between libraries.'], now: s => [['You have', fmt(s.shelves.ash)]] },
   { id: 'shelf', group: 'The fire', title: 'The shelf', open: R('shelves'), text: ['A story on the shelf changes the rules of the library you’re in. You can only rearrange it between a fire and the next library.'] },
+  { id: 'genres', group: 'The fire', title: 'Kinds of story', open: genresOpen, text: ['Before each library you choose what kind of stories it writes, and every book in it will be that kind. Each kind has its own rule while it’s chosen.', 'Books level up their kind for good, and ones from deeper in a library count for more. At levels 5, 10, 25 and 50, a bigger part of its rule starts working in every library, whatever you’re writing.'] },
+  { id: 'together', group: 'The fire', title: 'All six together', open: genresOpen, text: ['These depend on your lowest kind, so it’s worth visiting each of them. What you unlock is yours for good.'], now: s => [['The lowest is at level', `${slowest(s)}`], ['Unlocked', `${togetherNow(s)} of 4`]] },
   { id: 'edition', group: 'The fire', title: 'Editions', open: R('shelves'), text: ['The dots show how many times you’ve saved a story, up to five. Each edition after the first makes its rule stronger.'] },
   { id: 'pile', group: 'The fire', title: 'The Scorched Pile', open: R('shelves'), text: ['Endings you’ve found but haven’t carried out yet. They wait here as long as it takes: burn a big enough library and choose one.'], now: s => [['Books needed', `${keepNeed(s)}`]] },
   { id: 'binding', group: 'The fire', title: 'Binding two stories', open: R('binding'), text: ['Two stories can share one place on the shelf. Most pairs are each a little weaker for it. Some belong together and do something new.'] },
@@ -126,6 +131,7 @@ export function tipFor(s: GameState, key: string): Tip | null {
   if (kind === 'candle' && id) return candleTip(s, id as Stage);
   if (kind === 'helper') return HELPER_IDS.includes(id as HelperId) ? helperTip(s, id as HelperId) : null;
   if (kind === 'row') { const st = id as Stage, t = TERM[st] as Term | undefined, r = rates(s), lit = s.desk.candle === st || s.desk.wander === st; if (!t) return null; return { title: t.title, text: t.text, now: [...(t.now?.(s) ?? (st === 'books' ? [] : [['Coming in', perSecond(st, r[st])] as [string, string]])), ...(lit ? [['From the candle', times(r.light[st])] as [string, string]] : []), ...(s.desk.vocab > 0.5 ? [['From vocabulary', times((1 + s.desk.vocab) ** B.vocabPower)] as [string, string]] : [])] }; }
+  if (kind === 'genre') return GENRE[id] ? genreTip(s, id) : null;
   if (kind === 'room') return ROOM[id] ? { title: id === 'characters' ? 'Characters' : id[0].toUpperCase() + id.slice(1), text: [ROOM[id]] } : null;
   const t = TERM[kind] as Term | undefined; return t ? { title: t.title, text: t.text, now: t.now?.(s) } : null;
 }

@@ -37,6 +37,9 @@ import { PET, TIERS } from '../content/pets';
 import { NIGHT_POST } from '../content/fusions';
 import { bringOut, feed, feedBook, fuse, leaning, onDesk, part } from '../core/pets';
 import { afterFire, petsTab, wokeUp } from './pets';
+import { GENRE, TOGETHER, pct } from '../content/genres';
+import { chooseGenre, genresOpen, staysAt } from '../core/genres';
+import { genreScene } from './genreart';
 import { Tips, candleChange, guide, without } from './tips';
 import { pet } from './petart';
 import { PLATFORM, townTab } from './town';
@@ -106,6 +109,8 @@ function onEvent(e: GameEvent) {
   if (e.type === 'petclimb') { const p = PET[e.id]; toast(`The ${p.title.toLowerCase()} is ${TIERS[e.tier]} now`, e.tier === 2 ? p.twist.text : 'It’s stronger, and knows it.', 'petnews', pet(e.id)); play(bell); }
   if (e.type === 'petlevel') { if (!away && e.level % 10 && (onDesk(s) as string[])[0] === e.id) leveled = e.level; if (away) news = [...news.filter(x => !x.startsWith(`The ${PET[e.id].title.toLowerCase()} reached`)), `The ${PET[e.id].title.toLowerCase()} reached level ${e.level}.`]; }
   if (e.type === 'nightpost') news.push(`The night post came: “${NIGHT_POST[e.index]}” There was ${fmt(e.ash)} ash and ${fmt(e.light)} lamplight in the envelope.`);
+  if (e.type === 'genre') { const g = GENRE[e.id]; if (e.stays) { news.push(`${g.title} reached level ${e.level}.`); if (!away) { toast(`${g.title}: level ${e.level}`, `You know them so well that ${pct(staysAt(e.level))} of their rule now works in every library.`, 'genrenews', genreScene(e.id)); play(chime); } } else if (!away) learnt = { id: e.id, level: e.level }; }
+  if (e.type === 'together') { const t = TOGETHER[e.index]; news.push(`All six kinds of story are at level ${t.level}. ${t.text}`); toast(t.title, `All six kinds are at level ${t.level}. ${t.text}`, 'pair'); play(bell); }
   if (e.type === 'book') landed++;
 }
 let away = false;
@@ -125,6 +130,7 @@ dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 
 // ---------- drawing ----------
 const mid = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+let learnt: { id: string; level: number } | null = null;
 let litUp = '', leveled = 0, landed = 0, flewAt = 0, lastStory = '';
 /** A finished book closes, leaves the desk and slots into the shelf above it. */
 function flyBook(story: string) {
@@ -152,6 +158,7 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   else if (act === 'curse') { play(bell); fx.sparks(p.x, p.y, 26, '#c084f5'); fx.ring(p.x, p.y, '#c084f5', 120); }
   else if (act === 'word' || act === 'swapwords') { const t = document.querySelector('.plinth .tome:not(.none)')?.getBoundingClientRect(); play(thump); if (t) { const m = mid(t); fx.sparks(m.x, m.y, 22, '#ff9d45', 1.1); } else fx.sparks(p.x, p.y, 8, '#ff9d45', 0.6); }
   else if (act === 'build' || act === 'raise') { play(act === 'build' ? thump : chime); const t = document.querySelector('.plot.sel')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, t.top + t.height * 0.5, 30, '#ffd070', 1.3); fx.dust(mid(t).x, t.bottom, t.width / 2); fx.ring(mid(t).x, mid(t).y, '#ffd98a', t.width * 0.7); } }
+  else if (act === 'genre') { play(flip); fx.sparks(p.x, at.top + 44, 20, GENRE[document.activeElement?.getAttribute('data-k') ?? '']?.hue ?? '#ffcf70', 1); fx.dust(p.x, at.bottom, at.width / 3); }
   else if (act === 'plot' || act === 'platform' || act === 'ticket' || act === 'chair') play(clink);
   else if (act === 'sit') play(thump);
   else if (act === 'bring' || act === 'feed' || act === 'part') { play(act === 'feed' ? flip : chime); const t = document.querySelector('.petcard.here .pen')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, mid(t).y, 22, '#ffb54d', 1.1); fx.dust(mid(t).x, t.bottom, t.width / 3); } }
@@ -193,11 +200,14 @@ function draw() {
     paint($('door'), doorStrip(s)); paint($('rows'), rows(s, view)); paint($('chips'), extras(s)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s));
     if (landed && s.desk.books) flyBook(lastStory || s.desk.book.story); landed = 0; lastStory = s.desk.book.story;
     if (leveled) { const t = $('spines').querySelector('.perch')?.getBoundingClientRect(); if (t && !busy) { fx.rise(mid(t).x - 24, t.top - 4, `Level ${leveled}`); fx.sparks(mid(t).x, mid(t).y, 12, '#ffcf70', 0.8); } leveled = 0; }
+    if (learnt) { const t = $('chips').querySelector('.gchip')?.getBoundingClientRect(); if (t && !busy) { fx.rise(t.left + 12, t.top, `Level ${learnt.level}`); fx.sparks(t.left + 20, mid(t).y, 12, '#ffcf70', 0.8); } learnt = null; }
     $('write').textContent = R.words ? 'Write' : 'Write a letter';
   } else landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
   if (view.tab === 'town') walkOut();
   paint($('next'), nextPanel(s, view));
   hideNumbers(false); lightRoom(); tips.tick();
+  const dye = GENRE[s.genres.pick]?.hue ?? ''; if (document.body.dataset.genre !== s.genres.pick) { document.body.dataset.genre = s.genres.pick; document.body.style.setProperty('--genre', dye || 'transparent'); }
+  if (genresOpen(s) && !R.genres && !busy && !dlg.open) { R.genres = true; toast('Stories come in kinds', s.phase === 'shelving' ? 'Choose which kind the next library will write. Each one has its own rule.' : 'After your next fire, you can choose which kind the library writes. Each one has its own rule.', 'genrenews', genreScene('sea')); }
   if (R.candle && !R.tips && !busy && !dlg.open) { R.tips = true; toast('Not sure what something does?', matchMedia('(hover: hover)').matches ? 'Rest the mouse on it. The ? at the top works too, and the menu has a page on how things work.' : 'Press and hold it, or tap the ? at the top and then the thing. The menu has a page on how things work.', 'clue'); }
   if (test) paint($('test'), `<b>Test save</b>${[1, 10, 60, 600].map(x => `<button data-act="speed:${x}" aria-pressed="${view.speed === x}">×${x}</button>`).join('')}<button data-act="skip:1">+1h away</button><button data-act="skip:8">+8h away</button>${['day2', 'day4', 'day10', 'day20', 'day27', 'day30'].map(d => `<button data-act="jump:${d}">${d.replace('day', 'Day ')}</button>`).join('')}<button data-act="fresh">Start over</button>`);
 }
@@ -236,6 +246,7 @@ const acts: Record<string, (a: string, b: string) => void> = {
   slot: i => { if (view.picked && placeEnding(s, view.picked, Number(i))) view.picked = null; },
   take: id => { takeEnding(s, id); },
   node: id => { if (buyNode(s, id)) save(); }, refund: () => { refundTree(s); },
+  genre: id => { if (chooseGenre(s, id)) save(); },
   word: id => { if (toggleWord(s, id)) save(); }, swapwords: () => { if (swapTitle(s)) save(); },
   door: () => { if (!s.readers.visit) return; choice = null; show(readerDialog(s, null, false), 'reader'); },
   lendpick: id => { choice = choice === id ? null : id; paint(dlg, readerDialog(s, choice, false)); if (choice) dlg.querySelector('.peek')?.scrollIntoView({ block: 'nearest', behavior: calmNow() ? 'auto' : 'smooth' }); },

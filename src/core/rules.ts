@@ -5,6 +5,7 @@ import { CLAUSE, AUTHOR_TREE } from '../content/author';
 import { PAIR_BY_KEY, pairKey, type SpecialPair } from '../content/pairs';
 import { titleVoices } from '../content/words';
 import { CAT_WARMTH, blankCopy, catOn, duo, phoenixStrength, powerPieces } from './powers';
+import { genrePieces } from './genres';
 import { petPieces, petTastes } from './pets';
 import { townPieces } from './town';
 import type { GameState, HelperId, Piece, ShelfSlot } from './types';
@@ -41,6 +42,7 @@ export interface Rules {
   away: number; here: number; balance: number; crowd: number; patience: number; ashSpeed: number; staffBoost: number;
   curseFeed: number; thicker: number; empty: number; tide: number; collector: number; headstart: number; amplify: number; tens: number;
   echo: number; lastWords: number; toll: number; tollEvery: number;
+  haunt: number; waves: number; forms: number; nextTo: number; twist: number; spell: number;
 }
 const blank = (): Rules => ({
   survivors: 0, pressPush: 0, still: 0, stillDelay: 20, fixed: false, grow: 0, dim: 1, glowFor: 0, glowGain: 0,
@@ -51,6 +53,7 @@ const blank = (): Rules => ({
   noCandle: false, noPress: false, noStaff: false, oneShelf: false, blind: false, rot: 0,
   away: 1, here: 1, balance: 0, crowd: 0, patience: 0, ashSpeed: 0, staffBoost: 0, curseFeed: 0, thicker: 0, empty: 0, tide: 0, collector: 0, headstart: 0, amplify: 0, tens: 0,
   echo: 0, lastWords: 0, toll: 0, tollEvery: 25,
+  haunt: 0, waves: 0, forms: 0, nextTo: 0, twist: 0, spell: 0,
 });
 function add(r: Rules, p: Piece, s: number) {
   switch (p.kind) {
@@ -106,6 +109,12 @@ function add(r: Rules, p: Piece, s: number) {
     case 'echo': r.echo = Math.min(0.9, r.echo + p.share); break;
     case 'lastWords': r.lastWords += p.gain; break;
     case 'toll': r.toll += p.seconds; r.tollEvery = p.every; break;
+    case 'haunt': r.haunt += p.gain; break;
+    case 'waves': r.waves += p.gain; break;
+    case 'forms': r.forms += p.gain; break;
+    case 'nextTo': r.nextTo += p.share; break;
+    case 'twist': r.twist += p.gain; break;
+    case 'spell': r.spell += p.gain; break;
     case 'tens': r.tens += p.gain * s; break;
   }
 }
@@ -116,7 +125,7 @@ function* otherPieces(s: GameState): Generator<Piece> {
   if (s.characters.forgets) for (const st of SETS) if (setDone(s, st.of)) yield* st.prize;
   const [a, b] = s.charred.title;
   if (a && b) for (const v of titleVoices(a, b, s.charred.words)) yield* v.pieces;
-  yield* townPieces(s); yield* powerPieces(s); yield* petPieces(s);
+  yield* townPieces(s); yield* powerPieces(s); yield* petPieces(s); yield* genrePieces(s);
   if (s.author.ended) {
     for (const id of s.author.decree) yield* CLAUSE[id]?.pieces ?? [];
     for (const n of AUTHOR_TREE) { const lv = s.author.tree[n.id] ?? 0; if (lv) yield* n.pieces(lv); }

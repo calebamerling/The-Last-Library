@@ -5,6 +5,8 @@ import { PAIRS } from '../content/pairs';
 import { BRANCHES, TREE } from '../content/tree';
 import { bookFill, openEndings, tierOpen, bookTarget, canHireKind, helperShown, nextMilestone, price, rates, canClose, thickShare, thickness, written } from './engine';
 import { fmt } from './num';
+import { GENRE, GENRES, TOGETHER } from '../content/genres';
+import { STAYS, genreFill, genreLevel, genresOpen, togetherNow } from './genres';
 import { rulesOf } from './rules';
 import { bindingOpen, branchDone, burnNeed, canBurn, editionNeed, keepNeed, ownedIds } from './shelves';
 import { CURSES } from '../content/curses';
@@ -53,6 +55,12 @@ export function goals(s: GameState): Goal[] {
   const pool = openEndings(s);
   const unearned = pool.filter(e => !sh.owned[e.id] && !waiting.includes(e.id) && (s.story.seen[e.id] ?? 0) > 0).sort((a, b) => (s.story.seen[b.id] ?? 0) - (s.story.seen[a.id] ?? 0));
   if (sh.burns > 0 && unearned[0]) { const e = unearned[0]; add('today', `ending-${e.id}`, `Find how “${e.title}” ends`, (s.story.seen[e.id] ?? 0) >= 3 ? e.hint : 'Read it on the page for a clue', endingProgress(s, e.id), 'shelves'); }
+  if (genresOpen(s)) {
+    const id = s.genres.pick, l = genreLevel(s, id), to = STAYS.find(([n]) => n > l), all = TOGETHER[togetherNow(s)];
+    if (!id) { if (s.phase === 'shelving') add('minutes', 'genre', 'Choose what kind of stories to write', 'Each kind has its own rule', 0.99, 'shelves'); }
+    else if (to && GENRE[id] && id !== 'last') add(l < 10 ? 'today' : 'week', `genre-${id}-${to[0]}`, `Bring ${GENRE[id].title.toLowerCase()} to level ${to[0]}`, `Level ${l}. Then ${Math.round(to[1] * 100)}% of the rule works everywhere`, (l - 1 + genreFill(s, id)) / (to[0] - 1), 'shelves');
+    if (all) add(all.level > 10 ? 'long' : 'week', `together-${all.level}`, `Bring all six kinds to level ${all.level}`, all.level < 50 ? all.text : 'Something’s been waiting for this', GENRES.reduce((n, g) => n + Math.min(all.level, genreLevel(s, g.id)), 0) / (6 * all.level) * 0.99, 'shelves');
+  }
   const v = s.readers.visit, words = ownedWords(s), ch = s.charred;
   if (v) add('minutes', `reader-${s.readers.helped}`, 'Somebody’s at the door', isTitle(v.want) ? 'They want a title that isn’t written yet' : 'They want to borrow a story, but can’t name it', canLend(s) || isTitle(v.want) ? 0.97 : 0.4, 'door');
   if (words.length > 1 && !Object.keys(ch.made).length) add('today', 'first-title', 'Make a title from charred words', s.phase === 'shelving' ? 'Any two, in either order' : 'You can change it after the next fire', s.phase === 'shelving' ? 0.95 : 0.6, 'shelves');

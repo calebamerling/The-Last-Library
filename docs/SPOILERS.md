@@ -58,3 +58,6 @@ Ines Vale, the night cleaner, burned the first library. She is on no payroll and
 14. Her note to the library: why she is doing it.
 15. A margin in the player's own copy: thank you for the letters.
 16. What is left inside: one chair, one coat, one person, waiting for a last line.
+
+## The seventh genre
+When all six genres reach level 50, "Library stories" appears: all six other rules at 80%, and everyone faster. Its three tales are about the player and the Helper. `LAST_GENRE` in `src/content/genres.ts`.

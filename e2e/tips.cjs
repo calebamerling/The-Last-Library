@@ -24,7 +24,7 @@ async function run(b, name, options) {
   // the guide shows what's been met and nothing else
   await press('#menu'); await press('[data-act=guide]'); const g = await p.textContent('#dlg'); assert.match(g, /Vocabulary/); assert(!/Whispers|Authority|Ash creatures|Lamplight/.test(g), 'no spoilers'); await press('summary:has-text("Vocabulary")'); await p.waitForSelector('details[open] dl'); await snap('guide'); await p.keyboard.press('Escape');
   // later rooms
-  await get(() => document.querySelector('[data-act="jump:day20"]').click()); await p.waitForTimeout(700); await p.keyboard.press('Escape'); await press('#tabs [data-act="go:shelves"]'); await point('.ed', /up to five/); await point('h3[data-tip=ash]', /Spend it/); await press('#tabs [data-act="go:characters"]'); await point('h3[data-tip=memories]', /You have/);
+  await get(() => document.querySelector('[data-act="jump:day20"]').click()); await p.waitForTimeout(700); await p.keyboard.press('Escape'); await press('#tabs [data-act="go:shelves"]'); await p.waitForTimeout(950); await point('.ed', /up to five/); await point('h3[data-tip=ash]', /Spend it/); await press('#tabs [data-act="go:characters"]'); await p.waitForTimeout(950); await point('h3[data-tip=memories]', /You have/);
   const all = await get(() => [...document.querySelectorAll('[data-tip]')].length); assert(all > 1);
   assert(await get(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); assert.deepEqual(errors, []); console.log('ok', name); await ctx.close();
 }

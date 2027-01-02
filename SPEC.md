@@ -360,3 +360,14 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 - Explanations show live numbers. For the candle that's without → with, and looking never moves it.
 - A lit row keeps its rate or timer and adds the candle's multiplier. With the candle on Pages the timer allows for the book growing as it's written.
 - Code: `ui/tips.ts`. Tests: `tests/tips.test.ts`, `e2e/tips.cjs`.
+
+### Kinds of story (added later)
+- The 30 stories fall into six genres of five, each with two stories from the start: ghost, sea, office, love, mystery, tall. From the second fire you choose one before each library, and every book in it is that kind.
+- Each genre has one rule while it's chosen. None of them ever makes anybody slower.
+- Finished books level their own genre for good; deeper books count for more, and books from libraries nobody watched count for a quarter. At levels 5, 10, 25 and 50, 10%, 20%, 35% and 50% of the rule works in every library.
+- Rewards for the lowest of the six: at 5 everyone is twice as fast, at 10 a library can blend a second genre at 60%, at 25 the genre left alone longest works by itself at 50%, at 50 something is revealed (see SPOILERS.md).
+- Each creature and each building has a favourite genre: the creature makes it level a quarter faster, and the building is in a better mood.
+- Every second book is one of the genre's own short tales once its main stories are familiar, so pages don't repeat.
+- Older saves get credit for the books they remember, up to level 15.
+- Pace for a casual player: all six at 5 by about day 3, at 10 by about day 10, at 25 around day 21 to 30. Late targets were raised so the ending stays at about a month (simulated: days 32, 34 and about 38).
+- Code: `content/genres.ts`, `core/genres.ts`, `ui/genres.ts`, `ui/genreart.ts`. Tests: `tests/genres.test.ts`, `e2e/genres.cjs`.

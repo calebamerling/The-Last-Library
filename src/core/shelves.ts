@@ -1,11 +1,13 @@
 import { ENDING } from '../content/endings';
 import { pairKey } from '../content/pairs';
 import { NODE, TREE, type Branch } from '../content/tree';
+import { GENRE_OF } from '../content/genres';
 import { CLUES } from '../content/clues';
 import { advance, bookFill, cheapest, earn, openEndings, pickStory, thickness, type Emit } from './engine';
 import { drawWords, recordTitle } from './charred';
 import { canHalf, catSettles, duo, fireproofBooks, phoenixBurns, smallBooks } from './powers';
 import { carriedAsh, crabBooks, nourish, petsAtFire, third, type PetFire } from './pets';
+import { writing } from './genres';
 import { titleServed } from './readers';
 import { autoAsh, decreeProblem, judgeDecree } from './resets';
 import { skill, staffed } from './people';
@@ -165,6 +167,7 @@ export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
     const sp = specialOf(x);
     if (sp && !(sp.id in sh.pairs)) { sh.pairs[sp.id] = Object.keys(sh.pairs).length; emit({ type: 'pair', id: sp.id }); }
   }
+  for (const id of writing(s)) s.genres.at[id] = s.shelves.burns;
   recordTitle(s, emit); titleServed(s); catSettles(s);
   if (d.kept && third(s, 'kraken')) d.ash = d.ash.times(1.5).floor();
   const r = rulesOf(s);
@@ -184,6 +187,7 @@ export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
   if (r.noCandle) { d.candle = null; d.wander = null; }
   if ((r.noPress || r.prices > 3) && !HELPER_IDS.some(h => d.helpers[h] * r.who[h] > 0)) d.words = d.words.plus(cheapest(s).times(4)); // the price of a few helpers, or this library could never start
   d.kinds = HELPER_IDS.filter(h => d.helpers[h] > 0).length;
+  const kinds = writing(s); if (kinds.length && !d.book.fires && !kinds.includes(GENRE_OF[d.book.story])) d.book.story = pickStory(s);
   s.story.seen[d.book.story] = (s.story.seen[d.book.story] ?? 0) + 1;
   s.phase = 'writing';
   checkClues(s, emit);
