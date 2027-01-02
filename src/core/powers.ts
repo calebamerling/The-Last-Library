@@ -5,6 +5,7 @@ import { HOUSES } from '../content/town';
 import { roll } from './charred';
 import type { Emit } from './engine';
 import { ZERO, type Num } from './num';
+import { crabBooks } from './pets';
 import { specialOf, touch } from './rules';
 import type { GameState, Piece, ShelfSlot } from './types';
 
@@ -18,7 +19,7 @@ export const deskTwoPace = (s: GameState) => (duo(s, 'busy') ? 1.5 : 1);
 export const HALF_EVERY = 5;
 export const canHalf = (s: GameState) => has(s, 'twin_fire') && s.phase === 'writing' && s.desk.books - Math.max(s.desk.halved, s.desk.kept) >= HALF_EVERY;
 // The Fireproof Shelf
-export const fireproofBooks = (s: GameState) => (has(s, 'fireproof') ? (duo(s, 'asbestos') ? 10 : 6) : 0);
+export const fireproofBooks = (s: GameState) => (has(s, 'fireproof') ? (duo(s, 'asbestos') ? 10 : 6) : 0) + crabBooks(s);
 // The Slow Burn
 export function slowPay(s: GameState, worth: Num) {
   if (!has(s, 'slow_burn')) return;

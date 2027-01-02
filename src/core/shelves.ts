@@ -4,7 +4,8 @@ import { NODE, TREE, type Branch } from '../content/tree';
 import { CLUES } from '../content/clues';
 import { advance, bookFill, cheapest, earn, openEndings, pickStory, thickness, type Emit } from './engine';
 import { drawWords, recordTitle } from './charred';
-import { canHalf, catSettles, duo, fireproofBooks, phoenixBurns, smallBooks } from './powers';
+import { canHalf, catSettles, duo, has, fireproofBooks, phoenixBurns, smallBooks } from './powers';
+import { petsAtFire, type PetFire } from './pets';
 import { titleServed } from './readers';
 import { autoAsh, decreeProblem, judgeDecree } from './resets';
 import { skill, staffed } from './people';
@@ -43,7 +44,7 @@ function burnEndings(s: GameState): string[] {
   if (bookFill(s) >= 0.9 && !rulesOf(s).manual) out.push('unfinished');
   return out;
 }
-export interface BurnResult { ash: Num; kept: string | null; books: number; words: string[] }
+export interface BurnResult { ash: Num; kept: string | null; books: number; words: string[]; pet?: PetFire }
 export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto = false): BurnResult | null {
   if (!canBurn(s)) return null;
   const options = keepable(s);
@@ -68,7 +69,8 @@ export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto
   sh.eraAsh = sh.eraAsh.plus(ash);
   sh.burns++;
   judgeDecree(s, d.books - d.kept, emit);
-  const result = { ash, kept: pick?.id ?? null, books: d.books, words: drawWords(s, d.books - d.kept) };
+  const pet = petsAtFire(s, ash, auto, emit);
+  const result = { pet, ash, kept: pick?.id ?? null, books: d.books, words: drawWords(s, d.books - d.kept) };
   phoenixBurns(s, d.books - d.kept);
   const saved = Math.min(fireproofBooks(s), d.books), two = duo(s, 'carbon') ? d.second : null;
   // What walks out of the fire is decided by the rules you burned with.
@@ -76,7 +78,7 @@ export function burn(s: GameState, keep: string | null, emit: Emit = quiet, auto
   s.stats.reveal.shelves = true;
   s.desk = newDesk(pickStory(s));
   if (book) s.desk.book = book;
-  if (saved) { s.desk.books = s.desk.side = s.desk.kept = saved; s.desk.ash = ash.times(0.25).floor(); }
+  if (saved) { s.desk.books = s.desk.side = s.desk.kept = saved; s.desk.ash = ash.times(has(s, 'fireproof') ? 0.25 : 0.08 * saved).floor(); }
   if (two) { const full = bookNeed(0); s.desk.second = { ...two, index: 0, need: full, done: full.times(Math.min(0.99, two.done.div(two.need).toNumber())) }; }
   s.desk.vocab = vocab;
   for (const h of HELPER_IDS) s.desk.helpers[h] = Math.floor(d.helpers[h] * keptShare + 1e-9);

@@ -33,6 +33,10 @@ import { esc, paint } from './morph';
 import { PageView } from './page';
 import { authorTab, charactersTab, forgetDialog, unwriteDialog, wingTab } from './rooms';
 import { Scene, textures } from './scene';
+import { PET, TIERS } from '../content/pets';
+import { bringOut, feed, leaning } from '../core/pets';
+import { afterFire, petsTab } from './pets';
+import { pet } from './petart';
 import { PLATFORM, townTab } from './town';
 import { KNACK, POST, RUNAWAYS } from '../content/rail';
 import { HOUSES } from '../content/town';
@@ -95,6 +99,9 @@ function onEvent(e: GameEvent) {
   if (e.type === 'runaway') { const line = KNACK[HOUSES[e.id]?.likes ?? 'inn'].rule; news.push(`${RUNAWAYS[e.id]} climbed out of a book and asked for a job.`); if (!away) { toast(RUNAWAYS[e.id], `They’ve climbed out of “${ENDING[e.id]?.title}” and would like a job. ${line}`, 'pair', cover(e.id)); play(creak); } }
   if (e.type === 'nextdoor' && !away) toast('Next door burned', `They’ve sent ${fmt(e.ash)} ash round in a bucket.`, 'tiny'), play(whoosh);
   if (e.type === 'post') { const text = POST[e.place]?.[e.index] ?? ''; news.push(`A letter from ${placeTitle(e.place).replace('The ', 'the ')}: “${text}”`); if (!away) { toast(`A letter from ${placeTitle(e.place).replace('The ', 'the ')}`, `${text} There’s ${fmt(e.light)} lamplight folded inside.`, 'letter'); play(knock); } }
+  if (e.type === 'hatch') { const p = PET[e.id]; news.push(`The egg hatched. It’s a ${p.title.toLowerCase()}.`); if (!away) { toast(`It’s a ${p.title.toLowerCase()}`, `${p.say} ${p.rule(0.5)}`, 'petnews', pet(e.id, 1)); play(chime); } }
+  if (e.type === 'grown') { const p = PET[e.id]; news.push(`The ${p.title.toLowerCase()} ${e.stage > 2 ? 'is fully grown' : 'has grown'}.`); if (!away) { toast(`The ${p.title.toLowerCase()} has grown`, e.stage > 2 ? 'Fully grown, and strong. Between libraries, it could eat a story and learn from it.' : 'It’s bigger and better at everything.', 'petnews', pet(e.id, e.stage)); play(chime); } }
+  if (e.type === 'petclimb') { const p = PET[e.id]; toast(`The ${p.title.toLowerCase()} is ${TIERS[e.tier]} now`, e.tier === 2 ? p.twist.text : 'It’s stronger, and knows it.', 'petnews', pet(e.id)); play(bell); }
   if (e.type === 'book') landed++;
 }
 let away = false;
@@ -143,6 +150,7 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   else if (act === 'build' || act === 'raise') { play(act === 'build' ? thump : chime); const t = document.querySelector('.plot.sel')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, t.top + t.height * 0.5, 30, '#ffd070', 1.3); fx.dust(mid(t).x, t.bottom, t.width / 2); fx.ring(mid(t).x, mid(t).y, '#ffd98a', t.width * 0.7); } }
   else if (act === 'plot' || act === 'platform' || act === 'ticket' || act === 'chair') play(clink);
   else if (act === 'sit') play(thump);
+  else if (act === 'bring' || act === 'feed') { play(act === 'feed' ? flip : chime); const t = document.querySelector('.petcard.here .pen')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, mid(t).y, 22, '#ffb54d', 1.1); fx.dust(mid(t).x, t.bottom, t.width / 3); } }
   else if (act === 'tempt') { play(flip); fx.dust(p.x, at.bottom, 30); }
   else if (act === 'door') play(creak);
   else if (act === 'seat' || act === 'clause' || act === 'keep') play(clink);
@@ -167,7 +175,7 @@ function walkOut() {
 }
 function draw() {
   const R = s.stats.reveal;
-  const tabs = [...(R.town ? [['town', 'Town']] : []), ['desk', 'Desk'], ...(R.shelves ? [['shelves', 'Shelves']] : []), ...(R.characters ? [['characters', 'Characters']] : []), ...(R.wing ? [['wing', 'Forbidden Wing']] : []), ...(R.author ? [['author', 'The Author']] : [])];
+  const tabs = [...(R.town ? [['town', 'Town']] : []), ['desk', 'Desk'], ...(R.shelves ? [['shelves', 'Shelves']] : []), ...(R.pets ? [['pets', 'Pets']] : []), ...(R.characters ? [['characters', 'Characters']] : []), ...(R.wing ? [['wing', 'Forbidden Wing']] : []), ...(R.author ? [['author', 'The Author']] : [])];
   paint($('tabs'), tabs.length > 1 ? tabs.map(([id, n]) => `<button data-k="${id}" data-act="go:${id}" ${view.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('') : '');
   const blind = s.phase === 'writing' && rulesOf(s).blind;
   hideNumbers(blind); document.body.classList.toggle('blind', blind);
@@ -180,7 +188,7 @@ function draw() {
     paint($('door'), doorStrip(s)); paint($('rows'), rows(s, view)); paint($('chips'), extras(s)); paint($('bulk'), bulkBar(s, view)); paint($('burnbar'), burnBar(s)); paint($('spines'), spines(s));
     if (landed && s.desk.books) flyBook(lastStory || s.desk.book.story); landed = 0; lastStory = s.desk.book.story;
     $('write').textContent = R.words ? 'Write' : 'Write a letter';
-  } else landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
+  } else landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
   if (view.tab === 'town') walkOut();
   paint($('next'), nextPanel(s, view));
   hideNumbers(false); lightRoom();
@@ -205,6 +213,7 @@ const acts: Record<string, (a: string, b: string) => void> = {
   chair: seat => { view.seating = view.seating === seat ? null : seat; },
   sit: (seat, id) => { if (sit(s, seat as Seat, id)) { view.seating = null; save(); } },
   dismiss: id => { if (dismiss(s, id)) save(); }, tempt: () => { tempt(s); },
+  bring: id => { if (bringOut(s, id)) { save(); window.scrollTo({ top: 0, behavior: calmNow() ? 'auto' : 'smooth' }); } }, feed: (id, story) => { if (feed(s, id, story)) { view.seating = null; save(); } },
   half: () => { if (!canHalf(s)) return; const o = keepable(s).filter(x => x.ok); choice = o.length === 1 ? o[0].id : null; halving = true; show(burnDialog(s, choice, true), 'burning-q'); },
   halfgo: () => halfFire(),
   pin: (size, id) => { if (s.goals.pins[size] === id) delete s.goals.pins[size]; else s.goals.pins[size] = id; },
@@ -270,13 +279,15 @@ async function ignite() {
   closeDlg(); busy = true; view.tab = 'desk'; letGo(); draw();
   const first = s.shelves.burns === 0, calm = s.settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('page').scrollIntoView({ block: 'center' });
+  const odd = leaning(s); document.body.style.setProperty('--firehue', `${odd?.ready ? PET[odd.id].turn : 0}deg`); document.body.classList.toggle('oddfire', !!odd?.ready);
   await burnPage(page, { seconds: calm ? 1.6 : first ? 6.5 : s.shelves.burns < 6 ? 5 : 4, calm, sound: s.settings.sound, spines: shelfRect() });
+  document.body.classList.remove('oddfire');
   const r = burn(s, choice, onEvent);
   busy = false; choice = null; view.picked = null;
   if (!r) return;
   view.tab = 'shelves'; save(); draw();
   const k = r.kept;
-  show(`<h2>${k ? 'One story stayed whole' : 'Everything went'}</h2>${k ? `${cover(k, s.shelves.owned[k].edition, 'hero')}<blockquote class="saved"><b>${esc(ENDING[k].title)}</b>${esc(STORIES[k].end)}</blockquote><p>${esc(ENDING[k].rule(storyStrength(s, k)))}</p>` : ''}<p class="sub haul"><strong id="haul">${fmt(r.ash)}</strong> ash from ${r.books} ${r.books === 1 ? 'book' : 'books'}.</p>${foundWords(s, r.words)}<div class="acts"><button class="big" data-act="cancel">Go to the shelves</button></div>`, 'note after');
+  show(`<h2>${k ? 'One story stayed whole' : 'Everything went'}</h2>${k ? `${cover(k, s.shelves.owned[k].edition, 'hero')}<blockquote class="saved"><b>${esc(ENDING[k].title)}</b>${esc(STORIES[k].end)}</blockquote><p>${esc(ENDING[k].rule(storyStrength(s, k)))}</p>` : ''}<p class="sub haul"><strong id="haul">${fmt(r.ash)}</strong> ash from ${r.books} ${r.books === 1 ? 'book' : 'books'}.</p>${afterFire(s, r.pet)}${foundWords(s, r.words)}<div class="acts"><button class="big" data-act="cancel">Go to the shelves</button></div>`, 'note after');
   const h = document.getElementById('haul'); if (!h || calm) return;
   const t0 = performance.now(), up = (t: number) => { const q = Math.min(1, (t - t0) / 1000); h.textContent = fmt(r.ash.times(1 - (1 - q) ** 3).floor()); if (q < 1 && h.isConnected) requestAnimationFrame(up); else if (h.isConnected) { const c = mid(h.getBoundingClientRect()); fx.sparks(c.x, c.y, 24); play(clink); } }; requestAnimationFrame(up);
 }

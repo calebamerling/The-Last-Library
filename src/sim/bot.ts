@@ -16,6 +16,7 @@ import { canLend, isTitle, lend } from '../core/readers';
 import { build, buildCost, canRaise, levelOf, moveBuilding, raise, spirits, townOpen, unbuilt, upCost } from '../core/town';
 import { BUILDINGS } from '../content/town';
 import { depart, departReady, offer } from '../core/rail';
+import { bringOut, canFeed, feed, menuFor, petMet, petsMet, stageOf } from '../core/pets';
 import { canHalf, canTempt, seatChoices, sit, tempt } from '../core/powers';
 import { BALANCE, HELPERS } from '../core/state';
 import { HELPER_IDS, type GameEvent, type GameState, type ShelfSlot, type Stage } from '../core/types';
@@ -34,7 +35,7 @@ export class Bot {
     if (e.type === 'book') this.log('book');
     else if (e.type === 'autoburn') this.log('autoburn');
     else if (e.type === 'decree') this.log(`decree ${e.library} +${e.authority}`, true);
-    else if (e.type === 'nextdoor' || e.type === 'post') return;
+    else if (e.type === 'nextdoor' || e.type === 'post' || e.type === 'blaze') return;
     else if (e.type === 'knock' || e.type === 'returned') this.log(`${e.type} ${e.want}`, true);
     else this.log(`${e.type} ${e.id}${e.type === 'scene' ? ` ${e.scene}` : ''}`, e.type !== 'reveal');
   };
@@ -251,7 +252,7 @@ export class Bot {
     if (!this.evaluating) this.chooseTarget();
     const shelf = this.chooseShelf();
     applyShelf(s, shelf);
-    if (!this.evaluating) { this.title(); this.town(); this.powers(); this.people(); this.curses(); this.decree(); }
+    if (!this.evaluating) { this.title(); this.town(); this.powers(); this.pets(); this.people(); this.curses(); this.decree(); }
     beginLibrary(s, this.emit);
   }
   /** Two charred words: a reader's request first, then whatever earns best of a few tries. */
@@ -266,6 +267,13 @@ export class Bot {
       const v = evaluate(c, s.shelves.slots, 240, 3600); if (v > top) { top = v; best = t; }
     }
     s.charred.title = best; touch(s);
+  }
+  /** Raise whoever isn't grown; after that, take whoever it feels like. */
+  pets() {
+    const s = this.s, met = petsMet(s); if (!met.length || globalThis.process?.env.NOPETS) return;
+    const young = met.filter(p => stageOf(s, p.id) < 3), pool = young.length ? young : met;
+    if (!petMet(s, s.pets.out) || (stageOf(s, s.pets.out) >= 3 && this.rand() < 0.5)) bringOut(s, pool[Math.floor(this.rand() * pool.length)].id);
+    const id = s.pets.out; if (canFeed(s, id) && !s.pets.met[id].taste) feed(s, id, menuFor(s, id)[0] ?? '');
   }
   powers() {
     const s = this.s, ed = (id: string) => s.shelves.owned[id]?.edition ?? 0, top = (l: string[]) => [...l].sort((a, b) => ed(b) - ed(a))[0] ?? '';

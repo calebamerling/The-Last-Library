@@ -50,6 +50,7 @@ function clearShelves(s: GameState, keep: string[]) {
   const sh = s.shelves;
   sh.ash = N(0); sh.eraAsh = N(0); sh.eraLongest = 0; sh.eraBooks = 0; sh.deep = 0; sh.oil = 0; sh.bestBurn = N(0); sh.streak = 0; sh.lastBurn = N(0);
   for (const id of s.desk.found) if (!sh.owned[id] && !sh.pile.includes(id)) sh.pile.push(id);
+  s.pets.hoard = N(0); // ash from before would be worth far too much after
   for (const n of TREE) delete sh.tree[n.id];
   for (const id of keep) sh.tree[id] = true;
   s.desk = newDesk(pickStory(s));

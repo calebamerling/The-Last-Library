@@ -5,6 +5,7 @@ import { CLAUSE, AUTHOR_TREE } from '../content/author';
 import { PAIR_BY_KEY, pairKey, type SpecialPair } from '../content/pairs';
 import { titleVoices } from '../content/words';
 import { CAT_WARMTH, blankCopy, catOn, duo, phoenixStrength, powerPieces } from './powers';
+import { petPieces, petTaste } from './pets';
 import { townPieces } from './town';
 import type { GameState, HelperId, Piece, ShelfSlot } from './types';
 
@@ -115,7 +116,7 @@ function* otherPieces(s: GameState): Generator<Piece> {
   if (s.characters.forgets) for (const st of SETS) if (setDone(s, st.of)) yield* st.prize;
   const [a, b] = s.charred.title;
   if (a && b) for (const v of titleVoices(a, b, s.charred.words)) yield* v.pieces;
-  yield* townPieces(s); yield* powerPieces(s);
+  yield* townPieces(s); yield* powerPieces(s); yield* petPieces(s);
   if (s.author.ended) {
     for (const id of s.author.decree) yield* CLAUSE[id]?.pieces ?? [];
     for (const n of AUTHOR_TREE) { const lv = s.author.tree[n.id] ?? 0; if (lv) yield* n.pieces(lv); }
@@ -146,6 +147,7 @@ export function rulesOf(s: GameState): Rules {
   }
   const copy = blankCopy(s), from = copy && slots.find(x => x && (x.a === copy || x.b === copy)); // the copy is as strong as the story is where it stands
   if (copy && from) for (const p of ENDING[copy]?.pieces ?? []) if (p.kind !== 'amplify') add(r, p, strengthIn(s, from, copy) * (1 + r.amplify) * (duo(s, 'loaf') && !catOn(s, from) ? CAT_WARMTH : 1));
+  const ate = petTaste(s); if (ate) for (const p of ENDING[ate.story]?.pieces ?? []) if (p.kind !== 'amplify') add(r, p, ate.strength);
   if (s.wing.open.length && s.wing.tree.b3) r.all *= 1.5 ** s.wing.open.length;
   cache.set(s, r);
   return r;

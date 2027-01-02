@@ -13,6 +13,7 @@ import { titleSection } from './door';
 import { place } from '../core/rail';
 import { skyline } from './railart';
 import { townNews } from './town';
+import { flameLine, perch } from './pets';
 import { carried, catNap, deskNews } from './train';
 import { READERS } from '../content/readers';
 import { forgetOmen, shelvesLater } from './rooms';
@@ -71,16 +72,16 @@ export function burnBar(s: GameState): string {
   if (!s.stats.reveal.burn) return '';
   const need = burnNeed(s), ok = canBurn(s), ash = s.desk.ash.floor();
   const keep = s.shelves.burns ? keepNeed(s) : need, fresh = keepable(s).some(k => k.fresh);
-  const note = !ok && s.desk.books < need ? `${s.desk.books} of ${need} ${need === 1 ? 'book' : 'books'}` : `${fmt(ash)} ash${fresh && s.desk.books < keep ? `. ${keep} books would save a story` : ''}`;
-  return `<button class="burn" data-act="burn" ${ok ? '' : 'aria-disabled="true"'}>${ICON.flame}<span><b>Burn the library</b><small>${note}</small></span></button>`;
+  const fl = flameLine(s), note = ok && fl ? fl.short : !ok && s.desk.books < need ? `${s.desk.books} of ${need} ${need === 1 ? 'book' : 'books'}` : `${fmt(ash)} ash${fresh && s.desk.books < keep ? `. ${keep} books would save a story` : ''}`;
+  return `<button class="burn ${fl ? 'odd' : ''}" ${fl ? `style="--turn:${fl.turn}deg"` : ''} data-act="burn" ${ok ? '' : 'aria-disabled="true"'}>${ICON.flame}<span><b>Burn the library</b><small>${note}</small></span></button>`;
 }
 /** What you can see out of the window, over the top of the shelf. */
 const outlook = (s: GameState) => { const p = place(s).id; return p === 'street' ? '' : `<div class="outlook" data-k="${p}" aria-hidden="true">${skyline(p, false)}${skyline(p, true)}</div>`; };
 export function spines(s: GameState): string {
   const n = s.desk.books, show = Math.min(n, 26);
-  if (!n) return outlook(s);
+  if (!n) return outlook(s) + perch(s);
   const hue = ['#8a2f20', '#a26a25', '#2f5f4e', '#6b3a60', '#33598a', '#70682c', '#a84e2e', '#454a78'];
-  return `${outlook(s)}<div class="spines" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${hue[(i * 5) % 8]}"></i>`; }).join('')}</div>`;
+  return `${outlook(s)}<div class="spines" aria-label="${n} books in this library">${Array.from({ length: show }, (_, k) => { const i = n - show + k; return `<i data-k="${i}" class="v${(i * 7) % 4}" style="--n:${k};height:${62 + ((i * 37) % 34)}%;width:${11 + Math.min(16, i)}px;background:${hue[(i * 5) % 8]}"></i>`; }).join('')}</div>${perch(s)}`;
 }
 export function nextPanel(s: GameState, v: View): string {
   if (!s.stats.reveal.next) return '';
@@ -140,6 +141,7 @@ export function burnDialog(s: GameState, choice: string | null, half = false): s
   const opts = keepable(s), any = opts.some(o => o.ok), fresh = opts.some(o => o.fresh);
   return `<h2>${half ? 'Burn half of it?' : any ? 'You can carry one story out' : 'Let it burn?'}</h2>
   <p class="sub">${any ? (fresh ? 'Its ending becomes a rule in every library you put it in. The others will wait in the Scorched Pile.' : 'Nothing new this time, so one you own can gain an edition and grow stronger.') : fresh ? `This library is too small to save a story whole (${keepNeed(s)} books needed). New endings will wait in the Scorched Pile.` : 'Nothing to carry out this time. You will still have the ash.'}</p>
+  ${!half && flameLine(s) ? `<p class="flameline" style="--turn:${flameLine(s)!.turn}deg"><i></i>${esc(flameLine(s)!.text)}</p>` : ''}
   <div class="cards">${opts.filter(o => o.ok || (o.fresh && !any)).map(o => { const e = ENDING[o.id], st = STORIES[o.id]; return `<button class="card keep" data-k="${o.id}" data-act="keep:${o.id}" ${o.ok ? '' : 'aria-disabled="true"'} aria-pressed="${choice === o.id}">${cover(o.id, o.edition)}<h4>${esc(e.title)}</h4>${o.fresh ? `<blockquote>. . . ${esc(st.end)}</blockquote>` : stars(o.edition)}<p>${esc(e.rule(storyStrength(s, o.id, o.edition)))}</p></button>`; }).join('')}</div>
   <div class="acts"><button class="link" data-act="cancel">Not yet</button><button class="big fire-go" data-act="${half ? 'halfgo' : 'ignite'}" ${any && !choice ? 'aria-disabled="true"' : ''}>${half ? 'Burn half, for' : 'Burn it all, for'} ${fmt(fireAsh(s).floor())} ash</button></div>`;
 }

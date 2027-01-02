@@ -1,6 +1,7 @@
 // People at work: how good each is, and what they do on their own.
 import { FEELINGS, JOBS, PEOPLE, PERSON, type Job } from '../content/people';
 import { affordable, bookFill, canHire, hire, moveCandle, nextMilestone, price, rates, type Emit } from './engine';
+import { mouseSkill } from './pets';
 import { rulesOf } from './rules';
 import { burn, beginLibrary, canBurn } from './shelves';
 import { HELPERS } from './state';
@@ -99,8 +100,9 @@ export function bestHire(s: GameState): HelperId | null {
 }
 export function clerkHires(s: GameState, emit: Emit) {
   const c = s.characters, d = s.desk;
-  if (!staffed(s, 'hiring') || d.clock < c.nextHire) return;
-  c.nextHire = d.clock + Math.max(8 / skill(s, 'hiring'), d.clock * 0.01);
+  const able = staffed(s, 'hiring') ? skill(s, 'hiring') : mouseSkill(s);
+  if (!able || d.clock < c.nextHire) return;
+  c.nextHire = d.clock + Math.max(8 / able, d.clock * 0.01);
   for (let i = 0; i < 12; i++) { const id = bestHire(s); if (!id) return; const n = affordable(s, id); hire(s, id, n >= 20 ? Math.floor(n / 2) : 1, emit); }
 }
 /** They won't burn a library younger than this: everyone needs time to find their hat. */

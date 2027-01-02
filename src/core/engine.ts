@@ -3,6 +3,7 @@ import { autoBurn, clerkHires, skill, staffed, work as peopleWork } from './peop
 import { readersTick } from './readers';
 import { deliver, townTick } from './town';
 import { bookLetsOut, deskTwoPace, has, helpfulBooks, powersTick, slowPay } from './powers';
+import { inkHands, mothLight, mouseSkill, petTime, wormShare } from './pets';
 import { place, postTick } from './rail';
 import { N, ZERO, type Num } from './num';
 import { rulesOf, specialOf, touch, type Rules } from './rules';
@@ -88,6 +89,7 @@ export function rates(s: GameState): Rates {
   const bright = Math.max(1, 1 + lamp * r.dim * r.darkLit) * (1 + r.grow * minutes(d.litClock));
   if (d.candle) light[d.candle] *= bright;
   if (d.wander) light[d.wander] *= Math.max(1, 1 + lamp * r.dim * r.darkLit);
+  const moth = mothLight(s); if (moth) light[d.candle === 'books' || d.wander === 'books' ? 'pages' : 'books'] *= 1 + moth;
   const allDark = !d.candle && !d.wander;
   const made = {} as Record<Stage, Num>;
   const high = r.tide ? STAGES[Math.floor(d.clock / 60) % 4] : null;
@@ -181,7 +183,8 @@ function milestones(s: GameState, emit: Emit) {
   for (const c of s.wing.open) if (!s.wing.beaten[c] && CURSE[c] && n >= CURSE[c].goal) { s.wing.beaten[c] = true; touch(s); emit({ type: 'curse', id: c }); }
 }
 function finishBook(s: GameState, emit: Emit) {
-  const d = s.desk, b = d.book, r = rulesOf(s), w = worth(s), k = thickness(s);
+  const d = s.desk, b = d.book, r = rulesOf(s), k = thickness(s), w = worth(s).times(wormShare(s));
+  d.thickest = Math.max(d.thickest, k);
   const spill = r.manual ? ZERO : b.done.minus(bookTarget(s)).max(0);
   d.ash = d.ash.plus(w);
   d.books++; s.stats.booksEver++;
@@ -274,10 +277,10 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopA
     if (d.lampOn) until(s.shelves.oil);
     if (r.tide) until(60 - (d.clock % 60));
     if (harbour) until(highTide(d.clock) ? 360 - (d.clock % 360) : 240 - (d.clock % 360));
-    if (staffed(s, 'hiring')) until(s.characters.nextHire - d.clock);
+    if (staffed(s, 'hiring') || mouseSkill(s)) until(s.characters.nextHire - d.clock);
     if (staffed(s, 'lights')) until(s.characters.nextLight - d.clock);
     const litPages = d.candle === 'pages' || d.wander === 'pages';
-    const ghost = r.noPress ? 0 : (r.ghost && isStill(s, r) ? r.ghost : 0) + (staffed(s, 'writing') ? 2 * skill(s, 'writing') : 0);
+    const ghost = r.noPress ? 0 : (r.ghost && isStill(s, r) ? r.ghost : 0) + (staffed(s, 'writing') ? 2 * skill(s, 'writing') : 0) + inkHands(s);
     const pushStage = ghost && r.pressPush ? d.candle ?? d.wander : null;
     const ghostWork = pushStage ? ghost * r.pressPush : 0; // extra seconds of lit-stage work per second
     let bookRate = q.books;
@@ -307,7 +310,7 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopA
     if (d.lampOn) { s.shelves.oil = Math.max(0, s.shelves.oil - dt); if (!s.shelves.oil) d.lampOn = false; }
     else if (r.lampStill && d.still >= 20) s.shelves.oil = Math.min(OIL_MAX, s.shelves.oil + r.lampStill * dt);
     left -= dt;
-    peopleWork(s, dt, emit);
+    peopleWork(s, dt, emit); petTime(s, dt, emit);
     settle(s, emit);
     if (guard % 20 === 0) { checkLive(s, emit); reveal(s, emit); }
   }
@@ -336,9 +339,9 @@ export function awayWork(s: GameState, seconds: number, emit: Emit = quiet) {
     const more = ash.times(times), sh = s.shelves;
     if (has(s, 'phoenix') && s.rail.phoenix) { s.rail.rises[s.rail.phoenix] = (s.rail.rises[s.rail.phoenix] ?? 0) + times * ((s.rail.rises[s.rail.phoenix] ?? 0) - rose); touch(s); }
     sh.ash = sh.ash.plus(more); sh.eraAsh = sh.eraAsh.plus(more); sh.totalAsh = sh.totalAsh.plus(more); sh.burns += times;
-    deliver(s, (s.town.total - paid) * times);
+    deliver(s, (s.town.total - paid) * times, true);
     s.stats.totalTime += times * length; left -= times * length;
-    peopleWork(s, times * length, emit);
+    peopleWork(s, times * length, emit); petTime(s, times * length, emit);
     emit({ type: 'autoburn', ash: more, times });
   }
   if (left > 0) advance(s, left, emit);
@@ -454,7 +457,7 @@ export function goAway(s: GameState, real: number, emit: Emit = quiet): AwayRepo
   if (s.shelves.burns === 0) secs = Math.min(secs, FIRST_LIBRARY_AWAY); // the opening is meant to be played
   d.lampOn = false;
   if (s.phase === 'shelving') s.stats.bankedAway += secs;
-  else { s.stats.away = true; try { awayWork(s, secs, tell); } finally { s.stats.away = false; } }
+  else { s.stats.away = true; try { awayWork(s, secs, tell); } finally { s.stats.away = false; } if (real >= 21600) s.desk.slept = true; }
   if (count >= 10) earn(s, 'night_shift', tell);
   return { real, books: count, words: s.desk === d ? d.totalWords.minus(before.words) : s.desk.totalWords, ash: burnt.gt(0) ? burnt : d.ash.minus(before.ash), burnt: burnt.gt(0), oil: s.shelves.oil - before.oil, endings, banked: s.phase === 'shelving' };
 }
