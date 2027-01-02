@@ -6,6 +6,8 @@ import { bookLetsOut, deskTwoPace, has, helpfulBooks, powersTick, slowPay } from
 import { freshRush, inkHands, mothLight, mouseSkill, nightPost, nourish, petTime, sunlit, third, wormShare } from './pets';
 import { place, postTick } from './rail';
 import { GENRE_OF, HAUNT, SPELL, TWIST, WAVE } from '../content/genres';
+import { gardenTick, inkSpeed } from './garden';
+import { managerPrice, practise } from './managers';
 import { genreBook, learn, writing } from './genres';
 import { N, ZERO, type Num } from './num';
 import { rulesOf, specialOf, touch, type Rules } from './rules';
@@ -24,7 +26,7 @@ export function price(s: GameState, id: HelperId, count = 1): Num {
   const h = HELPERS[id];
   const r = rulesOf(s);
   const k = s.desk.candle === null && s.desk.wander === null ? r.darkPrice : 1;
-  return N(h.growth).pow(s.desk.helpers[id]).times(h.cost * k * r.prices).times((h.growth ** count - 1) / (h.growth - 1)).ceil();
+  return N(h.growth).pow(s.desk.helpers[id]).times(h.cost * k * r.prices * managerPrice(s, id)).times((h.growth ** count - 1) / (h.growth - 1)).ceil();
 }
 /** With the One Kind rule, hiring is limited to the kind already at work. */
 export function canHireKind(s: GameState, id: HelperId): boolean {
@@ -68,6 +70,7 @@ export function generalBonus(s: GameState, r: Rules): number {
   if (s.author.ended) g /= AUTHOR_DRAG ** (s.author.library - 1);
   if (r.still && isStill(s, r)) g *= 1 + r.still;
   if (r.sprintFor) g *= d.clock < r.sprintFor + d.sprintExtra ? 1 + r.sprint : r.sprintAfter;
+  g *= inkSpeed(s);
   if (r.haunt) g *= 1 + r.haunt * haunted(d.still);
   if (r.waves && inWave(d.clock)) g *= 1 + r.waves;
   if (r.forms) g *= 1 + r.forms * Math.log2(1 + formsIn(s) / 20);
@@ -302,6 +305,7 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopA
     if (r.haunt && d.still < HAUNT.step * HAUNT.steps) until(HAUNT.step - (d.still % HAUNT.step));
     if (r.waves) until(inWave(d.clock) ? WAVE.every - (d.clock % WAVE.every) : WAVE.from - (d.clock % WAVE.every));
     if (d.spell) until(d.spell);
+    if (s.garden.left) until(s.garden.left);
     if (harbour) until(highTide(d.clock) ? 360 - (d.clock % 360) : 240 - (d.clock % 360));
     if (staffed(s, 'hiring') || mouseSkill(s)) until(s.characters.nextHire - d.clock);
     if (staffed(s, 'lights')) until(s.characters.nextLight - d.clock);
@@ -329,7 +333,7 @@ export function advance(s: GameState, seconds: number, emit: Emit = quiet, stopA
       pour(s, 'letters', q.press.times(ghost * dt), q.light);
       if (pushStage) pour(s, pushStage, rateOf(q, pushStage).times(ghostWork * dt), q.light);
     }
-    d.clock += dt; d.still += dt; d.spell = d.spell - dt > 1e-9 ? d.spell - dt : 0; d.sinceBurst += dt; s.stats.totalTime += dt;
+    d.clock += dt; d.still += dt; d.spell = d.spell - dt > 1e-9 ? d.spell - dt : 0; s.garden.left = s.garden.left - dt > 1e-9 ? s.garden.left - dt : 0; d.sinceBurst += dt; s.stats.totalTime += dt;
     if (d.candle || d.wander) { d.book.litFor += dt; d.litClock += dt; }
     if (d.candle === 'words' || d.wander === 'words') d.vocab += dt / 60;
     for (const st of STAGES) if (d.glow[st]) d.glow[st] = Math.max(0, d.glow[st]! - dt);
@@ -360,7 +364,7 @@ export function awayWork(s: GameState, seconds: number, emit: Emit = quiet) {
     left = advance(s, left, e => { if (e.type === 'autoburn') ash = e.ash; if (e.type === 'nextdoor') next = next.plus(e.ash); emit(e); }, true);
     if (left <= 0) return;
     const length = from - left, times = Math.floor(Math.min(left, batch - length) / length);
-    if (times < 1) continue;
+    if (times < 1 || s.garden.left > 0) continue; // a library written in ink isn't like the ones after it
     if (ash.gt(0)) ash = s.shelves.totalAsh.minus(had).minus(next).max(ash); // with the Slow Burn, books pay as they go as well
     const more = ash.times(times), sh = s.shelves;
     if (has(s, 'phoenix') && s.rail.phoenix) { s.rail.rises[s.rail.phoenix] = (s.rail.rises[s.rail.phoenix] ?? 0) + times * ((s.rail.rises[s.rail.phoenix] ?? 0) - rose); touch(s); }
@@ -409,7 +413,7 @@ export function hire(s: GameState, id: HelperId, count = 1, emit: Emit = quiet):
   if (!canHire(s, id, count)) return false;
   const d = s.desk;
   d.words = d.words.minus(price(s, id, count)).max(0);
-  d.helpers[id] += count * (third(s, 'wildfire') && inRush(s) ? 2 : 1); d.hired[id] += count; nourish(s, 'mouse', count, emit);
+  d.helpers[id] += count * (third(s, 'wildfire') && inRush(s) ? 2 : 1); d.hired[id] += count; nourish(s, 'mouse', count, emit); practise(s, id, count, emit);
   d.kinds = HELPER_IDS.filter(h => d.helpers[h] > 0).length;
   reveal(s, emit);
   return true;
@@ -481,6 +485,7 @@ export function goAway(s: GameState, real: number, emit: Emit = quiet): AwayRepo
   if (real >= 3600) earn(s, 'locked_door', tell);
   if (r.lampPerHour) s.shelves.oil = Math.min(OIL_MAX, s.shelves.oil + (real / 3600) * r.lampPerHour);
   nourish(s, 'owl', real / 3600, tell);
+  gardenTick(s, real, tell);
   let secs = awaySeconds(real, r.awayFull);
   if (s.shelves.burns === 0) secs = Math.min(secs, FIRST_LIBRARY_AWAY); // the opening is meant to be played
   d.lampOn = false;

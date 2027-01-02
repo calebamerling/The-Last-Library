@@ -9,6 +9,10 @@ import { rulesOf } from '../core/rules';
 import { burnNeed, fireAsh, keepNeed } from '../core/shelves';
 import { BALANCE as B, HELPERS } from '../core/state';
 import { HELPER_IDS, type GameState, type HelperId, type Stage } from '../core/types';
+import { MANAGER } from '../content/managers';
+import { PLANTS } from '../content/garden';
+import { crossed, gardenOpen, raisedNow } from '../core/garden';
+import { managerFill, managerGain, managerLevel, managersOpen } from '../core/managers';
 import { genreTip } from './genres';
 import { GENRE } from '../content/genres';
 import { esc } from './morph';
@@ -94,6 +98,11 @@ export const TERMS: Term[] = [
   { id: 'shelf', group: 'The fire', title: 'The shelf', open: R('shelves'), text: ['A story on the shelf changes the rules of the library you’re in. You can only rearrange it between a fire and the next library.'] },
   { id: 'genres', group: 'The fire', title: 'Kinds of story', open: genresOpen, text: ['Before each library you choose what kind of stories it writes, and every book in it will be that kind. Each kind has its own rule while it’s chosen.', 'Books level up their kind for good, and ones from deeper in a library count for more. At levels 5, 10, 25 and 50, a bigger part of its rule starts working in every library, whatever you’re writing.'] },
   { id: 'together', group: 'The fire', title: 'All six together', open: genresOpen, text: ['These depend on your lowest kind, so it’s worth visiting each of them. What you unlock is yours for good.'], now: s => [['The lowest is at level', `${slowest(s)}`], ['Unlocked', `${togetherNow(s)} of 4`]] },
+  { id: 'managers', group: 'The desk', title: 'Managers', open: managersOpen, text: ['Once you’ve hired enough of one kind of helper, somebody comes to run them. They hire for you while you’re here, and make their row faster. You can tell any of them to stop.', 'Everybody hired is practice for their manager. At levels 5, 10, 20 and 40 they get better at the job, and tell you more about themselves.'] },
+  { id: 'garden', group: 'Further on', title: 'The ink garden', open: gardenOpen, text: ['Any word you’ve saved from a fire will grow, and you keep the word. Plants grow while you’re away, and never die.', 'A grown plant does something small for as long as it stands. Picked, it gives ink, and grows back.'] },
+  { id: 'plantbook', group: 'Further on', title: 'Growing something new', open: gardenOpen, text: ['Two grown plants in beds that touch, across or down, start to take an interest in each other. If they make something, they always will. If they don’t, you’ll know in three minutes.'], now: s => [['Found', `${crossed(s)} of ${PLANTS.filter(p => p.of).length}`]] },
+  { id: 'ink', group: 'Further on', title: 'Ink', open: gardenOpen, text: ['Poured ink makes everyone twice as fast, or three times if its colour matches the kind of story you’re writing. Matching ink also teaches that kind twice as quickly.', 'You can pour up to an hour’s worth of one colour. What’s left waits through a fire.'] },
+  { id: 'pressing', group: 'Further on', title: 'Pressing the garden', open: gardenOpen, text: ['There’s no hurry, and you never have to. Each pressing makes plants a fifth stronger and a little quicker, and then every plant has to be grown once more before the next.'], now: s => [['Grown', `${raisedNow(s)} of ${PLANTS.length}`]] },
   { id: 'edition', group: 'The fire', title: 'Editions', open: R('shelves'), text: ['The dots show how many times you’ve saved a story, up to five. Each edition after the first makes its rule stronger.'] },
   { id: 'pile', group: 'The fire', title: 'The Scorched Pile', open: R('shelves'), text: ['Endings you’ve found but haven’t carried out yet. They wait here as long as it takes: burn a big enough library and choose one.'], now: s => [['Books needed', `${keepNeed(s)}`]] },
   { id: 'binding', group: 'The fire', title: 'Binding two stories', open: R('binding'), text: ['Two stories can share one place on the shelf. Most pairs are each a little weaker for it. Some belong together and do something new.'] },
@@ -112,7 +121,7 @@ export const TERMS: Term[] = [
   { id: 'authority', group: 'Further on', title: 'Authority', open: R('author'), text: ['What a finished decree pays. Harsher decrees pay more.'] },
 ];
 const TERM = Object.fromEntries(TERMS.map(t => [t.id, t]));
-const ROOM: Record<string, string> = { town: 'The street outside. Spend lamplight on buildings that make the library stronger.', desk: 'Where the library is written: hire, move the candle, and burn.', shelves: 'Your saved stories and their rules, and what ash can buy.', pets: 'The creatures you’ve found in the ashes, and hints about the ones you haven’t.', characters: 'People who do jobs for you, and what memories can buy.', wing: 'Cursed books, and what whispers can buy.', author: 'Write the rules of the next library yourself.' };
+const ROOM: Record<string, string> = { town: 'The street outside. Spend lamplight on buildings that make the library stronger.', garden: 'Behind the library. Grow burnt words, and make ink.', desk: 'Where the library is written: hire, move the candle, and burn.', shelves: 'Your saved stories and their rules, and what ash can buy.', pets: 'The creatures you’ve found in the ashes, and hints about the ones you haven’t.', characters: 'People who do jobs for you, and what memories can buy.', wing: 'Cursed books, and what whispers can buy.', author: 'Write the rules of the next library yourself.' };
 
 /** Which part of the screen is explained by what. The first match, from the inside out, wins. */
 const WHERE: [string, (el: Element) => string][] = [
@@ -131,6 +140,7 @@ export function tipFor(s: GameState, key: string): Tip | null {
   if (kind === 'candle' && id) return candleTip(s, id as Stage);
   if (kind === 'helper') return HELPER_IDS.includes(id as HelperId) ? helperTip(s, id as HelperId) : null;
   if (kind === 'row') { const st = id as Stage, t = TERM[st] as Term | undefined, r = rates(s), lit = s.desk.candle === st || s.desk.wander === st; if (!t) return null; return { title: t.title, text: t.text, now: [...(t.now?.(s) ?? (st === 'books' ? [] : [['Coming in', perSecond(st, r[st])] as [string, string]])), ...(lit ? [['From the candle', times(r.light[st])] as [string, string]] : []), ...(s.desk.vocab > 0.5 ? [['From vocabulary', times((1 + s.desk.vocab) ** B.vocabPower)] as [string, string]] : [])] }; }
+  if (kind === 'manager') { const m = MANAGER[id as HelperId]; if (!m) return null; const x = s.staff[m.id], l = managerLevel(s, m.id); return x.met ? { title: m.name, text: [`Runs the ${m.runs}. ${x.on ? `They’re hiring.` : 'They’re not hiring just now.'} Tap for more.`], now: [['Level', `${l}`], ['To the next', `${Math.floor(managerFill(s, m.id) * 100)}%`], [`${m.runs[0].toUpperCase()}${m.runs.slice(1)}`, `+${Math.round(managerGain(l) * 100)}%`]] } : { title: 'An empty job', text: [`Hire enough ${m.runs} and somebody will come to run them.`], now: [['Hired', `${Math.floor(x.hires)} of ${m.need}`]] }; }
   if (kind === 'genre') return GENRE[id] ? genreTip(s, id) : null;
   if (kind === 'room') return ROOM[id] ? { title: id === 'characters' ? 'Characters' : id[0].toUpperCase() + id.slice(1), text: [ROOM[id]] } : null;
   const t = TERM[kind] as Term | undefined; return t ? { title: t.title, text: t.text, now: t.now?.(s) } : null;

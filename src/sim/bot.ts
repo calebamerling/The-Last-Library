@@ -14,6 +14,8 @@ import { deserialize, serialize } from '../core/save';
 import { rulesOf, touch } from '../core/rules';
 import { GENRES } from '../content/genres';
 import { canBlend, chooseGenre, genreLevel, genresOpen } from '../core/genres';
+import { PLANTS } from '../content/garden';
+import { canGrow, dig, gardenOpen, gardenTick, inkMatches, movePlant, pickPlant, plant, plantsKnown, plotCount, pourInk, pourSize, pressGarden } from '../core/garden';
 import { ownedWords } from '../core/charred';
 import { canLend, isTitle, lend } from '../core/readers';
 import { build, buildCost, canRaise, levelOf, moveBuilding, raise, spirits, townOpen, unbuilt, upCost } from '../core/town';
@@ -39,6 +41,9 @@ export class Bot {
     else if (e.type === 'nightpost' || e.type === 'petlevel') return;
     else if (e.type === 'autoburn') this.log('autoburn');
     else if (e.type === 'genre') { if (e.stays) this.log(`genre ${e.id} ${e.level}`, true); }
+    else if (e.type === 'grew') return;
+    else if (e.type === 'manager') { if (e.part) this.log(`manager ${e.id} ${e.level}`, true); }
+    else if (e.type === 'crossed') this.log(`crossed ${e.id}`, true);
     else if (e.type === 'together') this.log(`together ${e.index}`, true);
     else if (e.type === 'decree') this.log(`decree ${e.library} +${e.authority}`, true);
     else if (e.type === 'nextdoor' || e.type === 'post' || e.type === 'blaze') return;
@@ -51,7 +56,9 @@ export class Bot {
   visit(seconds: number) {
     let t = 0;
     if (!this.evaluating && this.s.characters.forgets) this.s.characters.fireAt = 0; // hold the match while here
+    if (!this.evaluating) this.garden();
     while (t < seconds) {
+      if (!this.evaluating && this.s.phase === 'writing') this.pour();
       if (this.s.phase === 'shelving') { this.arrange(); t += this.evaluating ? 0 : 20; this.spend(20); }
       const dt = this.s.desk.clock < 120 ? 1 : 3;
       this.act(dt);
@@ -59,7 +66,7 @@ export class Bot {
     }
     this.leave();
   }
-  spend(dt: number) { if (!this.evaluating) this.s.stats.playTime += dt; }
+  spend(dt: number) { if (this.evaluating) return; this.s.stats.playTime += dt; gardenTick(this.s, dt, this.emit); }
 
   act(dt: number) {
     const s = this.s, d = s.desk, r = rulesOf(s);
@@ -262,6 +269,19 @@ export class Bot {
     if (!this.evaluating) { this.title(); this.town(); this.powers(); this.pets(); this.people(); this.curses(); this.decree(); }
     beginLibrary(s, this.emit);
   }
+  /** Puts two untried parents side by side, fills the rest with what it hasn't grown, and picks what it doesn't need. */
+  garden() {
+    const s = this.s, g = s.garden; if (!gardenOpen(s) || globalThis.process?.env.NOGARDEN) return;
+    if (pressGarden(s)) this.log('pressed the garden', true);
+    const next = PLANTS.find(p => p.of && !g.known[p.id] && p.of.every(o => canGrow(s, o))), pool = plantsKnown(s).sort((a, b) => Number(!!g.raised[a.id]) - Number(!!g.raised[b.id]) || b.tier - a.tier);
+    if (next) next.of!.forEach((o, i) => { const was = g.plots.findIndex(p => p?.id === o); if (was === i) return; if (was >= 0) movePlant(s, was, i); else { dig(s, i); plant(s, i, o); } });
+    for (let i = next ? 2 : 0; i < plotCount(s); i++) {
+      const p = g.plots[i], fresh = pool.find(k => !g.raised[k.id] && !g.plots.some(x => x?.id === k.id));
+      if (p?.ready) { pickPlant(s, i); if (fresh) dig(s, i); }
+      if (!g.plots[i]) { const k = fresh ?? pool.find(k => !g.plots.some(x => x?.id === k.id)) ?? pool[0]; if (k) plant(s, i, k.id); }
+    }
+  }
+  pour() { const s = this.s; if (!gardenOpen(s) || s.garden.left > 0 || globalThis.process?.env.NOGARDEN) return; const best = Object.keys(s.garden.ink).filter(i => pourSize(s, i) >= 3).sort((a, b) => Number(inkMatches(s, b)) - Number(inkMatches(s, a)))[0]; if (best) pourInk(s, best); }
   /** Whichever kind it knows least, now and then whatever it fancies. */
   genre() {
     const s = this.s; if (!genresOpen(s) || globalThis.process?.env.NOGENRES) return;

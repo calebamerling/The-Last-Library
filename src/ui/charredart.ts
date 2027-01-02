@@ -4,7 +4,7 @@ import type { Hat, Prop, Reader } from '../content/readers';
 import { esc } from './morph';
 const c = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 /** One mark for each word, branded into the cover. */
-const SIGIL: Record<string, string> = {
+export const SIGIL: Record<string, string> = {
   fire: 'M24 4c3 10 14 15 14 27a14 14 0 0 1-28 0c0-7 4-10 6-15 3 2 4 5 4 8 4-5 6-12 4-20ZM24 27c3 4 5 6 5 10a5 5 0 0 1-10 0c0-4 2-6 5-10Z',
   clock: c(24, 24, 19) + 'M24 11v13l9 6M24 5v3M24 40v3M5 24h3M40 24h3',
   door: 'M13 44V6h22v38M7 44h34M13 6l14 5v37l-14-4' + c(23, 28, 1.6),

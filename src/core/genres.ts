@@ -1,6 +1,7 @@
 // Kinds of story: one to a library, each with its own rule, all of them learned for good.
 import { GENRE, GENRES, GENRE_OF, LAST_GENRE, TOGETHER } from '../content/genres';
 import type { Emit } from './engine';
+import { gardenGift, inkLesson } from './garden';
 import { onDesk } from './pets';
 import { touch } from './rules';
 import type { GameState, Piece } from './types';
@@ -64,8 +65,8 @@ export function learn(s: GameState, id: string, xp: number, emit: Emit, plain = 
 /** A finished book teaches you its own kind, and deeper books teach more. */
 export function genreBook(s: GameState, story: string, index: number, emit: Emit) {
   if (!genresOpen(s)) return;
-  const xp = 1 + Math.min(30, index) / 10;
-  learn(s, GENRE_OF[story] ?? '', xp, emit); if (s.genres.pick === 'last') learn(s, 'last', xp, emit);
+  const xp = (1 + Math.min(30, index) / 10) * gardenGift(s, 'read'), id = GENRE_OF[story] ?? '';
+  learn(s, id, xp * inkLesson(s, id), emit); if (s.genres.pick === 'last') learn(s, 'last', xp, emit);
 }
 /** Books finished before there were genres count too, as far as the save remembers them. */
 export function readBefore(s: GameState) {

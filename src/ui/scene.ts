@@ -76,6 +76,15 @@ function cobbles(c: C2, w: number, h: number, r: () => number) {
   c.fillStyle = '#0d0b14'; c.fillRect(0, 0, w, h);
   for (let y = 0, j = 0; y < h + 20; y += 21, j++) for (let x = j % 2 ? -18 : 0; x < w; x += 37) { const v = 30 + r() * 26; c.fillStyle = `rgb(${v + 8},${v},${v + 12})`; c.beginPath(); c.ellipse(x + 18, y + 10, 16.5 + r() * 1.5, 8.6 + r(), r() * 0.14 - 0.07, 0, 7); c.fill(); c.fillStyle = '#fff1'; c.beginPath(); c.ellipse(x + 16, y + 7, 10, 3, 0, 0, 7); c.fill(); }
 }
+/** The back wall at night, with ivy, and the moon over it. */
+function hedge(c: C2, w: number, h: number, r: () => number) {
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#101a33'); g.addColorStop(0.45, '#1d2c3a'); g.addColorStop(1, '#17231a'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < w * h / 9000; i++) { c.fillStyle = `rgba(255,240,205,${r() ** 2})`; c.fillRect(r() * w, r() * h * 0.4, 1.6, 1.6); }
+  const mx = w * 0.82, my = 130; c.fillStyle = '#fff0c21c'; c.beginPath(); c.arc(mx, my, 92, 0, 7); c.fill(); c.fillStyle = '#f6e7b8'; c.beginPath(); c.arc(mx, my, 42, 0, 7); c.fill(); c.fillStyle = '#e2cf9a'; for (const [x, y, q] of [[-12, -8, 8], [14, 10, 6], [4, -20, 4]]) { c.beginPath(); c.arc(mx + x, my + y, q, 0, 7); c.fill(); }
+  const top = h * 0.3; for (let y = top, j = 0; y < h; y += 27, j++) for (let x = j % 2 ? -34 : 0; x < w; x += 68) { const v = 40 + r() * 20; c.fillStyle = `rgb(${v + 20},${v + 6},${v})`; c.fillRect(x + 1, y + 1, 66, 25); }
+  c.fillStyle = '#5a4a3e'; c.fillRect(0, top - 11, w, 13); c.fillStyle = '#0003'; c.fillRect(0, top + 2, w, 5);
+  for (let k = 0; k < w / 74; k++) { let x = k * 74 + r() * 50, y = top - 8 - r() * 16; const n = 14 + r() * 50; for (let i = 0; i < n; i++) { x += (r() - 0.5) * 26; y += 7 + r() * 9; const q = 8 + r() * 9; c.fillStyle = ['#2c4a2c', '#3b6138', '#22402c', '#4b7040'][Math.floor(r() * 4)]; c.save(); c.translate(x, y); c.rotate(r() * 6); c.beginPath(); c.moveTo(0, -q); c.quadraticCurveTo(q, -q * 0.4, q * 0.5, q * 0.6); c.quadraticCurveTo(0, q * 0.3, -q * 0.5, q * 0.6); c.quadraticCurveTo(-q, -q * 0.4, 0, -q); c.fill(); c.restore(); } }
+}
 /** Your library is built out of wherever it is: planks and rope, stone, or branches. */
 const GROUND: Record<string, { cloth: string[]; wood: [string, string] }> = {
   harbour: { cloth: ['#1f4a5e', '#2c6a78', '#8a5a25', '#b9a67e', '#27405c', '#7c2f22', '#3d7a72', '#4a5a66'], wood: ['#5d6a6c', '#6d7a78'] },
@@ -97,7 +106,7 @@ function dress(c: C2, place: string, w: number, h: number, r: () => number) {
 }
 function paintRoom(room: string, place: string, w: number, h: number): HTMLCanvasElement {
   const v = document.createElement('canvas'); v.width = w; v.height = h; const c = v.getContext('2d')!, r = mix(room.length * 97 + 11);
-  if (room === 'characters') wallpaper(c, w, h, r); else if (room === 'wing') crypt(c, w, h, r); else if (room === 'author') sky(c, w, h, r); else if (room === 'town') cobbles(c, w, h, r);
+  if (room === 'characters') wallpaper(c, w, h, r); else if (room === 'wing') crypt(c, w, h, r); else if (room === 'author') sky(c, w, h, r); else if (room === 'town') cobbles(c, w, h, r); else if (room === 'garden') hedge(c, w, h, r);
   else { const g = GROUND[place]; cases(c, w, h, r, g ? g.cloth : room === 'shelves' ? CLOTH.slice(2) : CLOTH, g ? g.wood[room === 'shelves' ? 1 : 0] : room === 'shelves' ? '#6a4526' : '#5a3a20'); if (room === 'desk') moon(c, w, h, r); if (g) dress(c, place, w, h, r); }
   return v;
 }

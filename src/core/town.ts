@@ -1,6 +1,7 @@
 // The street outside. Finished books go out to be read, and the readers pay in lamplight.
 import { BUILDING, BUILDINGS, HOUSES, NEIGHBOURS, STORY_GAIN } from '../content/town';
 import { GENRE } from '../content/genres';
+import { gardenGift } from './garden';
 import { genresOpen } from './genres';
 import { placeAt } from '../content/rail';
 import type { Emit } from './engine';
@@ -21,7 +22,7 @@ export function townTick(s: GameState, emit: Emit) {
 /** A book pays its own number in lamplight: the further into a library it comes, the more people want to read it. */
 export function deliver(s: GameState, light: number, again = false) {
   if (!townOpen(s) || !(light > 0)) return;
-  if (!again) light *= stamped(s);
+  if (!again) light *= stamped(s) * gardenGift(s, 'light');
   s.town.light = Math.min(1e300, s.town.light + light); s.town.total = Math.min(1e300, s.town.total + light);
 }
 

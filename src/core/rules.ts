@@ -5,6 +5,8 @@ import { CLAUSE, AUTHOR_TREE } from '../content/author';
 import { PAIR_BY_KEY, pairKey, type SpecialPair } from '../content/pairs';
 import { titleVoices } from '../content/words';
 import { CAT_WARMTH, blankCopy, catOn, duo, phoenixStrength, powerPieces } from './powers';
+import { gardenPieces } from './garden';
+import { managerPieces } from './managers';
 import { genrePieces } from './genres';
 import { petPieces, petTastes } from './pets';
 import { townPieces } from './town';
@@ -125,7 +127,7 @@ function* otherPieces(s: GameState): Generator<Piece> {
   if (s.characters.forgets) for (const st of SETS) if (setDone(s, st.of)) yield* st.prize;
   const [a, b] = s.charred.title;
   if (a && b) for (const v of titleVoices(a, b, s.charred.words)) yield* v.pieces;
-  yield* townPieces(s); yield* powerPieces(s); yield* petPieces(s); yield* genrePieces(s);
+  yield* townPieces(s); yield* powerPieces(s); yield* petPieces(s); yield* genrePieces(s); yield* gardenPieces(s); yield* managerPieces(s);
   if (s.author.ended) {
     for (const id of s.author.decree) yield* CLAUSE[id]?.pieces ?? [];
     for (const n of AUTHOR_TREE) { const lv = s.author.tree[n.id] ?? 0; if (lv) yield* n.pieces(lv); }

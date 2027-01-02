@@ -32,7 +32,7 @@ export function simulate(player: Player, skill: Skill, days: number, seed = 7, s
   }
   const marks = entries.map(e => e.play), gaps: Report['gaps'] = [];
   for (let i = 1; i < marks.length; i++) if (marks[i] - marks[i - 1] > 10) gaps.push({ from: marks[i - 1], length: marks[i] - marks[i - 1], day: entries[i].day });
-  const fresh = (e: Entry) => /^(genre|together|hatch|petclimb|grown|DEPART|town|title|runaway|ending|pair|clue|node|first|scene|curse|set|FORGET|UNWRITE|LAST|BURN.*ed)/.test(e.what);
+  const fresh = (e: Entry) => /^(manager|crossed|pressed|genre|together|hatch|petclimb|grown|DEPART|town|title|runaway|ending|pair|clue|node|first|scene|curse|set|FORGET|UNWRITE|LAST|BURN.*ed)/.test(e.what);
   const emptyDays = Array.from({ length: days }, (_, d) => d + 1).filter(d => !entries.some(e => fresh(e) && Math.floor(e.day) + 1 === d));
   const fb = entries.find(e => e.what.startsWith('BURN'));
   return { entries, firstBurn: fb ? fb.play : null, forgetDay, gaps, emptyDays, state: s, snaps };

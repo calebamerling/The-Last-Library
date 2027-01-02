@@ -6,6 +6,10 @@ import { BRANCHES, TREE } from '../content/tree';
 import { bookFill, openEndings, tierOpen, bookTarget, canHireKind, helperShown, nextMilestone, price, rates, canClose, thickShare, thickness, written } from './engine';
 import { fmt } from './num';
 import { GENRE, GENRES, TOGETHER } from '../content/genres';
+import { PLANTS } from '../content/garden';
+import { MANAGERS, PARTS } from '../content/managers';
+import { crossed, gardenOpen, raisedNow } from './garden';
+import { managerFill, managerLevel, managersOpen } from './managers';
 import { STAYS, genreFill, genreLevel, genresOpen, togetherNow } from './genres';
 import { rulesOf } from './rules';
 import { bindingOpen, branchDone, burnNeed, canBurn, editionNeed, keepNeed, ownedIds } from './shelves';
@@ -55,6 +59,12 @@ export function goals(s: GameState): Goal[] {
   const pool = openEndings(s);
   const unearned = pool.filter(e => !sh.owned[e.id] && !waiting.includes(e.id) && (s.story.seen[e.id] ?? 0) > 0).sort((a, b) => (s.story.seen[b.id] ?? 0) - (s.story.seen[a.id] ?? 0));
   if (sh.burns > 0 && unearned[0]) { const e = unearned[0]; add('today', `ending-${e.id}`, `Find how “${e.title}” ends`, (s.story.seen[e.id] ?? 0) >= 3 ? e.hint : 'Read it on the page for a clue', endingProgress(s, e.id), 'shelves'); }
+  if (managersOpen(s)) for (const m of MANAGERS) { const x = s.staff[m.id]; if (!x.met) add(m.need - x.hires < 60 ? 'minutes' : 'today', `manager-${m.id}`, `Find somebody to run the ${m.runs}`, `${Math.floor(x.hires)} of ${m.need} hired. They’ll do the hiring from then on`, Math.min(0.99, x.hires / m.need), 'desk'); else { const l = managerLevel(s, m.id), to = PARTS.find(n => n > l); if (to) add(to > 10 ? 'week' : 'today', `manager-${m.id}-${to}`, `Get ${m.name} to level ${to}`, `Level ${l}. There’s more of their story`, (l - 1 + managerFill(s, m.id)) / (to - 1), 'desk'); } }
+  if (gardenOpen(s)) {
+    const n = crossed(s), to = [1, 3, 9, 15, 21, 28].find(x => x > n);
+    if (to) add(n < 3 ? 'today' : 'week', `plants-${to}`, to === 1 ? 'Grow something nobody planted' : `Fill ${to} pages of the plant book`, to === 1 ? 'The garden’s riddles say how' : `${n} so far${to === 3 || to === 9 ? '. There’s another row of beds in it' : ''}`, n / to, 'garden');
+    add('long', `press-${s.garden.pressed + 1}`, 'Grow every plant in the garden', `${raisedNow(s)} of ${PLANTS.length}`, Math.min(0.99, raisedNow(s) / PLANTS.length), 'garden');
+  }
   if (genresOpen(s)) {
     const id = s.genres.pick, l = genreLevel(s, id), to = STAYS.find(([n]) => n > l), all = TOGETHER[togetherNow(s)];
     if (!id) { if (s.phase === 'shelving') add('minutes', 'genre', 'Choose what kind of stories to write', 'Each kind has its own rule', 0.99, 'shelves'); }

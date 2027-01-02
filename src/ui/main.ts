@@ -39,6 +39,13 @@ import { bringOut, feed, feedBook, fuse, leaning, onDesk, part } from '../core/p
 import { afterFire, petsTab, wokeUp } from './pets';
 import { GENRE, TOGETHER, pct } from '../content/genres';
 import { chooseGenre, genresOpen, staysAt } from '../core/genres';
+import { PLANT } from '../content/garden';
+import { MANAGER } from '../content/managers';
+import { dig, gardenTick, movePlant, pickPlant, plant, pourInk, pressGarden } from '../core/garden';
+import { partsOf, staffTick, toggleManager } from '../core/managers';
+import { gardenTab, pressDialog } from './garden';
+import { plantArt } from './gardenart';
+import { managerCard, managerFace } from './managers';
 import { genreScene } from './genreart';
 import { Tips, candleChange, guide, without } from './tips';
 import { pet } from './petart';
@@ -56,7 +63,7 @@ import { bulkBar, burnBar, burnDialog, extras, nextPanel, rows, shelvesTab, spin
 
 const q = new URLSearchParams(location.search), test = q.has('test');
 const file = new SaveFile(localStorage, test ? 'last-library-test' : 'last-library');
-const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, person: null, plot: null, seating: null, test, speed: 1 };
+const view: View = { tab: 'desk', bulk: 1, picked: null, open: null, person: null, plot: null, bed: null, moving: null, seating: null, test, speed: 1 };
 let s: GameState = newGame(Date.now()), busy = false, asleep = false, choice: string | null = null;
 
 // ---------- frame ----------
@@ -110,6 +117,10 @@ function onEvent(e: GameEvent) {
   if (e.type === 'petlevel') { if (!away && e.level % 10 && (onDesk(s) as string[])[0] === e.id) leveled = e.level; if (away) news = [...news.filter(x => !x.startsWith(`The ${PET[e.id].title.toLowerCase()} reached`)), `The ${PET[e.id].title.toLowerCase()} reached level ${e.level}.`]; }
   if (e.type === 'nightpost') news.push(`The night post came: “${NIGHT_POST[e.index]}” There was ${fmt(e.ash)} ash and ${fmt(e.light)} lamplight in the envelope.`);
   if (e.type === 'genre') { const g = GENRE[e.id]; if (e.stays) { news.push(`${g.title} reached level ${e.level}.`); if (!away) { toast(`${g.title}: level ${e.level}`, `You know them so well that ${pct(staysAt(e.level))} of their rule now works in every library.`, 'genrenews', genreScene(e.id)); play(chime); } } else if (!away) learnt = { id: e.id, level: e.level }; }
+  if (e.type === 'manager') { const m = MANAGER[e.id]; if (e.part) { news.push(`${m.name} ${e.part === 1 ? `wants to run the ${m.runs}` : `reached level ${e.level}`}.`); toast(e.part === 1 ? m.name : `${m.name}: ${m.tale[e.part - 1][0]}`, e.part === 1 ? `${m.ask} From now on, they’ll hire ${m.runs} for you.` : `They’re level ${e.level}, and there’s more to their story. Tap their picture under the desk.`, 'mgrnews', managerFace(e.id)); play(e.part === 1 ? knock : chime); } }
+  if (e.type === 'reveal' && e.id === 'garden') { toast('Something’s growing out the back', 'The burnt words took root. There’s a garden behind the library now.', 'plantnews', plantArt('fire')); news.push('There’s something growing behind the library, where the ash gets tipped.'); play(chime); }
+  if (e.type === 'grew') news.push(`The ${PLANT[e.id].title.toLowerCase()} is fully grown.`);
+  if (e.type === 'crossed') { const p = PLANT[e.id]; news.push(`Something new came up in the garden: ${p.title.toLowerCase()}.`); if (!away) { toast(p.title, `${p.say}${e.row ? ' It’s pushed the weeds back, too. There’s another row of beds.' : ' It’s in the plant book now, and you can plant it.'}`, 'plantnews', plantArt(e.id)); play(bell); } }
   if (e.type === 'together') { const t = TOGETHER[e.index]; news.push(`All six kinds of story are at level ${t.level}. ${t.text}`); toast(t.title, `All six kinds are at level ${t.level}. ${t.text}`, 'pair'); play(bell); }
   if (e.type === 'book') landed++;
 }
@@ -158,6 +169,8 @@ function feel(act: string, at: DOMRect, was: { helpers: number; slots: string; s
   else if (act === 'curse') { play(bell); fx.sparks(p.x, p.y, 26, '#c084f5'); fx.ring(p.x, p.y, '#c084f5', 120); }
   else if (act === 'word' || act === 'swapwords') { const t = document.querySelector('.plinth .tome:not(.none)')?.getBoundingClientRect(); play(thump); if (t) { const m = mid(t); fx.sparks(m.x, m.y, 22, '#ff9d45', 1.1); } else fx.sparks(p.x, p.y, 8, '#ff9d45', 0.6); }
   else if (act === 'build' || act === 'raise') { play(act === 'build' ? thump : chime); const t = document.querySelector('.plot.sel')?.getBoundingClientRect(); if (t) { fx.sparks(mid(t).x, t.top + t.height * 0.5, 30, '#ffd070', 1.3); fx.dust(mid(t).x, t.bottom, t.width / 2); fx.ring(mid(t).x, mid(t).y, '#ffd98a', t.width * 0.7); } }
+  else if (act === 'gplant' || act === 'gdig') { play(flip); fx.dust(p.x, at.bottom, at.width / 2); }
+  else if (act === 'gpick' || act === 'pour') { play(chime); const col = act === 'pour' ? GENRE[s.garden.on]?.hue ?? '#6fb7c4' : '#6fb7c4'; fx.sparks(p.x, p.y, 26, col, 1.1); fx.ring(p.x, p.y, col, 1); }
   else if (act === 'genre') { play(flip); fx.sparks(p.x, at.top + 44, 20, GENRE[document.activeElement?.getAttribute('data-k') ?? '']?.hue ?? '#ffcf70', 1); fx.dust(p.x, at.bottom, at.width / 3); }
   else if (act === 'plot' || act === 'platform' || act === 'ticket' || act === 'chair') play(clink);
   else if (act === 'sit') play(thump);
@@ -187,7 +200,7 @@ function walkOut() {
 }
 function draw() {
   const R = s.stats.reveal;
-  const tabs = [...(R.town ? [['town', 'Town']] : []), ['desk', 'Desk'], ...(R.shelves ? [['shelves', 'Shelves']] : []), ...(R.pets ? [['pets', 'Pets']] : []), ...(R.characters ? [['characters', 'Characters']] : []), ...(R.wing ? [['wing', 'Forbidden Wing']] : []), ...(R.author ? [['author', 'The Author']] : [])];
+  const tabs = [...(R.town ? [['town', 'Town']] : []), ['desk', 'Desk'], ...(R.shelves ? [['shelves', 'Shelves']] : []), ...(R.garden ? [['garden', 'Garden']] : []), ...(R.pets ? [['pets', 'Pets']] : []), ...(R.characters ? [['characters', 'Characters']] : []), ...(R.wing ? [['wing', 'Forbidden Wing']] : []), ...(R.author ? [['author', 'The Author']] : [])];
   paint($('tabs'), tabs.length > 1 ? tabs.map(([id, n]) => `<button data-k="${id}" data-act="go:${id}" ${view.tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('') : '');
   const blind = s.phase === 'writing' && rulesOf(s).blind;
   hideNumbers(blind); document.body.classList.toggle('blind', blind);
@@ -202,7 +215,7 @@ function draw() {
     if (leveled) { const t = $('spines').querySelector('.perch')?.getBoundingClientRect(); if (t && !busy) { fx.rise(mid(t).x - 24, t.top - 4, `Level ${leveled}`); fx.sparks(mid(t).x, mid(t).y, 12, '#ffcf70', 0.8); } leveled = 0; }
     if (learnt) { const t = $('chips').querySelector('.gchip')?.getBoundingClientRect(); if (t && !busy) { fx.rise(t.left + 12, t.top, `Level ${learnt.level}`); fx.sparks(t.left + 20, mid(t).y, 12, '#ffcf70', 0.8); } learnt = null; }
     $('write').textContent = R.words ? 'Write' : 'Write a letter';
-  } else landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
+  } else landed = 0, paint($('room'), (view.tab === 'town' ? townTab : view.tab === 'shelves' ? shelvesTab : view.tab === 'pets' ? petsTab : view.tab === 'garden' ? gardenTab : view.tab === 'characters' ? charactersTab : view.tab === 'wing' ? wingTab : authorTab)(s, view));
   if (view.tab === 'town') walkOut();
   paint($('next'), nextPanel(s, view));
   hideNumbers(false); lightRoom(); tips.tick();
@@ -246,6 +259,13 @@ const acts: Record<string, (a: string, b: string) => void> = {
   slot: i => { if (view.picked && placeEnding(s, view.picked, Number(i))) view.picked = null; },
   take: id => { takeEnding(s, id); },
   node: id => { if (buyNode(s, id)) save(); }, refund: () => { refundTree(s); },
+  manager: id => { show(managerCard(s, id as HelperId), 'mgrdlg'); s.staff[id as HelperId].read = partsOf(s, id as HelperId); },
+  managing: id => { if (toggleManager(s, id as HelperId)) { paint(dlg, managerCard(s, id as HelperId)); save(); } },
+  bed: a => { const i = Number(a); if (view.moving !== null) { const from = view.moving; view.moving = null; if (from !== i && movePlant(s, from, i)) { view.bed = i; save(); } return; } view.bed = view.bed === i ? null : i; },
+  moving: a => { view.moving = a === 'x' ? null : Number(a); if (a !== 'x') $('room').querySelector('.beds')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+  gplant: (a, id) => { if (plant(s, Number(a), id)) { view.bed = null; save(); } }, gdig: a => { if (dig(s, Number(a))) save(); },
+  gpick: a => { const n = pickPlant(s, Number(a)); if (n) { const t = $('room').querySelector(`.bed[data-k="${Number(a)}"]`)?.getBoundingClientRect(); if (t) fx.rise(t.left + 10, t.top + 20, `${n} ${n === 1 ? 'drop' : 'drops'}`); save(); } },
+  pour: id => { if (pourInk(s, id)) save(); }, gpress: () => show(pressDialog()), gpressyes: () => { if (pressGarden(s)) { view.bed = view.moving = null; play(bell); save(); } closeDlg(); },
   genre: id => { if (chooseGenre(s, id)) save(); },
   word: id => { if (toggleWord(s, id)) save(); }, swapwords: () => { if (swapTitle(s)) save(); },
   door: () => { if (!s.readers.visit) return; choice = null; show(readerDialog(s, null, false), 'reader'); },
@@ -428,7 +448,7 @@ let last = Date.now(), drawn = 0, savedAt = 0;
 function catchUp() {
   const now = Date.now(), gap = (now - last) / 1000; last = now;
   if (gap <= 0 || asleep) return;
-  if (gap < 5) { advance(s, Math.min(gap, 5) * view.speed, onEvent); if (!dlg.open) s.stats.playTime += gap; return; }
+  if (gap < 5) { advance(s, Math.min(gap, 5) * view.speed, onEvent); gardenTick(s, gap * view.speed, onEvent); staffTick(s, gap * view.speed, hire, affordable, onEvent); if (!dlg.open) s.stats.playTime += gap; return; }
   const a = whileOut(gap);
   if (a && gap > 300 && !busy && !dlg.open) letterFromAway(a);
 }

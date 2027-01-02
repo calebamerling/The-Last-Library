@@ -369,5 +369,24 @@ Simulated month (several random seeds; `npm run sim` repeats it):
 - Each creature and each building has a favourite genre: the creature makes it level a quarter faster, and the building is in a better mood.
 - Every second book is one of the genre's own short tales once its main stories are familiar, so pages don't repeat.
 - Older saves get credit for the books they remember, up to level 15.
-- Pace for a casual player: all six at 5 by about day 3, at 10 by about day 10, at 25 around day 21 to 30. Late targets were raised so the ending stays at about a month (simulated: days 32, 34 and about 38).
+- Pace for a casual player: all six at 5 by about day 3, at 10 by about day 10, at 25 around day 21 to 30. Late targets were raised with the garden and the managers so the ending stays a little over a month away (simulated: days 29, 37 and 39).
 - Code: `content/genres.ts`, `core/genres.ts`, `ui/genres.ts`, `ui/genreart.ts`. Tests: `tests/genres.test.ts`, `e2e/genres.cjs`.
+
+### The ink garden (added later)
+- Behind the library from the sixth fire, once two words have been pulled out of fires. Its own page.
+- You plant words you own and keep them. 24 word plants (10 to 30 minutes) and 28 crosses (hours; the three rarest about a day). Growth runs on real time, including while closed. Nothing dies.
+- Two grown plants in touching beds: if they make something they always do; if not, you're told in three minutes. Riddles in the plant book appear once you could plant both halves.
+- Three beds, then six at 3 discoveries and nine at 9.
+- A grown plant either stands (a small steady bonus) or is picked for 1, 3, 8 or 24 drops of ink, and then grows back in half the time.
+- Six inks, one for each kind of story. A drop is a minute: everyone twice as fast, or three times and double lessons when the ink matches the library. At most an hour poured at once. It waits through fires.
+- Pressing is optional and repeatable: every plant must have been grown since the last one. Plots clear; discoveries and ink stay; plants are a fifth stronger and a little quicker for good.
+- Code: `content/garden.ts`, `core/garden.ts`, `ui/garden.ts`, `ui/gardenart.ts`.
+
+### Managers (asked for by the player)
+- One for each row: Hester Blott (quills), Ignatius Sorts (typesetters), Brother Recto (scribes), Gudrun Boards (binders). From the second fire, each turns up after enough of their helpers have been hired in all (200, 150, 100, 40).
+- They hire for their row while the game's open, dearest helpers first, and can each be switched off, since some endings need you not to hire.
+- Every helper hired teaches their manager. Each level makes the row 3% faster; levels 5, 10, 20 and 40 improve the hiring and tell another part of their story. The four stories meet in Gudrun's.
+- Code: `content/managers.ts`, `core/managers.ts`, `ui/managers.ts`.
+
+### Finding special pairs
+- When you arrange the shelf you're told how many undiscovered pairs you own. Choose a story, and three others lean; one of them is its partner.

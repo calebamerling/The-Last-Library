@@ -154,6 +154,9 @@ export interface Pets {
 }
 /** `at` is the fire each genre was last written before. */
 export interface Genres { xp: Record<string, number>; pick: string; second: string; at: Record<string, number> }
+export interface Plot { id: string; grown: number; ready: boolean; picked: boolean }
+/** `raised` is every plant grown since the last pressing, `on` is the ink in use and `left` its seconds. */
+export interface Garden { plots: (Plot | null)[]; known: Record<string, boolean>; raised: Record<string, boolean>; talk: Record<string, number>; dull: Record<string, boolean>; ink: Record<string, number>; on: string; left: number; pressed: number }
 export interface GameState {
   version: number;
   phase: 'writing' | 'shelving';
@@ -169,6 +172,9 @@ export interface GameState {
   rail: Rail;
   pets: Pets;
   genres: Genres;
+  garden: Garden;
+  /** `hires` is every helper of that kind ever taken on, `read` is how much of their story you've opened. */
+  staff: Record<HelperId, { hires: number; met: boolean; on: boolean; wait: number; read: number }>;
   goals: { pins: Record<string, string> };
   story: { seen: Record<string, number>; clues: string[]; readClues: number };
   settings: { sound: boolean; calm: boolean };
@@ -191,6 +197,6 @@ export type GameEvent =
   | { type: 'returned'; want: string; who: number; ash: Num }
   | { type: 'runaway'; id: string } | { type: 'nextdoor'; ash: Num } | { type: 'post'; place: string; index: number; light: number }
   | { type: 'egg'; id: string } | { type: 'hatch'; id: string } | { type: 'grown'; id: string; stage: number } | { type: 'petclimb'; id: string; tier: number } | { type: 'nightpost'; index: number; ash: Num; light: number } | { type: 'petlevel'; id: string; level: number } | { type: 'blaze'; ash: Num }
-  | { type: 'genre'; id: string; level: number; stays: boolean } | { type: 'together'; index: number }
+  | { type: 'genre'; id: string; level: number; stays: boolean } | { type: 'together'; index: number } | { type: 'manager'; id: HelperId; level: number; part: number } | { type: 'grew'; id: string } | { type: 'crossed'; id: string; row: boolean }
   | { type: 'decree'; library: number; authority: number }
   | { type: 'autoburn'; ash: Num; times?: number };

@@ -7,6 +7,7 @@ import { advance, bookFill, cheapest, earn, openEndings, pickStory, thickness, t
 import { drawWords, recordTitle } from './charred';
 import { canHalf, catSettles, duo, fireproofBooks, phoenixBurns, smallBooks } from './powers';
 import { carriedAsh, crabBooks, nourish, petsAtFire, third, type PetFire } from './pets';
+import { deskAtStart } from './managers';
 import { writing } from './genres';
 import { titleServed } from './readers';
 import { autoAsh, decreeProblem, judgeDecree } from './resets';
@@ -178,6 +179,7 @@ export function beginLibrary(s: GameState, emit: Emit = quiet): boolean {
     for (const h of HELPER_IDS) if (h !== best) d.helpers[h] = 0;
     staff = d.helpers[best] > 0 ? [best] : [];
   }
+  for (const h of staff) d.helpers[h] += deskAtStart(s, h);
   if (sh.tree.k4) { if (staff.includes('quill')) d.helpers.quill += 10; if (staff.includes('typesetter')) d.helpers.typesetter += 5; }
   if (!r.bookSurvives && d.book.fires) { const st = pickStory(s); d.book = { ...newDesk(st).book }; }
   if (!r.manual && d.book.past) { d.book.thick = Math.max(1, d.book.past); d.book.done = N(0); d.book.need = N(1).div(d.book.thick); d.book.past = 0; }
